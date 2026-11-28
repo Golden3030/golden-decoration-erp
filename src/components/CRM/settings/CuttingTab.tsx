@@ -6,6 +6,7 @@ import CuttingSimulator from "@/components/CRM/settings/CuttingSimulator";
 import GypsumCeilingCalculator from "@/components/CRM/settings/GypsumCeilingCalculator";
 import InsulationCalculator from "@/components/CRM/settings/InsulationCalculator";
 import MasonryCalculator from "@/components/CRM/settings/MasonryCalculator";
+import ElectricalCalculator from "@/components/CRM/settings/ElectricalCalculator";
 
 // تاب محاكي الخامات: صف بنود الحصر (كل بند له محاكيه)، وتحته الأقسام الفرعية للبند. البنود اللي لسه ما اتبنتش بتظهر "قريباً".
 // أداة قص الأعواد والأطوال (LinearCuttingSimulator) متخبية دلوقتي، وترجع مع الكهرباء والسباكة.
@@ -27,7 +28,7 @@ export default function CuttingTab() {
           { key: "gypsum", label: "الجبس بورد" },
           { key: "insulation", label: "العزل" },
           { key: "masonry", label: "المباني" },
-          { key: "electrical", label: "الكهرباء", disabled: true },
+          { key: "electrical", label: "الكهرباء" },
           { key: "plumbing", label: "السباكة", disabled: true }
         ]}
       />
@@ -37,6 +38,8 @@ export default function CuttingTab() {
       {module === "insulation" && <InsulationCalculator />}
 
       {module === "masonry" && <MasonryCalculator />}
+
+      {module === "electrical" && <ElectricalCalculator />}
 
       {module === "gypsum" && (
         <div className="space-y-4">
