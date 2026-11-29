@@ -9,10 +9,11 @@ import MasonryCalculator from "@/components/CRM/settings/MasonryCalculator";
 import ElectricalCalculator from "@/components/CRM/settings/ElectricalCalculator";
 import PlumbingCalculator from "@/components/CRM/settings/PlumbingCalculator";
 import PlasterCalculator from "@/components/CRM/settings/PlasterCalculator";
+import MasisCalculator from "@/components/CRM/settings/MasisCalculator";
 
 // تاب محاكي الخامات: صف بنود الحصر (كل بند له محاكيه)، وتحته الأقسام الفرعية للبند. البنود اللي لسه ما اتبنتش بتظهر "قريباً".
 // أداة قص الأعواد والأطوال (LinearCuttingSimulator) متخبية دلوقتي، وترجع مع الكهرباء والسباكة.
-type Module = "ceramic" | "gypsum" | "insulation" | "masonry" | "electrical" | "plumbing" | "plaster" | "ac" | "paint";
+type Module = "ceramic" | "gypsum" | "insulation" | "masonry" | "electrical" | "plumbing" | "plaster" | "masis" | "ac" | "paint";
 type GypsumKind = "flat" | "light_pocket";
 
 export default function CuttingTab() {
@@ -33,6 +34,7 @@ export default function CuttingTab() {
           { key: "electrical", label: "الكهرباء" },
           { key: "plumbing", label: "السباكة" },
           { key: "plaster", label: "المحارة" },
+          { key: "masis", label: "المصيص (الدهارة)" },
           { key: "ac", label: "التكييف", disabled: true },
           { key: "paint", label: "الدهانات", disabled: true }
         ]}
@@ -49,6 +51,8 @@ export default function CuttingTab() {
       {module === "plumbing" && <PlumbingCalculator />}
 
       {module === "plaster" && <PlasterCalculator />}
+
+      {module === "masis" && <MasisCalculator />}
 
       {module === "gypsum" && (
         <div className="space-y-4">
