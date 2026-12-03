@@ -78,7 +78,7 @@ eq("wall_area = interior perimeters x h (no openings deducted)", A.wall_area, in
 eq("wall_tile_area = bathroom+kitchen walls to ceiling", A.wall_tile_area, (P(10) + P(6)) * h);
 eq("paint_area = walls excl tiled + interior ceilings", A.paint_area, [25, 16, 14, 8].reduce((s, a) => s + P(a), 0) * h + 79);
 eq("ceiling_area (all interior)", A.ceiling_area, 79);
-eq("baseboard_ml = dry perimeters - 0.9 per dry room (hand: 71.0751)", A.baseboard_ml, 71.0751, 0.01);
+eq("baseboard_ml = dry perimeters, no door deduction (hand: 75.5751)", A.baseboard_ml, 75.5751, 0.01);
 eq("perimeter_ml = shadow gap of enabled ceilings only (hand: 34.1723)", A.perimeter_ml, 34.1723, 0.01);
 truthy("baseboard and shadow gap are separate bases", Math.abs(A.baseboard_ml - A.perimeter_ml) > 1);
 eq("waterproof = bathroom+kitchen+balcony floors", A.waterproof_area, 21);
@@ -100,7 +100,7 @@ eq("gypsum shadow-gap perimeter", qty("gypsum", "شادو جاب"), d.gypsum.per
 eq("ceramic floor qty", qty("ceramic", "سيراميك أرضيات"), A.floor_area);
 eq("wall tile qty", qty("ceramic", "سيراميك حوائط"), A.wall_tile_area);
 eq("baseboard qty follows baseboard_ml", qty("ceramic", "وزرة"), A.baseboard_ml);
-eq("baseboard qty (hand: 71.0751)", qty("ceramic", "وزرة"), 71.0751, 0.01);
+eq("baseboard qty (hand: 75.5751)", qty("ceramic", "وزرة"), 75.5751, 0.01);
 
 // المصنعيات
 const g = (k: string) => res.bom!.groups.find((x) => x.item.key === k)!;

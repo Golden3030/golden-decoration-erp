@@ -24,8 +24,7 @@ import type { ApartmentState, RoomKind } from "@/lib/takeoffEngine";
 // افتراضات هندسية (غيّرها هنا لو احتجت)
 export const PROJECT_ASSUMPTIONS = {
   roomAspectRatio: 1.3, // نسبة طول الغرفة إلى عرضها لتقدير المحيط من المساحة (مفيش أطوال حيطان مسجلة)
-  openingsPct: 0.15,    // نسبة الأبواب والشبابيك من مساحة الحوائط (تُخصم فقط لو فيه نسبة هالك)
-  doorWidthM: 0.9       // عرض الباب المخصوم من محيط الغرفة عند حساب الوزرة
+  openingsPct: 0.15     // نسبة الأبواب والشبابيك من مساحة الحوائط (تُخصم فقط لو فيه نسبة هالك)
 };
 
 export interface ProjectRoom {
@@ -131,8 +130,8 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
   const wallTileArea = sumWalls(tiled);
   // الدهان: حوائط الغرف غير المكسية بالسيراميك + أسقف كل الغرف الداخلية
   const paintArea = sumWalls(painted) + interiorArea;
-  // الوزرة: محيط الغرف الجافة (بدون الحمامات) ناقص باب لكل غرفة
-  const baseboard = Math.max(0, dry.reduce((s, r) => s + byName(r).perimeter, 0) - dry.length * PROJECT_ASSUMPTIONS.doorWidthM);
+  // الوزرة: محيط الغرف الجافة (بدون الحمامات) كامل بدون خصم الأبواب (الهالك يغطي ذلك، وبنفس قاعدة الحصر الفوري)
+  const baseboard = dry.reduce((s, r) => s + byName(r).perimeter, 0);
   // العزل: أرضية الحمامات والمطابخ والبلكونات
   const waterproofArea = wet.reduce((s, r) => s + r.area, 0);
 
@@ -219,7 +218,7 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
   if (pocketSpaces.length > 0) assumptions.push("بيت النور: المحيط من طول وعرض الغرفة المسجلين في تاب الأسقف (مصنعية بالمتر الطولي)، والفلات بالمتر المربع.");
   assumptions.push("سيراميك الحوائط: حوائط الحمامات والمطابخ لحد ارتفاع السقف، ولذلك تخرج من الدهان.");
   assumptions.push("الدهان: حوائط الغرف غير المكسية بالسيراميك + أسقف كل الغرف الداخلية.");
-  assumptions.push(`الوزرة: محيط الغرف الجافة (بدون الحمامات) ناقص ${PROJECT_ASSUMPTIONS.doorWidthM} م لباب كل غرفة.`);
+  assumptions.push("الوزرة: محيط الغرف الجافة (بدون الحمامات) كامل بدون خصم عرض الأبواب.");
   assumptions.push("العزل: أرضية الحمامات والمطابخ والبلكونات.");
   assumptions.push("أعمال المباني غير محسوبة في هذا الوضع (تُدخل يدوياً في المحاكي لو لزم).");
   assumptions.push("عدد الغرف (للعلب والمخارج) محسوب من تصنيف أسماء الغرف المسجلة؛ الطرقات والبلكونات لا تدخل في العدد.");
