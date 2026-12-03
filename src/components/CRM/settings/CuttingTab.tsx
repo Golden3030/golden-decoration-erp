@@ -7,6 +7,7 @@ import GypsumCeilingCalculator from "@/components/CRM/settings/GypsumCeilingCalc
 import InsulationCalculator from "@/components/CRM/settings/InsulationCalculator";
 import MasonryCalculator from "@/components/CRM/settings/MasonryCalculator";
 import ElectricalCalculator from "@/components/CRM/settings/ElectricalCalculator";
+import SpotLightingCalculator from "@/components/CRM/settings/SpotLightingCalculator";
 import PlumbingCalculator from "@/components/CRM/settings/PlumbingCalculator";
 import PlasterCalculator from "@/components/CRM/settings/PlasterCalculator";
 import MasisCalculator from "@/components/CRM/settings/MasisCalculator";
@@ -17,10 +18,12 @@ import PaintCalculator from "@/components/CRM/settings/PaintCalculator";
 // أداة قص الأعواد والأطوال (LinearCuttingSimulator) متخبية دلوقتي، وترجع مع الكهرباء والسباكة.
 type Module = "ceramic" | "gypsum" | "insulation" | "masonry" | "electrical" | "plumbing" | "plaster" | "masis" | "ac" | "paint";
 type GypsumKind = "flat" | "light_pocket";
+type ElectricalKind = "install" | "lighting";
 
 export default function CuttingTab() {
   const [module, setModule] = useState<Module>("ceramic");
   const [gypsum, setGypsum] = useState<GypsumKind>("flat");
+  const [electrical, setElectrical] = useState<ElectricalKind>("install");
 
   return (
     <div className="space-y-4" dir="rtl">
@@ -48,7 +51,22 @@ export default function CuttingTab() {
 
       {module === "masonry" && <MasonryCalculator />}
 
-      {module === "electrical" && <ElectricalCalculator />}
+      {module === "electrical" && (
+        <div className="space-y-4">
+          <SegmentedTabs
+            size="sm"
+            ariaLabel="قسم الكهرباء"
+            value={electrical}
+            onChange={setElectrical}
+            options={[
+              { key: "install", label: "التأسيس" },
+              { key: "lighting", label: "الإضاءة (سبوتات)" }
+            ]}
+          />
+          {electrical === "install" && <ElectricalCalculator />}
+          {electrical === "lighting" && <SpotLightingCalculator />}
+        </div>
+      )}
 
       {module === "plumbing" && <PlumbingCalculator />}
 
