@@ -5,7 +5,8 @@
 export type Basis =
   | "wall_area" | "ceiling_area" | "perimeter_ml" | "floor_area" | "wall_tile_area"
   | "waterproof_area" | "apartment_area" | "paint_area" | "masonry_area" | "per_unit"
-  | "flat_ceiling_area" | "light_pocket_ml"; // جبس فلات بالمتر المربع، وبيت نور بالمتر الطولي
+  | "flat_ceiling_area" | "light_pocket_ml" // جبس فلات بالمتر المربع، وبيت نور بالمتر الطولي
+  | "baseboard_ml"; // طول الوزرة (م.ط): أساس مستقل عن perimeter_ml (محيط الشادو جاب)
 
 export type Rounding = "ceil" | "half" | "none";
 
@@ -99,7 +100,8 @@ export type DerivedAreas = Record<Exclude<Basis, "per_unit">, number>;
 export const AREA_LABELS: Record<Basis, string> = {
   wall_area: "مساحة الحوائط (محارة ودهانات)",
   ceiling_area: "مساحة الأسقف والجبس بورد",
-  perimeter_ml: "محيط الشادو جاب والوزر (م.ط)",
+  perimeter_ml: "محيط الشادو جاب (م.ط)",
+  baseboard_ml: "طول الوزرة (م.ط)",
   floor_area: "مساحة سيراميك الأرضيات",
   wall_tile_area: "مساحة سيراميك الحوائط (حمامات ومطابخ)",
   waterproof_area: "مساحة العزل (حمامات ومطابخ)",
@@ -115,7 +117,8 @@ export const AREA_LABELS: Record<Basis, string> = {
 export const DEFAULT_RATIOS = {
   wall: 2.8,          // الحوائط = المساحة × 2.8
   ceiling: 1,         // الأسقف = المساحة × 1
-  perimeter: 2,       // المحيط = المساحة × 2 م.ط (لا توجد قاعدة ثابتة، يُعدَّل يدوياً)
+  perimeter: 2,       // محيط الشادو جاب = المساحة × 2 × نسبة الأسقف المعلقة (لا توجد قاعدة ثابتة، يُعدَّل يدوياً)
+  baseboard: 2,       // طول الوزرة = المساحة × 2 م.ط (مستقل عن الشادو جاب، يُعدَّل يدوياً)
   floor: 1,           // سيراميك الأرضيات = المساحة × 1
   wallTileOneBath: 0.45, // حمام واحد ومطبخ
   wallTileTwoBath: 0.55, // حمامان ومطبخ
@@ -144,7 +147,8 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
   const base: DerivedAreas = {
     wall_area: A * DEFAULT_RATIOS.wall,
     ceiling_area: A * DEFAULT_RATIOS.ceiling * share,
-    perimeter_ml: A * DEFAULT_RATIOS.perimeter,
+    perimeter_ml: A * DEFAULT_RATIOS.perimeter * share,
+    baseboard_ml: A * DEFAULT_RATIOS.baseboard,
     floor_area: A * DEFAULT_RATIOS.floor,
     wall_tile_area: A * tileRatio,
     waterproof_area: A * DEFAULT_RATIOS.waterproof,

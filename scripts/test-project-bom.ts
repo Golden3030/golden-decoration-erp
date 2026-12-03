@@ -1,6 +1,6 @@
 // اختبار حسابات حصر المشروع المسجل (بدون قاعدة بيانات). التشغيل: npx tsx scripts/test-project-bom.ts
 import { computeProjectBom, deriveProjectAreas, perimeterFromArea, type ProjectBomInput } from "../src/lib/projectBom";
-import { computeBom, computeQuickBom, bomToEstimateLines, materialPurchaseQty, type BomItem, type BomMaterial, type LaborConfig } from "../src/lib/bomEngine";
+import { computeBom, computeQuickBom, deriveAreas, bomToEstimateLines, materialPurchaseQty, type BomItem, type BomMaterial, type LaborConfig } from "../src/lib/bomEngine";
 import { classifyRoom } from "../src/lib/takeoffEngine";
 
 let fails = 0;
@@ -32,7 +32,7 @@ const mat = (item: string, basis: any, name: string): BomMaterial => ({
 const materials: BomMaterial[] = [
   mat("plaster", "wall_area", "محارة"), mat("paint", "paint_area", "دهان"), mat("gypsum", "ceiling_area", "جبس سقف"),
   mat("gypsum", "perimeter_ml", "شادو جاب"), mat("ceramic", "floor_area", "سيراميك أرضيات"), mat("ceramic", "wall_tile_area", "سيراميك حوائط"),
-  mat("ceramic", "waterproof_area", "عزل"), mat("ceramic", "perimeter_ml", "وزرة"), mat("ceramic", "apartment_area", "مساحة الشقة"),
+  mat("ceramic", "waterproof_area", "عزل"), mat("ceramic", "baseboard_ml", "وزرة"), mat("ceramic", "apartment_area", "مساحة الشقة"),
   mat("masonry", "apartment_area", "مباني")
 ];
 const L = (item_key: string, line_key: string, line_name: string, sort_order: number, kind: any, basis: any, rate: number) =>
@@ -78,7 +78,9 @@ eq("wall_area = interior perimeters x h (no openings deducted)", A.wall_area, in
 eq("wall_tile_area = bathroom+kitchen walls to ceiling", A.wall_tile_area, (P(10) + P(6)) * h);
 eq("paint_area = walls excl tiled + interior ceilings", A.paint_area, [25, 16, 14, 8].reduce((s, a) => s + P(a), 0) * h + 79);
 eq("ceiling_area (all interior)", A.ceiling_area, 79);
-eq("perimeter_ml baseboard = dry perimeters - 0.9 per dry room", A.perimeter_ml, [25, 16, 14, 10, 8].reduce((s, a) => s + P(a), 0) - 5 * 0.9);
+eq("baseboard_ml = dry perimeters - 0.9 per dry room (hand: 71.0751)", A.baseboard_ml, 71.0751, 0.01);
+eq("perimeter_ml = shadow gap of enabled ceilings only (hand: 34.1723)", A.perimeter_ml, 34.1723, 0.01);
+truthy("baseboard and shadow gap are separate bases", Math.abs(A.baseboard_ml - A.perimeter_ml) > 1);
 eq("waterproof = bathroom+kitchen+balcony floors", A.waterproof_area, 21);
 eq("apartment_area = declared", A.apartment_area, 85);
 eq("gypsum area = flat + pocket rooms", d.gypsum.area, 37);
@@ -97,7 +99,8 @@ eq("gypsum ceiling qty = enabled spaces only", qty("gypsum", "جبس سقف"), 3
 eq("gypsum shadow-gap perimeter", qty("gypsum", "شادو جاب"), d.gypsum.perimeter);
 eq("ceramic floor qty", qty("ceramic", "سيراميك أرضيات"), A.floor_area);
 eq("wall tile qty", qty("ceramic", "سيراميك حوائط"), A.wall_tile_area);
-eq("baseboard qty", qty("ceramic", "وزرة"), A.perimeter_ml);
+eq("baseboard qty follows baseboard_ml", qty("ceramic", "وزرة"), A.baseboard_ml);
+eq("baseboard qty (hand: 71.0751)", qty("ceramic", "وزرة"), 71.0751, 0.01);
 
 // المصنعيات
 const g = (k: string) => res.bom!.groups.find((x) => x.item.key === k)!;
@@ -196,6 +199,21 @@ const simBricks = computeBom(items, materials, [], { totalArea: 100, bedrooms: 3
 eq("simulator: masonry labor per 1000 bricks", simBricks.groups.find((x) => x.item.key === "masonry")!.laborCost, 3000, 0.05);
 const simNoBricks = computeBom(items, materials, [], { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 }, labor);
 truthy("simulator: masonry per-1000 without bricks warns", simNoBricks.warnings.some((w) => w.includes("عدد الطوب")));
+
+// فصل أساس الشادو جاب عن الوزرة في المحاكي (حسابات يدوية: 100 م² وسقف 60%)
+const dA = deriveAreas({ totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1, ceilingShare: 0.6 });
+eq("sim: shadow gap = 100 x 2 x 0.6 = 120", dA.perimeter_ml, 120);
+eq("sim: baseboard = 100 x 2 = 200 (not scaled by ceilings)", dA.baseboard_ml, 200);
+eq("sim: ceiling = 60", dA.ceiling_area, 60);
+const ovr = computeBom(items, materials, [], { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1, overrides: { perimeter_ml: 50 } }, labor);
+const q2 = (item: string, name: string) => ovr.groups.find((x) => x.item.key === item)!.lines.find((l) => l.name === name)!.rawQuantity;
+eq("sim override shadow gap = 50 changes gypsum only", q2("gypsum", "شادو جاب"), 50);
+eq("sim override shadow gap leaves baseboard at 200", q2("ceramic", "وزرة"), 200);
+const ovr2 = computeBom(items, materials, [], { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1, overrides: { baseboard_ml: 77 } }, labor);
+eq("sim override baseboard = 77 leaves shadow gap at 200", ovr2.groups.find((x) => x.item.key === "gypsum")!.lines.find((l) => l.name === "شادو جاب")!.rawQuantity, 200);
+const qk = computeQuickBom(items, materials, [], { totalArea: 100, bedrooms: 3, bathrooms: 1, kitchens: 1, receptions: 1, state: "brick", gypsumShare: 0.5, plumbingInstall: "buried" }, labor);
+eq("quick: shadow gap = 100 x 2 x 0.5 = 100", qk.groups.find((x) => x.item.key === "gypsum")!.lines.find((l) => l.name === "شادو جاب")!.rawQuantity, 100);
+eq("quick: baseboard = 200", qk.groups.find((x) => x.item.key === "ceramic")!.lines.find((l) => l.name === "وزرة")!.rawQuantity, 200);
 
 // سمك المحارة في حصر المشروع: خامات المحارة × (السمك ÷ 2)، وباقي البنود ما بتتأثرش
 const th = (t: number | undefined) => computeProjectBom(items, materials, [], labor, { ...input, plasterThicknessCm: t }).bom!;

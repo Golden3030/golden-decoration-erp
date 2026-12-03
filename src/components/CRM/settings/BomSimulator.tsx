@@ -26,7 +26,7 @@ import { buildQuickRooms } from "@/lib/takeoffEngine";
 type AreaKey = keyof DerivedAreas;
 // المساحات المستنتجة التي يمكن تعديلها يدوياً
 const EDITABLE_AREAS: AreaKey[] = [
-  "wall_area", "ceiling_area", "perimeter_ml", "floor_area", "wall_tile_area", "waterproof_area", "masonry_area"
+  "wall_area", "ceiling_area", "perimeter_ml", "baseboard_ml", "floor_area", "wall_tile_area", "waterproof_area", "masonry_area"
 ];
 
 const inputClass =

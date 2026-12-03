@@ -163,7 +163,8 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
   const areas: DerivedAreas = {
     wall_area: round2(wallArea),
     ceiling_area: round2(interiorArea),
-    perimeter_ml: round2(baseboard),
+    perimeter_ml: round2(gypsumPerimeter),
+    baseboard_ml: round2(baseboard),
     floor_area: round2(floorArea),
     wall_tile_area: round2(wallTileArea),
     waterproof_area: round2(waterproofArea),
@@ -272,7 +273,7 @@ export function computeProjectBom(
     {
       ...base,
       overrides: {
-        wall_area: a.wall_area, ceiling_area: a.ceiling_area, perimeter_ml: a.perimeter_ml, floor_area: a.floor_area,
+        wall_area: a.wall_area, ceiling_area: a.ceiling_area, perimeter_ml: a.perimeter_ml, baseboard_ml: a.baseboard_ml, floor_area: a.floor_area,
         wall_tile_area: a.wall_tile_area, waterproof_area: a.waterproof_area, paint_area: a.paint_area, masonry_area: 0,
         flat_ceiling_area: derived.gypsum.flatArea, light_pocket_ml: derived.gypsum.pocketMl
       }

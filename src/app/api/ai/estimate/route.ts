@@ -225,7 +225,7 @@ export async function POST(request: Request) {
         ),
         assumptions: [
           ...pr.derived.assumptions,
-          `المساحات المشتقة من الغرف: حوائط ${fmtN(a.wall_area)} م²، دهان ${fmtN(a.paint_area)} م²، أسقف ${fmtN(a.ceiling_area)} م²، أرضيات ${fmtN(a.floor_area)} م²، سيراميك حوائط ${fmtN(a.wall_tile_area)} م²، عزل ${fmtN(a.waterproof_area)} م²، وزرة وشادو جاب ${fmtN(a.perimeter_ml)} م.ط.`,
+          `المساحات المشتقة من الغرف: حوائط ${fmtN(a.wall_area)} م²، دهان ${fmtN(a.paint_area)} م²، أسقف ${fmtN(a.ceiling_area)} م²، أرضيات ${fmtN(a.floor_area)} م²، سيراميك حوائط ${fmtN(a.wall_tile_area)} م²، عزل ${fmtN(a.waterproof_area)} م²، شادو جاب ${fmtN(a.perimeter_ml)} م.ط، وزرة ${fmtN(a.baseboard_ml)} م.ط.`,
           ...bom.info.map((x) => `${x.label}: ${x.value}`),
           ...(bom.totals.grand > 0
             ? [`تكلفة الخامات والمصنعيات من جدول الحصر الفني (للمراجعة الداخلية): ${fmtN(bom.totals.grand)} جنيه (خامات ${fmtN(bom.totals.materials)} + مصنعيات ${fmtN(bom.totals.labor)})${bom.totals.unpricedLines > 0 ? `، وفيها ${bom.totals.unpricedLines} خامة بدون سعر` : ""}.`]
@@ -288,7 +288,7 @@ export async function POST(request: Request) {
         ),
         assumptions: [
           "تقدير سريع بدون معاينة: الكميات من جدول المعاملات الفنية في الإعدادات، والأرقام الفعلية قد تختلف بعد المعاينة والمقايسة.",
-          `المساحات مستنتجة من مساحة الشقة: حوائط ${Math.round(a.wall_area)} م²، أسقف ${Math.round(a.ceiling_area)} م²، أرضيات ${Math.round(a.floor_area)} م²، سيراميك حوائط ${Math.round(a.wall_tile_area)} م²، عزل ${Math.round(a.waterproof_area)} م²، محيط ${Math.round(a.perimeter_ml)} م.ط.`,
+          `المساحات مستنتجة من مساحة الشقة: حوائط ${Math.round(a.wall_area)} م²، أسقف ${Math.round(a.ceiling_area)} م²، أرضيات ${Math.round(a.floor_area)} م²، سيراميك حوائط ${Math.round(a.wall_tile_area)} م²، عزل ${Math.round(a.waterproof_area)} م²، شادو جاب ${Math.round(a.perimeter_ml)} م.ط، وزرة ${Math.round(a.baseboard_ml)} م.ط.`,
           state === "brick" ? "الشقة على الطوب الأحمر: أعمال المحارة محسوبة." : "الشقة على المحارة: أعمال المحارة غير محسوبة.",
           ceilingNames.length > 0
             ? "الجبس بورد محسوب في: " + ceilingNames.join("، ") + "."

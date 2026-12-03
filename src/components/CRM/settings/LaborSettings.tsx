@@ -12,8 +12,8 @@ import { AREA_LABELS, PLUMBING_INSTALL_LABELS, type Basis, type LaborKind, type 
 
 const inputClass = "h-9 w-full rounded-lg bg-[#020B1C] border border-[#D4AF37]/30 text-white px-2.5 outline-none text-xs font-bold";
 const miniLabel = "block text-[10px] mb-1 font-bold text-gray-400";
-const M2_BASES = Object.keys(AREA_LABELS).filter((b) => b !== "per_unit" && b !== "light_pocket_ml") as Basis[];
-const ML_BASES: Basis[] = ["light_pocket_ml", "perimeter_ml"];
+const ML_BASES: Basis[] = ["light_pocket_ml", "perimeter_ml", "baseboard_ml"];
+const M2_BASES = Object.keys(AREA_LABELS).filter((b) => b !== "per_unit" && !ML_BASES.includes(b as Basis)) as Basis[];
 const KIND_LABELS: Record<LaborKind, string> = {
   per_m2: "بالمتر المربع (جنيه لكل م²)",
   per_ml: "بالمتر الطولي (جنيه لكل م.ط)",
