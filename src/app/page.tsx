@@ -3,13 +3,21 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { supabase } from "@/lib/supabaseClient"; // توحيد عميل الاتصال لمنع تكرار GoTrueClient
-import { Eye, EyeOff, Loader2 } from "lucide-react"; // 🌟 تم الاستيراد بنجاح هنا لتفادي انهيار المترجم
+import { supabase } from "@/lib/supabaseClient";
+import { Eye, EyeOff, Loader2, LogOut, Sparkles, Factory } from "lucide-react";
+
+const MANUFACTURING_ONLY_ROLES = [
+  "factory_manager",
+  "production_manager",
+  "warehouse_keeper",
+  "quality_officer",
+  "installation_officer"
+];
 
 export default function LoginPage() {
   const router = useRouter();
 
-  const [view, setView] = useState<"login" | "reset">("login");
+  const [view, setView] = useState<"login" | "reset" | "portal_select">("login");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,6 +29,22 @@ export default function LoginPage() {
   const [resetEmail, setResetEmail] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
 
+  const [loggedUser, setLoggedUser] = useState<{ name: string; role: string } | null>(null);
+
+  function enterPortal(portal: "finishing" | "manufacturing") {
+    try {
+      localStorage.setItem("gd_active_workspace", portal);
+      document.cookie = `gd_active_workspace=${portal}; path=/; max-age=604800; SameSite=Lax`;
+    } catch {
+      // تجاهل أخطاء التخزين المحلي
+    }
+    if (portal === "manufacturing") {
+      router.push("/factory");
+    } else {
+      router.push("/dashboard");
+    }
+  }
+
   // فحص الجلسة الاستباقي الآمن
   useEffect(() => {
     async function checkActiveSession() {
@@ -29,7 +53,7 @@ export default function LoginPage() {
         if (session && session.user) {
           const { data: userProfile } = await supabase
             .from("users")
-            .select("role")
+            .select("name, role")
             .eq("id", session.user.id)
             .single();
 
@@ -38,7 +62,8 @@ export default function LoginPage() {
             if (userRole === "client") {
               router.push("/client");
             } else {
-              router.push("/dashboard");
+              setLoggedUser({ name: userProfile.name || "موظف النظام", role: userRole });
+              setView("portal_select");
             }
           }
         }
@@ -51,7 +76,6 @@ export default function LoginPage() {
 
   // دالة الدخول التفاعلية الذكية لجميع رتب وموظفي وعملاء النظام دون أي تجميد
   async function handleClientSideLogin() {
-    
     if (!email || !password) {
       alert("يرجى كتابة البريد الإلكتروني وكلمة المرور.");
       return;
@@ -71,13 +95,13 @@ export default function LoginPage() {
       // 2. الاستعلام عن الرتبة والصلاحيات المسجلة بالجدول
       const { data: userProfile, error: profileError } = await supabase
         .from("users")
-        .select("role")
+        .select("name, role")
         .eq("id", data.user.id)
         .single();
 
       if (profileError || !userProfile) {
         await supabase.auth.signOut();
-        const errorDetail = profileError 
+        const errorDetail = profileError
           ? `كود الخطأ: ${profileError.code} - تفاصيل الخلل: ${profileError.message}`
           : "لم يتم العثور على صلاحيات متطابق لمعرف هذا الحساب بقاعدة المستخدمين.";
         throw new Error(`عذراً، حسابك لا يمتلك أي صلاحية فنية نشطة. ${errorDetail}`);
@@ -85,13 +109,13 @@ export default function LoginPage() {
 
       const userRole = String(userProfile.role || "").toLowerCase();
 
-      // 3. التوجهم الديناميكي المشترك والآمن للرتب
+      // 3. التوجيه الآمن للعميل أو إظهار بوابة اختيار القسمين للموظفين
       if (userRole === "client") {
-        router.push("/client"); // توجيه العميل فوراً لكابينة ملفه الـ 3D
+        router.push("/client");
       } else {
-        router.push("/dashboard"); // توجيه المدير والموظفين للوحة الإدارة
+        setLoggedUser({ name: userProfile.name || "موظف النظام", role: userRole });
+        setView("portal_select");
       }
-
     } catch (err: any) {
       alert("فشل تسجيل الدخول: " + err.message);
     } finally {
@@ -131,19 +155,20 @@ export default function LoginPage() {
     }
   }
 
-  return (
-    <main className="min-h-screen w-full flex items-center justify-center bg-[#020B1C] px-4 relative overflow-hidden font-alexandria" dir="rtl">
-      
-      {/* 🛠️ جدار الأنماط والحركية الفاخرة للـ Breathing Glow والمصادقة والخطوط الموحدة */}
-      <style dangerouslySetInnerHTML={{ __html: `
-        @import url('https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;700;900&display=swap');
-        
-        *:not(code, pre, .font-mono, [class*="font-mono"]) {
-          font-family: 'Alexandria', Arial, sans-serif !important;
-          letter-spacing: normal !important;
-        }
+  async function handleSwitchAccountLogout() {
+    await supabase.auth.signOut();
+    setLoggedUser(null);
+    setPassword("");
+    setView("login");
+  }
 
-        /* 🌟 معادلة الحركة التنفسية للبريق مذهب الأطراف (Holographic luxury breath physics) */
+  const canEnterFinishing = !MANUFACTURING_ONLY_ROLES.includes(loggedUser?.role || "");
+
+  return (
+    <main className="min-h-screen w-full flex items-center justify-center bg-[#020B1C] px-4 relative overflow-hidden" dir="rtl">
+
+      {/* حركية التنفس المذهب للبطاقة بدون إعادة استيراد خط خارجي يسبب FOUT */}
+      <style dangerouslySetInnerHTML={{ __html: `
         @keyframes luxury-breath-card {
           0%, 100% {
             transform: scale(1);
@@ -165,9 +190,8 @@ export default function LoginPage() {
 
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] rounded-full bg-[#D4AF37]/5 blur-[120px] pointer-events-none select-none z-0" />
 
-      {/* 🌟 حقن كلاس التفعيل النيوني التنفسي الفاخر بالكارت الحاضن للاعتمادات */}
       <div className="w-full max-w-md bg-white/[0.01] backdrop-blur-xl border-2 border-[#D4AF37] rounded-3xl p-8 space-y-5 select-none relative z-10 luxury-breath-card">
-        
+
         <div className="text-center">
           <Image
             src="/logo.png"
@@ -190,6 +214,7 @@ export default function LoginPage() {
                 placeholder="email@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") handleClientSideLogin(); }}
                 className="w-full h-12 text-sm rounded-xl bg-[#010612]/70 border border-[#243556] text-white px-4 outline-none focus:border-[#D4AF37] transition duration-200"
                 required
                 dir="ltr"
@@ -206,6 +231,7 @@ export default function LoginPage() {
                   placeholder="اكتب كلمة مرورك السرية"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleClientSideLogin(); }}
                   className="w-full h-12 text-sm rounded-xl bg-[#010612]/70 border border-[#243556] text-white pr-4 pl-12 outline-none focus:border-[#D4AF37] transition duration-200"
                   required
                   dir="ltr"
@@ -242,7 +268,6 @@ export default function LoginPage() {
               </span>
             </div>
 
-            {/* 🌟 ترقية وتوحيد زر تسجيل الدخول للدستور البصري الحركي الموحد بـ عاكس الإضاءة السفلي */}
             <button
               type="button"
               onClick={handleClientSideLogin}
@@ -262,10 +287,59 @@ export default function LoginPage() {
           </div>
         )}
 
+        {view === "portal_select" && (
+          <div className="space-y-4 text-right">
+            <div className="bg-[#07132a] border border-[#D4AF37]/30 rounded-2xl p-4 text-center space-y-1">
+              <p className="text-[#F0E6D2] text-sm font-black">مرحباً {loggedUser?.name}</p>
+              <p className="text-gray-400 text-xs font-bold">اختر القسم المطلوب للدخول إليه:</p>
+            </div>
+
+            {/* الزر الأول: التشطيبات والديكور */}
+            <button
+              type="button"
+              disabled={!canEnterFinishing}
+              onClick={() => enterPortal("finishing")}
+              className="w-full h-14 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.02] active:scale-95 transition-all duration-300 cursor-pointer text-sm font-black flex items-center justify-center gap-2.5 select-none relative overflow-hidden disabled:opacity-40"
+            >
+              <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+              <span>التشطيبات والديكور</span>
+              <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
+            </button>
+
+            {/* الزر الثاني: المطابخ والدريسنج */}
+            <button
+              type="button"
+              onClick={() => enterPortal("manufacturing")}
+              className="w-full h-14 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.02] active:scale-95 transition-all duration-300 cursor-pointer text-sm font-black flex items-center justify-center gap-2.5 select-none relative overflow-hidden"
+            >
+              <Factory className="w-4 h-4 text-[#D4AF37]" />
+              <span>المطابخ والدريسنج</span>
+              <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
+            </button>
+
+            {!canEnterFinishing && (
+              <p className="text-[11px] text-amber-300 text-center font-bold">
+                حسابك مخصص لوحدات المصنع والإنتاج والمخازن فقط.
+              </p>
+            )}
+
+            <div className="pt-2 border-t border-[#243556] flex justify-center">
+              <button
+                type="button"
+                onClick={handleSwitchAccountLogout}
+                className="text-xs text-rose-400 hover:text-rose-300 font-bold flex items-center gap-1.5 cursor-pointer py-1.5 px-3 rounded-lg hover:bg-rose-500/10 transition"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>تسجيل الخروج أو تغيير الحساب</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {view === "reset" && (
           <form onSubmit={handleResetPassword} className="space-y-4 text-right transition-all duration-300">
-            <p className="text-gray-300 text-xs leading-relaxed mb-3 text-center">أدخل بريدك الإلكتروني المسجل وسيقوم النظام بإرسال رابط آمن ومشر لتغيير وتحديث كلمة المرور ببريدك .</p>
-            
+            <p className="text-gray-300 text-xs leading-relaxed mb-3 text-center">أدخل بريدك الإلكتروني المسجل وسيقوم النظام بإرسال رابط آمن ومشفر لتغيير وتحديث كلمة المرور ببريدك .</p>
+
             <div>
               <label className="block text-[#F0E6D2] text-xs mb-1.5 font-bold">البريد الإلكتروني المسجل *</label>
               <input
@@ -287,7 +361,6 @@ export default function LoginPage() {
               </span>
             </div>
 
-            {/* 🌟 ترقية وتوحيد زر استعادة كلمة المرور للدستور البصري الحركي الموحد بـ عاكس الإضاءة السفلي */}
             <button
               type="submit"
               disabled={resetLoading}

@@ -2,12 +2,6 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function proxy(request: NextRequest) {
-  const hostname = request.nextUrl.hostname
-
-  if (hostname === 'localhost' || hostname === '127.0.0.1') {
-    return NextResponse.next()
-  }
-
   let response = NextResponse.next({
     request: { headers: request.headers },
   })
@@ -43,7 +37,17 @@ export async function proxy(request: NextRequest) {
     }
 
     if (user && path === '/') {
-      return NextResponse.redirect(new URL('/dashboard', request.url))
+      const { data: profile } = await supabase
+        .from('users')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle()
+
+      if (String(profile?.role || '').toLowerCase() === 'client') {
+        return NextResponse.redirect(new URL('/client', request.url))
+      }
+      // الموظفون يظلون على '/' لاختيار (التشطيبات والديكور) أو (المطابخ والدريسنج)
+      return response
     }
   } catch (err) {
     console.warn("⚠️ تم التجاوز الأمني الاحتياطي لضمان استقرار الخادم.")
@@ -57,6 +61,7 @@ export const config = {
     '/',
     '/login',
     '/dashboard/:path*',
+    '/factory/:path*',
     '/client/:path*',
     '/reports/:path*',
     '/customers/:path*',
@@ -66,5 +71,12 @@ export const config = {
     '/snags/:path*',
     '/gallery/:path*',
     '/project-materials/:path*',
+    '/treasury/:path*',
+    '/payroll/:path*',
+    '/disbursements/:path*',
+    '/users/:path*',
+    '/settings/:path*',
+    '/projects/:path*',
+    '/estimates/:path*',
   ],
 }
