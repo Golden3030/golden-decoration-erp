@@ -51,6 +51,9 @@ export default function BomSimulator() {
   const [kitchens, setKitchens] = useState("1");
   const [receptions, setReceptions] = useState("1");
   const [overrides, setOverrides] = useState<Partial<Record<AreaKey, string>>>({});
+  const [masisOn, setMasisOn] = useState(false);            // الدهارة (المصيص): بند اختياري
+  const [masisKind, setMasisKind] = useState<"full" | "rooms" | "custom">("full");
+  const [masisCustom, setMasisCustom] = useState("");        // نسبة مخصصة × مساحة الشقة
   const [removedRooms, setRemovedRooms] = useState<string[]>([]); // غرف محذوفة من الأسقف المعلقة
   const [result, setResult] = useState<BomResult | null>(null);
   const [excluded, setExcluded] = useState<string[]>([]); // خامات مستبعدة من تقرير الـ PDF
@@ -105,9 +108,13 @@ export default function BomSimulator() {
     totalArea,
     bedrooms: n(bedrooms), bathrooms: Math.max(1, n(bathrooms)),
     kitchens: Math.max(1, n(kitchens)), receptions: Math.max(1, n(receptions)),
-    ceilingShare
+    ceilingShare,
+    includeOptional: masisOn ? ["masis"] : undefined,
+    masisKind,
+    masisCustomFactor: Number(masisCustom) > 0 ? Number(masisCustom) : undefined
   };
-  const derived = useMemo(() => deriveAreas(baseInput), [totalArea, bedrooms, bathrooms, receptions, kitchens, ceilingShare]); // eslint-disable-line
+  const derived = useMemo(() => deriveAreas(baseInput), [totalArea, bedrooms, bathrooms, receptions, kitchens, ceilingShare, masisOn, masisKind, masisCustom]); // eslint-disable-line
+  const editableAreas: AreaKey[] = masisOn ? [...EDITABLE_AREAS, "masis_area"] : EDITABLE_AREAS;
 
   function numericOverrides() {
     const out: Partial<Record<AreaKey, number>> = {};
@@ -268,10 +275,37 @@ export default function BomSimulator() {
           </div>
         </div>
 
+        <div className="rounded-xl border border-[#1f2d4d] p-3 space-y-3">
+          <ToggleSwitch
+            checked={masisOn}
+            onChange={(v) => { setMasisOn(v); touch(); }}
+            label="الدهارة (المصيص) للأسقف: بند اختياري"
+          />
+          {masisOn && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelClass}>مساحة الدهارة من مساحة الشقة</label>
+                <select value={masisKind} onChange={(e) => { setMasisKind(e.target.value as "full" | "rooms" | "custom"); touch(); }} className={inputClass}>
+                  <option value="full">مصيص كامل (× 0.85)</option>
+                  <option value="rooms">غرف فقط (× 0.55)</option>
+                  <option value="custom">نسبة مخصصة</option>
+                </select>
+              </div>
+              {masisKind === "custom" && (
+                <div>
+                  <label className={labelClass}>النسبة × مساحة الشقة</label>
+                  <input type="text" inputMode="decimal" value={masisCustom} placeholder="مثال: 0.7"
+                    onChange={(e) => { setMasisCustom(e.target.value.replace(/[^0-9.]/g, "")); touch(); }} className={inputClass} />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         <div>
           <p className="text-[#A17A4C] text-[11px] font-black mb-2">المساحات المستنتجة (قابلة للتعديل اليدوي)</p>
           <div className="grid grid-cols-2 gap-3">
-            {EDITABLE_AREAS.map((k) => (
+            {editableAreas.map((k) => (
               <div key={k}>
                 <label className="block text-[10px] mb-1 font-bold text-gray-300">{AREA_LABELS[k]}</label>
                 <input

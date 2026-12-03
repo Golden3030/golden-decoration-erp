@@ -171,7 +171,9 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
     paint_area: round2(paintArea),
     masonry_area: 0,
     flat_ceiling_area: round2(flatArea),
-    light_pocket_ml: round2(pocketMl)
+    light_pocket_ml: round2(pocketMl),
+    masis_area: 0, // الدهارة اختيارية في المحاكي فقط حالياً
+    masis_bags: 0
   };
 
   // ---------- التحذيرات (مفيش تخمين: كل نقص بيتكتب) ----------

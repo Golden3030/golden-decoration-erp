@@ -2,6 +2,7 @@
 import { computeProjectBom, deriveProjectAreas, perimeterFromArea, type ProjectBomInput } from "../src/lib/projectBom";
 import { computeBom, computeQuickBom, deriveAreas, bomToEstimateLines, materialPurchaseQty, type BomItem, type BomMaterial, type LaborConfig } from "../src/lib/bomEngine";
 import { classifyRoom } from "../src/lib/takeoffEngine";
+import { computeMasis, DEFAULT_MASIS } from "../src/lib/masisCalc";
 
 let fails = 0;
 const eq = (name: string, got: number, want: number, tol = 0.011) => {
@@ -232,6 +233,59 @@ eq("plaster tab cement at 2 cm, 450 m2 = 81 bags", materialPurchaseQty(cementM, 
 eq("plaster tab cement at 2.5 cm (x1.25): 450 x 0.18 x 1.25 = 101.25 -> 102", materialPurchaseQty(cementM, 450, 1.25), 102);
 eq("plaster tab sand at 2.5 cm: 450 x 0.024 x 1.25 = 13.5 m3", materialPurchaseQty(sandM, 450, 1.25), 13.5);
 eq("plaster tab zero area = 0", materialPurchaseQty(cementM, 0, 1.25), 0);
+
+// الدهارة (المصيص) كبند اختياري: الكميات من معادلة حاسبة المصيص بنفس سلسلة التقريب (حسابات يدوية قبل التشغيل)
+const mm = (name: string, basis: any, coef: number, pack: number, unit: string, active = true): BomMaterial => ({
+  id: "ms" + ++mid, item_key: "masis", set_name: "A", name_ar: name, basis, coefficient: coef, coeff_unit: null,
+  purchase_unit: unit, pack_size: pack, rounding: "ceil", variant_group: null, variant_label: null, extra_factor_key: null,
+  is_active: active, sort_order: 1, notes: null, unit_price: 10
+});
+const itemsM: BomItem[] = [...items, mk("masis", "الدهارة", 8, "plaster")];
+const materialsM: BomMaterial[] = [
+  ...materials,
+  mm("مصيص", "masis_bags", 1, 1, "شكارة"), mm("أسمنت أبيض", "masis_bags", 1, 4.5, "شكارة"),
+  mm("أديبوند", "masis_area", 0.1, 1, "لتر"), mm("جير", "masis_bags", 1, 10, "شكارة", false)
+];
+const laborM: LaborConfig = { ...labor, rates: [...labor.rates, L("masis", "main", "مصنعية الدهارة", 0, "per_m2", "masis_area", 50)] };
+const simIn = { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 };
+const mq = (r: ReturnType<typeof computeBom>, name: string) => r.groups.find((x) => x.item.key === "masis")!.lines.find((l) => l.name === name)?.quantity;
+
+const off = computeBom(itemsM, materialsM, [], simIn, laborM);
+truthy("masis off by default: no masis group", !off.groups.some((x) => x.item.key === "masis"));
+eq("masis off: areas are zero", off.areas.masis_area + off.areas.masis_bags, 0);
+truthy("quick estimate never includes masis", !computeQuickBom(itemsM, materialsM, [], { ...simIn, state: "brick", gypsumShare: 1 }, laborM).groups.some((x) => x.item.key === "masis"));
+truthy("registered project never includes masis", !computeProjectBom(itemsM, materialsM, [], laborM, input).bom!.groups.some((x) => x.item.key === "masis"));
+
+// 100 م² مصيص كامل: مساحة 85، شكاير ceil(85/7.5=11.33)=12، أبيض ceil(12/4.5=2.67)=3، أديبوند ceil(8.5)=9
+const full = computeBom(itemsM, materialsM, [], { ...simIn, includeOptional: ["masis"] }, laborM);
+eq("masis full: area 100 x 0.85", full.areas.masis_area, 85);
+eq("masis full: bags = 12", full.areas.masis_bags, 12);
+eq("masis full: masis bags", mq(full, "مصيص")!, 12);
+eq("masis full: white cement = 3", mq(full, "أسمنت أبيض")!, 3);
+eq("masis full: adibond = 9 L", mq(full, "أديبوند")!, 9);
+truthy("masis full: lime row inactive -> no lime line", mq(full, "جير") === undefined);
+eq("masis labor = 85 x 50", full.groups.find((x) => x.item.key === "masis")!.laborCost, 4250, 0.05);
+const ref = computeMasis({ ...DEFAULT_MASIS, areaM2: 85 });
+eq("same as masisCalc: bags", ref.masisBags, mq(full, "مصيص")!);
+eq("same as masisCalc: white cement", ref.whiteCementBags, mq(full, "أسمنت أبيض")!);
+eq("same as masisCalc: adibond", ref.adibondL, mq(full, "أديبوند")!);
+
+// غرف فقط: 55 م²، شكاير ceil(7.33)=8، أبيض ceil(1.78)=2، أديبوند ceil(5.5)=6
+const rm = computeBom(itemsM, materialsM, [], { ...simIn, includeOptional: ["masis"], masisKind: "rooms" }, laborM);
+eq("masis rooms: area 55", rm.areas.masis_area, 55);
+eq("masis rooms: bags 8, white 2, adibond 6", mq(rm, "مصيص")! * 10000 + mq(rm, "أسمنت أبيض")! * 100 + mq(rm, "أديبوند")!, 8 * 10000 + 2 * 100 + 6);
+// نسبة مخصصة 0.75 على 90 م²: مساحة 67.5، شكاير بالظبط 9، أبيض 9/4.5 = 2 بالظبط (حد التقريب)، أديبوند ceil(6.75)=7
+const cu = computeBom(itemsM, materialsM, [], { ...simIn, totalArea: 90, includeOptional: ["masis"], masisKind: "custom", masisCustomFactor: 0.75 }, laborM);
+eq("masis custom boundary: area 67.5", cu.areas.masis_area, 67.5);
+eq("masis custom boundary: bags 9, white exactly 2, adibond 7", mq(cu, "مصيص")! * 10000 + mq(cu, "أسمنت أبيض")! * 100 + mq(cu, "أديبوند")!, 9 * 10000 + 2 * 100 + 7);
+// تعديل يدوي لمساحة الدهارة 60: شكاير ceil(8)=8 بالظبط، أديبوند 6
+const ov60 = computeBom(itemsM, materialsM, [], { ...simIn, includeOptional: ["masis"], overrides: { masis_area: 60 } }, laborM);
+eq("masis manual area 60: bags 8 (exact), adibond 6", mq(ov60, "مصيص")! * 100 + mq(ov60, "أديبوند")!, 8 * 100 + 6);
+// تفعيل الجير: شكاير 12 -> ceil(1.2) = 2
+const limeOn = computeBom(itemsM, materialsM.map((m) => (m.name_ar === "جير" ? { ...m, is_active: true } : m)), [], { ...simIn, includeOptional: ["masis"] }, laborM);
+eq("masis lime on: ceil(12/10) = 2", mq(limeOn, "جير")!, 2);
+// البند مش موجود في الجداول: تحذير واضح بدل صمت
+truthy("masis requested but missing from tables: warning", computeBom(items, materials, [], { ...simIn, includeOptional: ["masis"] }, labor).warnings.some((w) => w.includes("masis")));
 
 console.log(fails === 0 ? "\nALL TESTS PASSED" : `\n${fails} TEST(S) FAILED`);
 process.exit(fails === 0 ? 0 : 1);

@@ -2,11 +2,17 @@
 // ثم يحسب الخامات المطلوبة من جداول المعاملات في قاعدة البيانات، ويقرّب لأقرب وحدة شراء صحيحة.
 // دوال بحتة بدون اتصال بقاعدة البيانات، فهي قابلة للاختبار.
 
+import { masisAreaFromApartment, DEFAULT_MASIS, type MasisKind } from "./masisCalc";
+
 export type Basis =
   | "wall_area" | "ceiling_area" | "perimeter_ml" | "floor_area" | "wall_tile_area"
   | "waterproof_area" | "apartment_area" | "paint_area" | "masonry_area" | "per_unit"
   | "flat_ceiling_area" | "light_pocket_ml" // جبس فلات بالمتر المربع، وبيت نور بالمتر الطولي
-  | "baseboard_ml"; // طول الوزرة (م.ط): أساس مستقل عن perimeter_ml (محيط الشادو جاب)
+  | "baseboard_ml" // طول الوزرة (م.ط): أساس مستقل عن perimeter_ml (محيط الشادو جاب)
+  | "masis_area" | "masis_bags"; // الدهارة (المصيص): مساحتها بالمتر المربع، وعدد شكاير المصيص (بعد التقريب لأعلى)
+
+// بنود اختيارية: ما بتدخل أي حصر إلا لو طُلبت صراحةً (inp.includeOptional)، فمفيش بند جديد يظهر في المشروع المسجل أو التقدير السريع من نفسه
+export const OPTIONAL_ITEM_KEYS: string[] = ["masis"];
 
 export type Rounding = "ceil" | "half" | "none";
 
@@ -102,6 +108,8 @@ export const AREA_LABELS: Record<Basis, string> = {
   ceiling_area: "مساحة الأسقف والجبس بورد",
   perimeter_ml: "محيط الشادو جاب (م.ط)",
   baseboard_ml: "طول الوزرة (م.ط)",
+  masis_area: "مساحة الدهارة (المصيص) (م²)",
+  masis_bags: "عدد شكاير المصيص (شكارة)",
   floor_area: "مساحة سيراميك الأرضيات",
   wall_tile_area: "مساحة سيراميك الحوائط (حمامات ومطابخ)",
   waterproof_area: "مساحة العزل (حمامات ومطابخ)",
@@ -136,6 +144,9 @@ export interface SimInput {
   overrides?: Partial<Record<keyof DerivedAreas, number>>; // تعديل يدوي لأي مساحة مشتقة
   plumbingInstall?: PlumbingInstall;                  // نوع تأسيس السباكة (دفن أو عادي) لمصنعية السباكة المقطوعة
   itemFactors?: Record<string, number>;               // معامل ضرب لكل خامات بند معين (مثلاً سمك المحارة ÷ 2)
+  includeOptional?: string[];                         // البنود الاختيارية المطلوبة (مثلاً ["masis"])
+  masisKind?: MasisKind;                              // مساحة الدهارة: كامل (0.85) أو غرف فقط (0.55) أو نسبة مخصصة
+  masisCustomFactor?: number;                         // النسبة المخصصة × مساحة الشقة (لو النوع custom)
   bricksCount?: number;                               // عدد الطوب (لمصنعية المباني بالألف طوبة). غير مدخل = لا تُحسب ويظهر تحذير
 }
 
@@ -156,13 +167,18 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
     paint_area: 0,
     masonry_area: Math.max(0, inp.masonryArea ?? 0),
     flat_ceiling_area: 0,
-    light_pocket_ml: 0
+    light_pocket_ml: 0,
+    // الدهارة: صفر ما لم تُطلب صراحةً (حتى ما تظهر في قوائم المساحات وهي مش مفعّلة)
+    masis_area: inp.includeOptional?.includes("masis") ? masisAreaFromApartment(A, inp.masisKind ?? "full", inp.masisCustomFactor) : 0,
+    masis_bags: 0
   };
   const ov = inp.overrides || {};
   (Object.keys(ov) as (keyof DerivedAreas)[]).forEach((k) => {
     const v = Number(ov[k]);
     if (Number.isFinite(v) && v >= 0) base[k] = v;
   });
+  // عدد شكاير المصيص = ceil(مساحة الدهارة ÷ تغطية الشكارة): أساس لحساب الأسمنت الأبيض والجير بنفس سلسلة معادلة masisCalc
+  if (ov.masis_bags === undefined) base.masis_bags = base.masis_area > 0 ? Math.ceil(base.masis_area / DEFAULT_MASIS.coveragePerBagM2 - 1e-9) : 0;
   // مساحة الدهان المركّبة تُحسب بعد التعديلات اليدوية (ما لم تُعدَّل بنفسها)
   if (ov.paint_area === undefined) base.paint_area = base.wall_area + base.ceiling_area;
   // الجبس بدون تحديد نوع الأسقف يُعتبر فلات بالكامل (بيت النور بيتحدد من تاب الأسقف في وضع المشروع)
@@ -335,7 +351,13 @@ export function computeBom(
   };
 
   const groups: BomGroup[] = [];
-  const orderedItems = [...items].filter((i) => i.is_active).sort((a, b) => a.sort_order - b.sort_order);
+  const wantedOptional = inp.includeOptional || [];
+  for (const k of wantedOptional) {
+    if (!items.some((i) => i.key === k && i.is_active)) groupWarnings.push(`البند الاختياري "${k}" غير موجود في جدول المعاملات (شغّل ملف SQL الخاص به في Supabase).`);
+  }
+  const orderedItems = [...items]
+    .filter((i) => i.is_active && (!OPTIONAL_ITEM_KEYS.includes(i.key) || wantedOptional.includes(i.key)))
+    .sort((a, b) => a.sort_order - b.sort_order);
 
   for (const item of orderedItems) {
     const mats = materials
