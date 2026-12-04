@@ -3,6 +3,7 @@ import { computeProjectBom, deriveProjectAreas, perimeterFromArea, type ProjectB
 import { computeBom, computeQuickBom, deriveAreas, bomToEstimateLines, materialPurchaseQty, type BomItem, type BomMaterial, type LaborConfig } from "../src/lib/bomEngine";
 import { classifyRoom } from "../src/lib/takeoffEngine";
 import { computeMasis, DEFAULT_MASIS } from "../src/lib/masisCalc";
+import { computePlaster, DEFAULT_PLASTER } from "../src/lib/plasterCalc";
 
 let fails = 0;
 const eq = (name: string, got: number, want: number, tol = 0.011) => {
@@ -31,7 +32,7 @@ const mat = (item: string, basis: any, name: string): BomMaterial => ({
   is_active: true, sort_order: 1, notes: null, unit_price: 10
 });
 const materials: BomMaterial[] = [
-  mat("plaster", "wall_area", "محارة"), mat("paint", "paint_area", "دهان"), mat("gypsum", "ceiling_area", "جبس سقف"),
+  mat("plaster", "plaster_area", "أسمنت"), mat("plaster", "apartment_area", "شبك"), mat("paint", "paint_area", "دهان"), mat("gypsum", "ceiling_area", "جبس سقف"),
   mat("gypsum", "perimeter_ml", "شادو جاب"), mat("ceramic", "floor_area", "سيراميك أرضيات"), mat("ceramic", "wall_tile_area", "سيراميك حوائط"),
   mat("ceramic", "waterproof_area", "عزل"), mat("ceramic", "baseboard_ml", "وزرة"), mat("ceramic", "apartment_area", "مساحة الشقة"),
   mat("masonry", "apartment_area", "مباني")
@@ -40,7 +41,7 @@ const L = (item_key: string, line_key: string, line_name: string, sort_order: nu
   ({ item_key, line_key, line_name, sort_order, kind, basis, rate });
 const labor: LaborConfig = {
   rates: [
-    L("plaster", "main", "مصنعية المحارة", 0, "per_m2", "wall_area", 10),
+    L("plaster", "main", "مصنعية المحارة", 0, "per_m2", "plaster_area", 10),
     L("paint", "main", "مصنعية الدهانات", 0, "per_m2", "paint_area", 5),
     L("gypsum", "main", "جبس فلات", 0, "per_m2", "flat_ceiling_area", 20),
     L("gypsum", "light_pocket", "جبس بيت نور", 1, "per_ml", "light_pocket_ml", 35),
@@ -94,7 +95,9 @@ truthy("counts", d.counts.bedrooms === 2 && d.counts.bathrooms === 1 && d.counts
 // نفس المساحات تظهر في الكميات (معامل 1)
 const res = computeProjectBom(items, materials, [], labor, input);
 const qty = (item: string, name: string) => res.bom!.groups.find((g) => g.item.key === item)!.lines.find((l) => l.name === name)!.rawQuantity;
-eq("plaster qty = wall_area x 1.25 (unsaved thickness uses tab default 2.5 cm)", qty("plaster", "محارة"), A.wall_area * 1.25);
+eq("plaster area = walls only in a registered project", A.plaster_area, A.wall_area);
+eq("plaster cement qty = plaster_area x 1.25 (unsaved thickness uses tab default 2.5 cm)", qty("plaster", "أسمنت"), A.plaster_area * 1.25);
+eq("plaster mesh (apartment area) is NOT scaled by thickness", qty("plaster", "شبك"), A.apartment_area);
 eq("paint qty = paint_area", qty("paint", "دهان"), A.paint_area);
 eq("gypsum ceiling qty = enabled spaces only", qty("gypsum", "جبس سقف"), 37);
 eq("gypsum shadow-gap perimeter", qty("gypsum", "شادو جاب"), d.gypsum.perimeter);
@@ -105,7 +108,7 @@ eq("baseboard qty (hand: 75.5751)", qty("ceramic", "وزرة"), 75.5751, 0.01);
 
 // المصنعيات
 const g = (k: string) => res.bom!.groups.find((x) => x.item.key === k)!;
-eq("plaster labor = 10 x wall_area", g("plaster").laborCost, 10 * A.wall_area, 0.05);
+eq("plaster labor = 10 x plaster_area", g("plaster").laborCost, 10 * A.plaster_area, 0.05);
 eq("gypsum labor = flat 20 x 25 + pocket 35 x 14", g("gypsum").laborCost, 20 * 25 + 35 * 14, 0.05);
 truthy("gypsum has two labor lines (flat m2, pocket ml)", g("gypsum").laborLines.length === 2 && g("gypsum").laborLines[1].unit === "م.ط" && g("gypsum").laborLines[1].base === 14);
 eq("ceramic labor: floors 30 x floor_area + walls 25 x wall_tile_area", g("ceramic").laborCost, 30 * A.floor_area + 25 * A.wall_tile_area, 0.05);
@@ -218,13 +221,14 @@ eq("quick: baseboard = 200", qk.groups.find((x) => x.item.key === "ceramic")!.li
 
 // سمك المحارة في حصر المشروع: خامات المحارة × (السمك ÷ 2)، وباقي البنود ما بتتأثرش
 const th = (t: number | undefined) => computeProjectBom(items, materials, [], labor, { ...input, plasterThicknessCm: t }).bom!;
-const plasterQty = (b: any) => b.groups.find((x: any) => x.item.key === "plaster").lines.find((l: any) => l.name === "محارة").rawQuantity;
-eq("project plaster thickness 2 cm = factor 1", plasterQty(th(2)), A.wall_area);
-eq("project plaster thickness 3 cm = factor 1.5", plasterQty(th(3)), A.wall_area * 1.5);
-eq("project plaster thickness unsaved = tab default 2.5 -> factor 1.25", plasterQty(th(undefined)), A.wall_area * 1.25);
+const plasterQty = (b: any, name = "أسمنت") => b.groups.find((x: any) => x.item.key === "plaster").lines.find((l: any) => l.name === name).rawQuantity;
+eq("project plaster thickness 2 cm = factor 1", plasterQty(th(2)), A.plaster_area);
+eq("project plaster thickness 3 cm = factor 1.5", plasterQty(th(3)), A.plaster_area * 1.5);
+eq("project plaster thickness 3 cm: mesh unchanged", plasterQty(th(3), "شبك"), A.apartment_area);
+eq("project plaster thickness unsaved = tab default 2.5 -> factor 1.25", plasterQty(th(undefined)), A.plaster_area * 1.25);
 truthy("thickness assumption is written", th(3) && computeProjectBom(items, materials, [], labor, { ...input, plasterThicknessCm: 3 }).derived.assumptions.some((a) => a.includes("سمك المحارة 3 سم")));
 eq("paint unaffected by plaster thickness", th(3).groups.find((x) => x.item.key === "paint")!.lines[0].rawQuantity, A.paint_area);
-eq("plaster labor unaffected by thickness", th(3).groups.find((x) => x.item.key === "plaster")!.laborCost, 10 * A.wall_area, 0.05);
+eq("plaster labor unaffected by thickness", th(3).groups.find((x) => x.item.key === "plaster")!.laborCost, 10 * A.plaster_area, 0.05);
 
 // تاب المحارة: الأسمنت والرمل من معاملات الحصر (0.18 شيكارة/م² و 0.024 م³/م² لسمك 2 سم) × (السمك ÷ 2)
 const cementM = { coefficient: 0.18, pack_size: 1, rounding: "ceil" as const };
@@ -286,6 +290,52 @@ const limeOn = computeBom(itemsM, materialsM.map((m) => (m.name_ar === "جير" 
 eq("masis lime on: ceil(12/10) = 2", mq(limeOn, "جير")!, 2);
 // البند مش موجود في الجداول: تحذير واضح بدل صمت
 truthy("masis requested but missing from tables: warning", computeBom(items, materials, [], { ...simIn, includeOptional: ["masis"] }, labor).warnings.some((w) => w.includes("masis")));
+
+// ربط المحارة بالحاسبة (أسقف الشقة مش هتتحارة). معاملات الجدول = معاملات الحاسبة، والقيم المتوقعة اتحسبت بالإيد قبل التشغيل
+const pm = (name: string, basis: any, coef: number, pack: number, rounding: any, unit: string): BomMaterial => ({
+  id: "pl" + ++mid, item_key: "plaster", set_name: "A", name_ar: name, basis, coefficient: coef, coeff_unit: null,
+  purchase_unit: unit, pack_size: pack, rounding, variant_group: null, variant_label: null, extra_factor_key: null,
+  is_active: true, sort_order: 1, notes: null, unit_price: 0
+});
+const plasterRows: BomMaterial[] = [
+  pm("أسمنت", "plaster_area", 12, 50, "ceil", "شيكارة"), pm("رمل", "plaster_area", 0.028, 1, "half", "م³"),
+  pm("شبك فايبر", "apartment_area", 0.375, 50, "ceil", "لفة"), pm("زوايا", "apartment_area", 0.33, 3, "ceil", "عود"),
+  pm("أديبوند", "plaster_area", 0.059, 20, "ceil", "جركن")
+];
+const plasterOnly = [items[0]];
+const pq = (r: ReturnType<typeof computeBom>, name: string) => r.groups.find((x) => x.item.key === "plaster")!.lines.find((l) => l.name === name)!.quantity;
+// شقة 100 م²: محارة 250 م²: أسمنت 3000 كجم = 60 شيكارة، رمل 7 م³، شبك 37.5 م = لفة، زوايا 33 م = 11 عود، أديبوند 14.75 لتر = جركن
+const p100 = computeBom(plasterOnly, plasterRows, [], { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 }, { rates: [], plumbing: [] });
+eq("plaster 100 m2: plaster area 250", p100.areas.plaster_area, 250);
+eq("plaster 100 m2: cement 60 bags", pq(p100, "أسمنت"), 60);
+eq("plaster 100 m2: sand 7 m3", pq(p100, "رمل"), 7);
+eq("plaster 100 m2: mesh 1 roll", pq(p100, "شبك فايبر"), 1);
+eq("plaster 100 m2: corners 11", pq(p100, "زوايا"), 11);
+eq("plaster 100 m2: adibond 1 jerrycan", pq(p100, "أديبوند"), 1);
+// شقة 150 م²: محارة 375 م²: أسمنت 4500 كجم = 90، رمل 10.5، شبك 56.25 م = 2 لفة، زوايا 49.5 م = 17 عود، أديبوند 22.125 لتر = 2 جركن
+const p150 = computeBom(plasterOnly, plasterRows, [], { totalArea: 150, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 }, { rates: [], plumbing: [] });
+eq("plaster 150 m2: cement 90 bags", pq(p150, "أسمنت"), 90);
+eq("plaster 150 m2: sand 10.5 m3", pq(p150, "رمل"), 10.5);
+eq("plaster 150 m2: mesh 2 rolls", pq(p150, "شبك فايبر"), 2);
+eq("plaster 150 m2: corners 17", pq(p150, "زوايا"), 17);
+eq("plaster 150 m2: adibond 2 jerrycans", pq(p150, "أديبوند"), 2);
+// نفس الأرقام من حاسبة المحارة (الأسقف مش هتتحارة)
+for (const a of [100, 150]) {
+  const calc = computePlaster({ ...DEFAULT_PLASTER, apartmentAreaM2: a, includeCeilings: false });
+  const t = computeBom(plasterOnly, plasterRows, [], { totalArea: a, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 }, { rates: [], plumbing: [] });
+  eq(`same as plasterCalc ${a}: cement bags`, pq(t, "أسمنت"), calc.cementBags);
+  eq(`same as plasterCalc ${a}: sand`, pq(t, "رمل"), Math.ceil(calc.sandM3 * 2 - 1e-9) / 2);
+  eq(`same as plasterCalc ${a}: mesh rolls`, pq(t, "شبك فايبر"), calc.meshRolls);
+  eq(`same as plasterCalc ${a}: corner bars`, pq(t, "زوايا"), calc.frisboBars);
+  eq(`same as plasterCalc ${a}: adibond jerrycans`, pq(t, "أديبوند"), calc.adibondJerrycans);
+}
+// سمك 2.5 سم على 250 م²: أسمنت 3000 x 1.25 = 3750 = 75 شيكارة، رمل 7 x 1.25 = 8.75 -> 9، وباقي الخامات من غير معامل السمك
+const th25 = computeBom(plasterOnly, plasterRows, [], { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1, itemFactors: { plaster: 1.25 } }, { rates: [], plumbing: [] });
+eq("plaster 2.5 cm: cement 75 bags", pq(th25, "أسمنت"), 75);
+eq("plaster 2.5 cm: sand 9 m3", pq(th25, "رمل"), 9);
+eq("plaster 2.5 cm: mesh unchanged (1)", pq(th25, "شبك فايبر"), 1);
+eq("plaster 2.5 cm: corners unchanged (11)", pq(th25, "زوايا"), 11);
+eq("plaster 2.5 cm: adibond unchanged (1)", pq(th25, "أديبوند"), 1);
 
 console.log(fails === 0 ? "\nALL TESTS PASSED" : `\n${fails} TEST(S) FAILED`);
 process.exit(fails === 0 ? 0 : 1);

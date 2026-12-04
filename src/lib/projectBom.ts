@@ -161,6 +161,7 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
 
   const areas: DerivedAreas = {
     wall_area: round2(wallArea),
+    plaster_area: round2(wallArea), // المحارة على الحوائط بس (أسقف الشقة مش هتتحارة)
     ceiling_area: round2(interiorArea),
     perimeter_ml: round2(gypsumPerimeter),
     baseboard_ml: round2(baseboard),
@@ -203,7 +204,7 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
   if (gypsumArea === 0) assumptions.push("لا توجد أسقف جبس بورد مفعّلة في تاب الأسقف، فلم تُحتسب خاماتها (الأسقف تُدهن كلها).");
 
   // ---------- الافتراضات المعروضة ----------
-  assumptions.push(input.state === "brick" ? "الشقة على الطوب الأحمر: أعمال المحارة محسوبة." : "الشقة على المحارة: أعمال المحارة غير محسوبة.");
+  assumptions.push(input.state === "brick" ? "الشقة على الطوب الأحمر: أعمال المحارة محسوبة على الحوائط بس (أسقف الشقة مش هتتحارة)." : "الشقة على المحارة: أعمال المحارة غير محسوبة.");
   assumptions.push(`ارتفاع السقف ${h} م للشقة كلها.`);
   assumptions.push(
     `الحوائط = محيط كل غرفة × الارتفاع. ` +
@@ -274,7 +275,7 @@ export function computeProjectBom(
     {
       ...base,
       overrides: {
-        wall_area: a.wall_area, ceiling_area: a.ceiling_area, perimeter_ml: a.perimeter_ml, baseboard_ml: a.baseboard_ml, floor_area: a.floor_area,
+        wall_area: a.wall_area, plaster_area: a.plaster_area, ceiling_area: a.ceiling_area, perimeter_ml: a.perimeter_ml, baseboard_ml: a.baseboard_ml, floor_area: a.floor_area,
         wall_tile_area: a.wall_tile_area, waterproof_area: a.waterproof_area, paint_area: a.paint_area, masonry_area: 0,
         flat_ceiling_area: derived.gypsum.flatArea, light_pocket_ml: derived.gypsum.pocketMl
       }

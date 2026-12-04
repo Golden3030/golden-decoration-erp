@@ -9,6 +9,7 @@ export type Basis =
   | "waterproof_area" | "apartment_area" | "paint_area" | "masonry_area" | "per_unit"
   | "flat_ceiling_area" | "light_pocket_ml" // جبس فلات بالمتر المربع، وبيت نور بالمتر الطولي
   | "baseboard_ml" // طول الوزرة (م.ط): أساس مستقل عن perimeter_ml (محيط الشادو جاب)
+  | "plaster_area"  // مساحة المحارة: حوائط المحارة الصافية (الأسقف لا تُحارّ في الحصر)
   | "masis_area" | "masis_bags"; // الدهارة (المصيص): مساحتها بالمتر المربع، وعدد شكاير المصيص (بعد التقريب لأعلى)
 
 // بنود اختيارية: ما بتدخل أي حصر إلا لو طُلبت صراحةً (inp.includeOptional)، فمفيش بند جديد يظهر في المشروع المسجل أو التقدير السريع من نفسه
@@ -104,7 +105,8 @@ export interface LumpLabor {
 export type DerivedAreas = Record<Exclude<Basis, "per_unit">, number>;
 
 export const AREA_LABELS: Record<Basis, string> = {
-  wall_area: "مساحة الحوائط (محارة ودهانات)",
+  wall_area: "مساحة الحوائط (م²)",
+  plaster_area: "مساحة المحارة (م²)",
   ceiling_area: "مساحة الأسقف والجبس بورد",
   perimeter_ml: "محيط الشادو جاب (م.ط)",
   baseboard_ml: "طول الوزرة (م.ط)",
@@ -124,6 +126,7 @@ export const AREA_LABELS: Record<Basis, string> = {
 // النسب المعمارية القياسية (قابلة للتعديل من المستخدم داخل المحاكي)
 export const DEFAULT_RATIOS = {
   wall: 2.8,          // الحوائط = المساحة × 2.8
+  plasterWall: 2.5,   // حوائط المحارة الصافية = المساحة × 2.5 (نفس معامل حاسبة المحارة، بعد خصم الفتحات)
   ceiling: 1,         // الأسقف = المساحة × 1
   perimeter: 2,       // محيط الشادو جاب = المساحة × 2 × نسبة الأسقف المعلقة (لا توجد قاعدة ثابتة، يُعدَّل يدوياً)
   baseboard: 2,       // طول الوزرة = المساحة × 2 م.ط (مستقل عن الشادو جاب، يُعدَّل يدوياً)
@@ -157,6 +160,7 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
 
   const base: DerivedAreas = {
     wall_area: A * DEFAULT_RATIOS.wall,
+    plaster_area: A * DEFAULT_RATIOS.plasterWall,
     ceiling_area: A * DEFAULT_RATIOS.ceiling * share,
     perimeter_ml: A * DEFAULT_RATIOS.perimeter * share,
     baseboard_ml: A * DEFAULT_RATIOS.baseboard,
@@ -367,7 +371,9 @@ export function computeBom(
     const lines: BomLine[] = [];
     for (const m of mats) {
       const base = m.basis === "per_unit" ? 1 : areas[m.basis];
-      const itemFactor = inp.itemFactors?.[item.key] ?? 1;
+      // معامل البند (سمك المحارة) بيضرب الأسمنت والرمل بس، مش الشبك ولا الزوايا ولا الأديبوند (زي حاسبة المحارة)
+      const factorApplies = item.key !== "plaster" || /[أا]سمنت|رمل/.test(m.name_ar);
+      const itemFactor = factorApplies ? (inp.itemFactors?.[item.key] ?? 1) : 1;
       let raw = base * m.coefficient * itemFactor;
       let extraText = itemFactor !== 1 ? ` × ${fmt(itemFactor)} (معامل البند)` : "";
 
