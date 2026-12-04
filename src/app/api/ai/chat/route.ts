@@ -101,7 +101,6 @@ async function loadGrounding(id: EmployeeId, db: any): Promise<any> {
       sourceOfTruth: "جداول الحصر الفني في صفحة الإعدادات، وهي نفس المصدر في المحاكي والتقدير السريع والمقايسة المبدئية ووضع المشروع المسجل",
       items: (itemsRes.data || []).filter((i: any) => i.is_active).map((i: any) => ({
         item: i.name_ar,
-        activeSet: i.active_set === "A" ? "المعاملات الفنية" : "الحصر لكل 1م²",
         labor: laborText(i.key),
         materials: (matsRes.data || [])
           .filter((m: any) => m.item_key === i.key && m.set_name === i.active_set && m.is_active)

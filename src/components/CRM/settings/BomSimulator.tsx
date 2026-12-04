@@ -344,7 +344,7 @@ export default function BomSimulator() {
                 <span className="text-[10px] text-gray-500 font-bold text-left">
                   {g.totalCost > 0
                     ? `خامات ${fmt(g.materialsCost)} + مصنعيات ${fmt(g.laborCost)} = ${fmt(g.totalCost)} ج.م`
-                    : `مجموعة ${g.item.active_set === "A" ? "المعاملات الفنية" : "الحصر لكل 1م²"}`}
+                    : `${g.lines.length} خامات (بدون أسعار بعد)`}
                 </span>
               </div>
               {g.laborLines.length > 0 && (

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Trash2 } from "lucide-react";
+import { ChevronDown, Loader2, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { isOnline } from "@/lib/offline-sync";
 import GoldButton from "@/components/ui/GoldButton";
+import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import { AREA_LABELS, type Basis, type BomItem, type BomMaterial, type BomRoomFactor, type Rounding } from "@/lib/bomEngine";
 
 const inputClass =
@@ -35,7 +36,7 @@ export default function BomSettings() {
   const [loadError, setLoadError] = useState("");
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState<string>("");
-  const [viewSet, setViewSet] = useState<Record<string, "A" | "B">>({});
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const [dirty, setDirty] = useState<Record<string, boolean>>({});
   const [newItemName, setNewItemName] = useState("");
   const [newMat, setNewMat] = useState<Record<string, { name: string; coef: string; unit: string }>>({});
@@ -111,8 +112,10 @@ export default function BomSettings() {
     });
   }
 
-  async function addMaterial(item: BomItem, setName: "A" | "B") {
-    const f = newMat[item.key + setName] || { name: "", coef: "", unit: "" };
+  async function addMaterial(item: BomItem) {
+    // قائمة الخامات واحدة لكل بند: الخامة الجديدة تدخل المجموعة اللي المحاكي بيحسب منها فعلاً
+    const setName = item.active_set;
+    const f = newMat[item.key] || { name: "", coef: "", unit: "" };
     if (!f.name.trim() || f.coef === "" || !f.unit.trim()) { fail("اكتب اسم الخامة والمعامل ووحدة الشراء."); return; }
     await run(item.key, async () => {
       const sort = Math.max(0, ...materials.map((m) => m.sort_order)) + 1;
@@ -122,17 +125,8 @@ export default function BomSettings() {
       }]).select("*").single();
       if (error) throw error;
       setMaterials((prev) => [...prev, { ...(data as any), coefficient: Number((data as any).coefficient), pack_size: Number((data as any).pack_size) }]);
-      setNewMat((p) => ({ ...p, [item.key + setName]: { name: "", coef: "", unit: "" } }));
+      setNewMat((p) => ({ ...p, [item.key]: { name: "", coef: "", unit: "" } }));
       ok("تمت إضافة الخامة. اضبط أساس الحساب لها (مساحة الحوائط، الأسقف...) من حقل 'يُحسب على'.");
-    });
-  }
-
-  async function setActiveSet(item: BomItem, set: "A" | "B") {
-    await run(item.key, async () => {
-      const { error } = await supabase.from("takeoff_items").update({ active_set: set }).eq("key", item.key);
-      if (error) throw error;
-      setItems((prev) => prev.map((i) => (i.key === item.key ? { ...i, active_set: set } : i)));
-      ok(`تم اعتماد المجموعة ${set === "A" ? "المعاملات الفنية" : "الحصر لكل 1م²"} في بند ${item.name_ar}.`);
     });
   }
 
@@ -179,8 +173,7 @@ export default function BomSettings() {
   return (
     <div className="space-y-5" dir="rtl">
       <div className="bg-[#07132a] border border-[#D4AF37]/30 rounded-2xl p-4 text-xs text-slate-300 font-bold leading-relaxed">
-        كل بند عنده مجموعتين من المعاملات: <span className="text-[#D4AF37]">أ: المعاملات الفنية</span> و<span className="text-[#D4AF37]">ب: الحصر لكل 1م²</span>.
-        المجموعة اللي مكتوب عليها "معتمدة" هي اللي بيحسب منها المحاكي. تقدر تعدّل أي رقم أو تضيف خامة جديدة، وكل تعديل بيتحفظ بزرار "حفظ" في سطره.
+        كل بند له قائمة خامات واحدة، وهي اللي بيحسب منها المحاكي والتقدير السريع والمقايسة. افتح أي بند لتعديل الخامات والأسعار، وكل تعديل بيتحفظ بزرار «حفظ» في سطره.
       </div>
 
       {msg && (
@@ -190,131 +183,138 @@ export default function BomSettings() {
       )}
 
       {items.map((item) => {
-        const set = viewSet[item.key] || item.active_set;
-        const mats = materials.filter((m) => m.item_key === item.key && m.set_name === set).sort((a, b) => a.sort_order - b.sort_order);
-        const countA = materials.filter((m) => m.item_key === item.key && m.set_name === "A").length;
-        const countB = materials.filter((m) => m.item_key === item.key && m.set_name === "B").length;
-        const nm = newMat[item.key + set] || { name: "", coef: "", unit: "" };
+        const mats = materials.filter((m) => m.item_key === item.key && m.set_name === item.active_set).sort((a, b) => a.sort_order - b.sort_order);
+        const nm = newMat[item.key] || { name: "", coef: "", unit: "" };
+        const isOpen = !!open[item.key];
         return (
-          <div key={item.key} className="bg-[#07132a] border border-[#D4AF37]/30 rounded-2xl p-4 space-y-4">
-            <div className="flex flex-col gap-3">
-              <input
-                value={item.name_ar}
-                onChange={(e) => { setItems((p) => p.map((i) => (i.key === item.key ? { ...i, name_ar: e.target.value } : i))); setDirty((d) => ({ ...d, ["item:" + item.key]: true })); }}
-                className="h-10 rounded-lg bg-[#020B1C] border border-[#D4AF37]/40 text-[#D4AF37] px-3 outline-none text-sm font-black"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <GoldButton toggle size="fill" active={set === "A"} onClick={() => setViewSet((p) => ({ ...p, [item.key]: "A" }))}>
-                  أ: المعاملات الفنية ({countA}){item.active_set === "A" ? " ✓ معتمدة" : ""}
-                </GoldButton>
-                <GoldButton toggle size="fill" active={set === "B"} onClick={() => setViewSet((p) => ({ ...p, [item.key]: "B" }))}>
-                  ب: الحصر لكل 1م² ({countB}){item.active_set === "B" ? " ✓ معتمدة" : ""}
-                </GoldButton>
-              </div>
-              {item.active_set !== set && (
-                <GoldButton size="fill" disabled={busy === item.key} onClick={() => setActiveSet(item, set)}>
-                  اعتماد المجموعة {set === "A" ? "أ" : "ب"} في الحساب لبند {item.name_ar}
-                </GoldButton>
-              )}
-            </div>
+          <div key={item.key} className="bg-[#07132a] border border-[#D4AF37]/30 rounded-2xl overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setOpen((p) => ({ ...p, [item.key]: !p[item.key] }))}
+              className="w-full flex items-center justify-between gap-3 p-4 text-right"
+              aria-expanded={isOpen}
+            >
+              <span className="min-w-0">
+                <span className="block text-[#D4AF37] text-sm font-black truncate">{item.name_ar}</span>
+                <span className="block text-gray-400 text-[10px] font-bold mt-0.5">
+                  {mats.length} خامة · {mats.filter((m) => m.is_active).length} مفعّلة · {CATEGORY_OPTIONS[item.estimate_category || "decorations"] || item.estimate_category}
+                </span>
+              </span>
+              <ChevronDown size={18} className={`shrink-0 text-[#D4AF37] transition-transform ${isOpen ? "rotate-180" : ""}`} />
+            </button>
 
-            {mats.length === 0 && <p className="text-gray-400 text-xs font-bold">مفيش خامات في المجموعة دي لسه.</p>}
-
-            <div className="space-y-3">
-              {mats.map((m) => (
-                <div key={m.id} className={`rounded-xl border p-3 space-y-2 ${m.is_active ? "border-[#1f2d4d] bg-[#020B1C]" : "border-[#1f2d4d] bg-[#020B1C] opacity-60"}`}>
-                  <input value={m.name_ar} onChange={(e) => patchMat(m.id, { name_ar: e.target.value })} className={inputClass + " text-white"} />
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className={miniLabel}>المعامل</label>
-                      <input type="text" inputMode="decimal" value={String(m.coefficient)} onChange={(e) => patchMat(m.id, { coefficient: e.target.value.replace(/[^0-9.]/g, "") as any })} className={inputClass} />
-                    </div>
-                    <div>
-                      <label className={miniLabel}>وحدة الشراء</label>
-                      <input value={m.purchase_unit} onChange={(e) => patchMat(m.id, { purchase_unit: e.target.value })} className={inputClass} />
-                    </div>
-                    <div className="col-span-2">
-                      <label className={miniLabel}>وصف المعامل (مثال: شيكارة / م²)</label>
-                      <input value={m.coeff_unit || ""} onChange={(e) => patchMat(m.id, { coeff_unit: e.target.value })} className={inputClass} />
-                    </div>
-                    <div>
-                      <label className={miniLabel}>يُحسب على</label>
-                      <select value={m.basis} onChange={(e) => patchMat(m.id, { basis: e.target.value as Basis })} className={inputClass}>
-                        {BASIS_OPTIONS.map((b) => <option key={b} value={b}>{AREA_LABELS[b]}</option>)}
-                      </select>
-                    </div>
-                    <div>
-                      <label className={miniLabel}>حجم العبوة (لتحويل اللتر لبستلة مثلاً)</label>
-                      <input type="text" inputMode="decimal" value={String(m.pack_size)} onChange={(e) => patchMat(m.id, { pack_size: e.target.value.replace(/[^0-9.]/g, "") as any })} className={inputClass} />
-                    </div>
-                    <div>
-                      <label className={miniLabel}>سعر الوحدة (جنيه)</label>
-                      <input type="text" inputMode="decimal" value={String(m.unit_price ?? 0)} onChange={(e) => patchMat(m.id, { unit_price: e.target.value.replace(/[^0-9.]/g, "") as any })} className={inputClass} />
-                    </div>
-                    <div>
-                      <label className={miniLabel}>التقريب</label>
-                      <select value={m.rounding} onChange={(e) => patchMat(m.id, { rounding: e.target.value as Rounding })} className={inputClass}>
-                        {(Object.keys(ROUNDING_LABELS) as Rounding[]).map((r) => <option key={r} value={r}>{ROUNDING_LABELS[r]}</option>)}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <label className="flex items-center gap-2 text-xs font-bold text-gray-300">
-                      <input type="checkbox" checked={m.is_active} onChange={(e) => patchMat(m.id, { is_active: e.target.checked })} />
-                      {m.variant_label ? `مفعّل (${m.variant_label})` : "مفعّل في الحساب"}
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <button type="button" onClick={() => deleteMaterial(m)} disabled={busy === m.id} className="w-9 h-9 rounded-lg border border-rose-500/40 text-rose-400 hover:bg-rose-950/40 flex items-center justify-center" aria-label="حذف">
-                        <Trash2 size={14} />
-                      </button>
-                      <GoldButton disabled={!dirty[m.id] || busy === m.id} onClick={() => saveMaterial(m)} className="h-9! px-4!">
-                        {busy === m.id ? <Loader2 className="animate-spin w-4 h-4" /> : dirty[m.id] ? "حفظ" : "محفوظ"}
-                      </GoldButton>
-                    </div>
-                  </div>
+            {isOpen && (
+              <div className="p-4 pt-0 space-y-4">
+                <div>
+                  <label className={miniLabel}>اسم البند</label>
+                  <input
+                    value={item.name_ar}
+                    onChange={(e) => { setItems((p) => p.map((i) => (i.key === item.key ? { ...i, name_ar: e.target.value } : i))); setDirty((d) => ({ ...d, ["item:" + item.key]: true })); }}
+                    className="h-10 w-full rounded-lg bg-[#020B1C] border border-[#D4AF37]/40 text-[#D4AF37] px-3 outline-none text-sm font-black"
+                  />
                 </div>
-              ))}
-            </div>
 
-            <div className="rounded-xl border border-dashed border-[#D4AF37]/40 p-3 space-y-2">
-              <p className="text-[#D4AF37] text-[11px] font-black">إضافة خامة جديدة لهذه المجموعة</p>
-              <input placeholder="اسم الخامة" value={nm.name} onChange={(e) => setNewMat((p) => ({ ...p, [item.key + set]: { ...nm, name: e.target.value } }))} className={inputClass} />
-              <div className="grid grid-cols-2 gap-2">
-                <input placeholder="المعامل" inputMode="decimal" value={nm.coef} onChange={(e) => setNewMat((p) => ({ ...p, [item.key + set]: { ...nm, coef: e.target.value.replace(/[^0-9.]/g, "") } }))} className={inputClass} />
-                <input placeholder="وحدة الشراء" value={nm.unit} onChange={(e) => setNewMat((p) => ({ ...p, [item.key + set]: { ...nm, unit: e.target.value } }))} className={inputClass} />
-              </div>
-              <GoldButton size="fill" disabled={busy === item.key} onClick={() => addMaterial(item, set)}>+ إضافة الخامة</GoldButton>
-            </div>
+                {mats.length === 0 && <p className="text-gray-400 text-xs font-bold">مفيش خامات للبند ده لسه.</p>}
 
-            <div className="rounded-xl border border-[#1f2d4d] bg-[#020B1C] p-3 space-y-2">
-              <p className="text-[#D4AF37] text-[11px] font-black">قسم البند في المقايسة</p>
-              <p className="text-gray-500 text-[10px] font-bold leading-relaxed">مصنعيات البنود بتتضبط من تاب "المصنعيات" (بالمتر أو مقطوعة).</p>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="col-span-2">
-                  <label className={miniLabel}>يظهر في قسم المقايسة</label>
+                <div className="space-y-3">
+                  {mats.map((m) => (
+                    <div key={m.id} className={`rounded-xl border border-[#1f2d4d] bg-[#020B1C] p-3 space-y-2 ${m.is_active ? "" : "opacity-60"}`}>
+                      <input value={m.name_ar} onChange={(e) => patchMat(m.id, { name_ar: e.target.value })} className={inputClass + " text-white"} />
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className={miniLabel}>المعامل</label>
+                          <input type="text" inputMode="decimal" value={String(m.coefficient)} onChange={(e) => patchMat(m.id, { coefficient: e.target.value.replace(/[^0-9.]/g, "") as any })} className={inputClass} />
+                        </div>
+                        <div>
+                          <label className={miniLabel}>سعر الوحدة (جنيه)</label>
+                          <input type="text" inputMode="decimal" value={String(m.unit_price ?? 0)} onChange={(e) => patchMat(m.id, { unit_price: e.target.value.replace(/[^0-9.]/g, "") as any })} className={inputClass} />
+                        </div>
+                        <div className="col-span-2">
+                          <label className={miniLabel}>يُحسب على</label>
+                          <select value={m.basis} onChange={(e) => patchMat(m.id, { basis: e.target.value as Basis })} className={inputClass}>
+                            {BASIS_OPTIONS.map((b) => <option key={b} value={b}>{AREA_LABELS[b]}</option>)}
+                          </select>
+                        </div>
+                      </div>
+                      <details className="group">
+                        <summary className="cursor-pointer text-[11px] font-black text-[#A17A4C] select-none">إعدادات متقدمة (الوحدة والعبوة والتقريب)</summary>
+                        <div className="grid grid-cols-2 gap-2 mt-2">
+                          <div>
+                            <label className={miniLabel}>وحدة الشراء</label>
+                            <input value={m.purchase_unit} onChange={(e) => patchMat(m.id, { purchase_unit: e.target.value })} className={inputClass} />
+                          </div>
+                          <div>
+                            <label className={miniLabel}>حجم العبوة</label>
+                            <input type="text" inputMode="decimal" value={String(m.pack_size)} onChange={(e) => patchMat(m.id, { pack_size: e.target.value.replace(/[^0-9.]/g, "") as any })} className={inputClass} />
+                          </div>
+                          <div className="col-span-2">
+                            <label className={miniLabel}>وصف المعامل (مثال: شيكارة / م²)</label>
+                            <input value={m.coeff_unit || ""} onChange={(e) => patchMat(m.id, { coeff_unit: e.target.value })} className={inputClass} />
+                          </div>
+                          <div className="col-span-2">
+                            <label className={miniLabel}>التقريب</label>
+                            <select value={m.rounding} onChange={(e) => patchMat(m.id, { rounding: e.target.value as Rounding })} className={inputClass}>
+                              {(Object.keys(ROUNDING_LABELS) as Rounding[]).map((r) => <option key={r} value={r}>{ROUNDING_LABELS[r]}</option>)}
+                            </select>
+                          </div>
+                        </div>
+                      </details>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <ToggleSwitch
+                          checked={m.is_active}
+                          onChange={(v) => patchMat(m.id, { is_active: v })}
+                          label={m.variant_label ? `مفعّل (${m.variant_label})` : "مفعّل في الحساب"}
+                          className="text-xs font-bold text-gray-300"
+                        />
+                        <div className="flex items-center gap-2">
+                          <button type="button" onClick={() => deleteMaterial(m)} disabled={busy === m.id} className="w-9 h-9 rounded-lg border border-rose-500/40 text-rose-400 hover:bg-rose-950/40 flex items-center justify-center" aria-label="حذف">
+                            <Trash2 size={14} />
+                          </button>
+                          <GoldButton disabled={!dirty[m.id] || busy === m.id} onClick={() => saveMaterial(m)} className="h-9! px-4!">
+                            {busy === m.id ? <Loader2 className="animate-spin w-4 h-4" /> : dirty[m.id] ? "حفظ" : "محفوظ"}
+                          </GoldButton>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-xl border border-dashed border-[#D4AF37]/40 p-3 space-y-2">
+                  <p className="text-[#D4AF37] text-[11px] font-black">إضافة خامة جديدة</p>
+                  <input placeholder="اسم الخامة" value={nm.name} onChange={(e) => setNewMat((p) => ({ ...p, [item.key]: { ...nm, name: e.target.value } }))} className={inputClass} />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input placeholder="المعامل" inputMode="decimal" value={nm.coef} onChange={(e) => setNewMat((p) => ({ ...p, [item.key]: { ...nm, coef: e.target.value.replace(/[^0-9.]/g, "") } }))} className={inputClass} />
+                    <input placeholder="وحدة الشراء" value={nm.unit} onChange={(e) => setNewMat((p) => ({ ...p, [item.key]: { ...nm, unit: e.target.value } }))} className={inputClass} />
+                  </div>
+                  <GoldButton size="fill" disabled={busy === item.key} onClick={() => addMaterial(item)}>+ إضافة الخامة</GoldButton>
+                </div>
+
+                <div className="rounded-xl border border-[#1f2d4d] bg-[#020B1C] p-3 space-y-2">
+                  <p className="text-[#D4AF37] text-[11px] font-black">قسم البند في المقايسة</p>
+                  <p className="text-gray-500 text-[10px] font-bold leading-relaxed">مصنعيات البنود بتتضبط من تاب «المصنعيات» (بالمتر أو مقطوعة).</p>
                   <select value={item.estimate_category || "decorations"}
                     onChange={(e) => { setItems((p) => p.map((i) => (i.key === item.key ? { ...i, estimate_category: e.target.value } : i))); setDirty((d) => ({ ...d, ["item:" + item.key]: true })); }}
                     className={inputClass}>
                     {Object.entries(CATEGORY_OPTIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </div>
-              </div>
-            </div>
 
-            <div>
-              <label className={miniLabel}>ملاحظات فنية للبند</label>
-              <textarea
-                value={item.golden_notes || ""}
-                rows={4}
-                onChange={(e) => { setItems((p) => p.map((i) => (i.key === item.key ? { ...i, golden_notes: e.target.value } : i))); setDirty((d) => ({ ...d, ["item:" + item.key]: true })); }}
-                className="w-full rounded-lg bg-[#020B1C] border border-[#D4AF37]/30 text-gray-200 p-2.5 outline-none text-xs font-semibold leading-relaxed"
-              />
-              <div className="mt-2 flex justify-end">
-                <GoldButton disabled={!dirty["item:" + item.key] || busy === item.key} onClick={() => saveItem(item)} className="h-9! px-4!">
-                  {dirty["item:" + item.key] ? "حفظ بيانات البند" : "محفوظ"}
-                </GoldButton>
+                <div>
+                  <label className={miniLabel}>ملاحظات فنية للبند</label>
+                  <textarea
+                    value={item.golden_notes || ""}
+                    rows={4}
+                    onChange={(e) => { setItems((p) => p.map((i) => (i.key === item.key ? { ...i, golden_notes: e.target.value } : i))); setDirty((d) => ({ ...d, ["item:" + item.key]: true })); }}
+                    className="w-full rounded-lg bg-[#020B1C] border border-[#D4AF37]/30 text-gray-200 p-2.5 outline-none text-xs font-semibold leading-relaxed"
+                  />
+                  <div className="mt-2 flex justify-end">
+                    <GoldButton disabled={!dirty["item:" + item.key] || busy === item.key} onClick={() => saveItem(item)} className="h-9! px-4!">
+                      {dirty["item:" + item.key] ? "حفظ بيانات البند" : "محفوظ"}
+                    </GoldButton>
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         );
       })}
