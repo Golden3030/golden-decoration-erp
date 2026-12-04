@@ -4,6 +4,7 @@ import { computeBom, computeQuickBom, deriveAreas, bomToEstimateLines, materialP
 import { classifyRoom } from "../src/lib/takeoffEngine";
 import { computeMasis, DEFAULT_MASIS } from "../src/lib/masisCalc";
 import { computePlaster, DEFAULT_PLASTER } from "../src/lib/plasterCalc";
+import { computeInsulation } from "../src/lib/insulation";
 
 let fails = 0;
 const eq = (name: string, got: number, want: number, tol = 0.011) => {
@@ -336,6 +337,49 @@ eq("plaster 2.5 cm: sand 9 m3", pq(th25, "رمل"), 9);
 eq("plaster 2.5 cm: mesh unchanged (1)", pq(th25, "شبك فايبر"), 1);
 eq("plaster 2.5 cm: corners unchanged (11)", pq(th25, "زوايا"), 11);
 eq("plaster 2.5 cm: adibond unchanged (1)", pq(th25, "أديبوند"), 1);
+
+// ربط العزل بالحاسبة: أرضية + رفع 30 سم (من غير خصم أبواب)، مجموعة لكل 10 م²، وشريط فايبر لفة 10 م. القيم اتحسبت بالإيد قبل التشغيل
+const im = (name: string, basis: any, coef: number, pack: number, unit: string): BomMaterial => ({
+  id: "in" + ++mid, item_key: "waterproofing", set_name: "A", name_ar: name, basis, coefficient: coef, coeff_unit: null,
+  purchase_unit: unit, pack_size: pack, rounding: "ceil", variant_group: null, variant_label: null, extra_factor_key: null,
+  is_active: true, sort_order: 1, notes: null, unit_price: 0
+});
+const wpItem: BomItem = mk("waterproofing", "العزل", 9, "flooring");
+const wpRows: BomMaterial[] = [im("مجموعة عزل", "insulation_area", 1, 10, "مجموعة"), im("شريط فايبر", "insulation_ml", 1, 10, "لفة"), im("ممبرين", "waterproof_area", 0.118, 1, "لفة")];
+const wq = (r: ReturnType<typeof computeBom>, name: string) => r.groups.find((x) => x.item.key === "waterproofing")!.lines.find((l) => l.name === name)!.quantity;
+// المشروع المسجل: مطبخ 10 + حمام 6 + بلكونة 5. المحيط 12.7581 + 9.8824 + 9.0213 = 31.6618، المساحة = 21 + 31.6618 x 0.3 = 30.4985
+eq("insulation_ml (project) = 31.6618", A.insulation_ml, 31.6618, 0.01);
+eq("insulation_area (project) = 30.4985", A.insulation_area, 30.4985, 0.01);
+eq("waterproof_area unchanged = floors only", A.waterproof_area, 21);
+const proj = computeProjectBom([wpItem], wpRows, [], { rates: [], plumbing: [] }, input).bom!;
+eq("insulation kits (project) = ceil(3.05) = 4", wq(proj, "مجموعة عزل"), 4);
+eq("insulation mesh rolls (project) = ceil(3.17) = 4", wq(proj, "شريط فايبر"), 4);
+eq("membrane row still on floors: 21 x 0.118 = 2.478 -> 3", wq(proj, "ممبرين"), 3);
+// الحصر الفوري: 100 م²، حمامين ومطبخ: عزل أرضية 12 م² موزعة 0.6/0.6/1.0، المحيط 24.0197، المساحة 12 + 24.0197 x 0.3 = 19.2059 -> مجموعتين، شريط 2.4 -> 3 لفات
+const qin = { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 };
+const wq100 = computeBom([wpItem], wpRows, [], qin, { rates: [], plumbing: [] });
+eq("insulation_area (sim 100 m2) = 19.2059", wq100.areas.insulation_area, 19.2059, 0.01);
+eq("insulation_ml (sim 100 m2) = 24.0197", wq100.areas.insulation_ml, 24.0197, 0.01);
+eq("insulation kits (sim 100 m2) = 2", wq(wq100, "مجموعة عزل"), 2);
+eq("insulation mesh rolls (sim 100 m2) = 3", wq(wq100, "شريط فايبر"), 3);
+// 200 م²: أرضية 24، المساحة 34.1907 -> 4 مجموعات، المحيط 33.969 -> 4 لفات
+const wq200 = computeBom([wpItem], wpRows, [], { ...qin, totalArea: 200 }, { rates: [], plumbing: [] });
+eq("insulation_area (sim 200 m2) = 34.1907", wq200.areas.insulation_area, 34.1907, 0.01);
+eq("insulation kits (sim 200 m2) = 4", wq(wq200, "مجموعة عزل"), 4);
+eq("insulation mesh rolls (sim 200 m2) = 4", wq(wq200, "شريط فايبر"), 4);
+// مقارنة بحاسبة العزل بنفس الغرف (عرض x طول بنسبة 1.3، من غير خصم أبواب، رفع 30)
+{
+  const rm = [10, 6, 5].map((a, i) => { const w = Math.sqrt(a / 1.3); return { name: "r" + i, widthM: w, lengthM: 1.3 * w }; });
+  const calc = computeInsulation({ rooms: rm, upturnCm: 30, doorWidthM: 0, coveragePerKitM2: 10, powderKg: 20, liquidKg: 5, shareKits: true, meshRollM: 10, meshExtraM: 0 });
+  eq("same as computeInsulation: kits", wq(proj, "مجموعة عزل"), calc.kits);
+  eq("same as computeInsulation: mesh rolls", wq(proj, "شريط فايبر"), calc.meshRolls);
+  eq("same as computeInsulation: total area", A.insulation_area, calc.totalM2, 0.01);
+}
+// تعديل يدوي لأرضية العزل 10 م² (حمامين + مطبخ): المساحة والمحيط بيتبعوها
+const wqOv = computeBom([wpItem], wpRows, [], { ...qin, overrides: { waterproof_area: 10 } }, { rates: [], plumbing: [] });
+truthy("override waterproof_area 10 -> insulation_area follows (10 + ml x 0.3)", Math.abs(wqOv.areas.insulation_area - (10 + wqOv.areas.insulation_ml * 0.3)) < 1e-9 && wqOv.areas.insulation_ml > 0 && wqOv.areas.insulation_area < wq100.areas.insulation_area);
+// تعديل يدوي مباشر لمساحة العزل
+eq("override insulation_area = 55 -> kits ceil(5.5) = 6", wq(computeBom([wpItem], wpRows, [], { ...qin, overrides: { insulation_area: 55 } }, { rates: [], plumbing: [] }), "مجموعة عزل"), 6);
 
 console.log(fails === 0 ? "\nALL TESTS PASSED" : `\n${fails} TEST(S) FAILED`);
 process.exit(fails === 0 ? 0 : 1);

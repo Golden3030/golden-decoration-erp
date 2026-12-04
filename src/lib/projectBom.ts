@@ -5,7 +5,10 @@
 
 import {
   computeBom,
+  DEFAULT_RATIOS,
   DEFAULT_PLASTER_THICKNESS_CM,
+  ROOM_ASPECT_RATIO,
+  roomPerimeterFromArea,
   PLASTER_BASE_THICKNESS_CM,
   sumTotals,
   BOM_FINAL_NOTE,
@@ -23,7 +26,7 @@ import type { ApartmentState, RoomKind } from "@/lib/takeoffEngine";
 
 // افتراضات هندسية (غيّرها هنا لو احتجت)
 export const PROJECT_ASSUMPTIONS = {
-  roomAspectRatio: 1.3, // نسبة طول الغرفة إلى عرضها لتقدير المحيط من المساحة (مفيش أطوال حيطان مسجلة)
+  roomAspectRatio: ROOM_ASPECT_RATIO, // نسبة طول الغرفة إلى عرضها لتقدير المحيط من المساحة (مفيش أطوال حيطان مسجلة)
   openingsPct: 0.15     // نسبة الأبواب والشبابيك من مساحة الحوائط (تُخصم فقط لو فيه نسبة هالك)
 };
 
@@ -78,8 +81,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // محيط غرفة من مساحتها بنسبة طول/عرض ثابتة (تقدير، لأن أطوال الحيطان غير مسجلة)
 export function perimeterFromArea(area: number): number {
-  const r = PROJECT_ASSUMPTIONS.roomAspectRatio;
-  return 2 * (1 + r) * Math.sqrt(Math.max(0, area) / r);
+  return roomPerimeterFromArea(area, PROJECT_ASSUMPTIONS.roomAspectRatio);
 }
 
 export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
@@ -134,6 +136,9 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
   const baseboard = dry.reduce((s, r) => s + byName(r).perimeter, 0);
   // العزل: أرضية الحمامات والمطابخ والبلكونات
   const waterproofArea = wet.reduce((s, r) => s + r.area, 0);
+  // رفع العزل على الحوائط (من غير خصم أبواب) وشريط الفايبر على محيط الغرف الرطبة
+  const insulationMl = wet.reduce((s, r) => s + byName(r).perimeter, 0);
+  const insulationArea = waterproofArea + insulationMl * DEFAULT_RATIOS.insulationUpturnM;
 
   // الجبس بورد: الغرف المفعّلة في تاب الأسقف فقط
   const spaces = (input.ceilingSpaces || []).filter((c) => Number.isFinite(c.area) && c.area > 0);
@@ -161,6 +166,8 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
 
   const areas: DerivedAreas = {
     wall_area: round2(wallArea),
+    insulation_area: round2(insulationArea),
+    insulation_ml: round2(insulationMl),
     plaster_area: round2(wallArea), // المحارة على الحوائط بس (أسقف الشقة مش هتتحارة)
     ceiling_area: round2(interiorArea),
     perimeter_ml: round2(gypsumPerimeter),
@@ -222,7 +229,7 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
   assumptions.push("سيراميك الحوائط: حوائط الحمامات والمطابخ لحد ارتفاع السقف، ولذلك تخرج من الدهان.");
   assumptions.push("الدهان: حوائط الغرف غير المكسية بالسيراميك + أسقف كل الغرف الداخلية.");
   assumptions.push("الوزرة: محيط الغرف الجافة (بدون الحمامات) كامل بدون خصم عرض الأبواب.");
-  assumptions.push("العزل: أرضية الحمامات والمطابخ والبلكونات.");
+  assumptions.push(`العزل: أرضية الحمامات والمطابخ والبلكونات + رفع ${DEFAULT_RATIOS.insulationUpturnM * 100} سم على الحوائط (من غير خصم أبواب)، وشريط فايبر على محيطها.`);
   assumptions.push("أعمال المباني غير محسوبة في هذا الوضع (تُدخل يدوياً في المحاكي لو لزم).");
   assumptions.push("عدد الغرف (للعلب والمخارج) محسوب من تصنيف أسماء الغرف المسجلة؛ الطرقات والبلكونات لا تدخل في العدد.");
 
@@ -275,7 +282,7 @@ export function computeProjectBom(
     {
       ...base,
       overrides: {
-        wall_area: a.wall_area, plaster_area: a.plaster_area, ceiling_area: a.ceiling_area, perimeter_ml: a.perimeter_ml, baseboard_ml: a.baseboard_ml, floor_area: a.floor_area,
+        wall_area: a.wall_area, plaster_area: a.plaster_area, insulation_area: a.insulation_area, insulation_ml: a.insulation_ml, ceiling_area: a.ceiling_area, perimeter_ml: a.perimeter_ml, baseboard_ml: a.baseboard_ml, floor_area: a.floor_area,
         wall_tile_area: a.wall_tile_area, waterproof_area: a.waterproof_area, paint_area: a.paint_area, masonry_area: 0,
         flat_ceiling_area: derived.gypsum.flatArea, light_pocket_ml: derived.gypsum.pocketMl
       }

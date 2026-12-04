@@ -9,6 +9,7 @@ export type Basis =
   | "waterproof_area" | "apartment_area" | "paint_area" | "masonry_area" | "per_unit"
   | "flat_ceiling_area" | "light_pocket_ml" // جبس فلات بالمتر المربع، وبيت نور بالمتر الطولي
   | "baseboard_ml" // طول الوزرة (م.ط): أساس مستقل عن perimeter_ml (محيط الشادو جاب)
+  | "insulation_area" | "insulation_ml" // العزل: مساحة الأرضية + رفع على الحوائط (م²)، ومحيط الغرف الرطبة لشريط الفايبر (م.ط)
   | "plaster_area"  // مساحة المحارة: حوائط المحارة الصافية (الأسقف لا تُحارّ في الحصر)
   | "masis_area" | "masis_bags"; // الدهارة (المصيص): مساحتها بالمتر المربع، وعدد شكاير المصيص (بعد التقريب لأعلى)
 
@@ -107,6 +108,8 @@ export type DerivedAreas = Record<Exclude<Basis, "per_unit">, number>;
 export const AREA_LABELS: Record<Basis, string> = {
   wall_area: "مساحة الحوائط (م²)",
   plaster_area: "مساحة المحارة (م²)",
+  insulation_area: "مساحة العزل مع الرفع (م²)",
+  insulation_ml: "محيط العزل لشريط الفايبر (م.ط)",
   ceiling_area: "مساحة الأسقف والجبس بورد",
   perimeter_ml: "محيط الشادو جاب (م.ط)",
   baseboard_ml: "طول الوزرة (م.ط)",
@@ -124,8 +127,18 @@ export const AREA_LABELS: Record<Basis, string> = {
 };
 
 // النسب المعمارية القياسية (قابلة للتعديل من المستخدم داخل المحاكي)
+// محيط غرفة من مساحتها بنسبة طول/عرض ثابتة (تقدير، لأن أطوال الحيطان غير مسجلة): مصدر واحد للمشروع المسجل والحصر الفوري
+export const ROOM_ASPECT_RATIO = 1.3;
+export function roomPerimeterFromArea(area: number, ratio: number = ROOM_ASPECT_RATIO): number {
+  return 2 * (1 + ratio) * Math.sqrt(Math.max(0, area) / ratio);
+}
+
+// أوزان الغرف الرطبة في الحصر الفوري (نفس أوزان توزيع الغرف في التقدير السريع: حمام 0.6 ومطبخ 1.0)
+const QUICK_WET_WEIGHTS = { bathroom: 0.6, kitchen: 1.0 };
+
 export const DEFAULT_RATIOS = {
   wall: 2.8,          // الحوائط = المساحة × 2.8
+  insulationUpturnM: 0.3, // رفع العزل على الحوائط 30 سم (نفس افتراضي حاسبة العزل، من غير خصم أبواب)
   plasterWall: 2.5,   // حوائط المحارة الصافية = المساحة × 2.5 (نفس معامل حاسبة المحارة، بعد خصم الفتحات)
   ceiling: 1,         // الأسقف = المساحة × 1
   perimeter: 2,       // محيط الشادو جاب = المساحة × 2 × نسبة الأسقف المعلقة (لا توجد قاعدة ثابتة، يُعدَّل يدوياً)
@@ -161,6 +174,8 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
   const base: DerivedAreas = {
     wall_area: A * DEFAULT_RATIOS.wall,
     plaster_area: A * DEFAULT_RATIOS.plasterWall,
+    insulation_area: 0,
+    insulation_ml: 0,
     ceiling_area: A * DEFAULT_RATIOS.ceiling * share,
     perimeter_ml: A * DEFAULT_RATIOS.perimeter * share,
     baseboard_ml: A * DEFAULT_RATIOS.baseboard,
@@ -182,6 +197,17 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
     if (Number.isFinite(v) && v >= 0) base[k] = v;
   });
   // عدد شكاير المصيص = ceil(مساحة الدهارة ÷ تغطية الشكارة): أساس لحساب الأسمنت الأبيض والجير بنفس سلسلة معادلة masisCalc
+  // العزل: أرضية الغرف الرطبة (waterproof_area بعد أي تعديل يدوي) موزعة على الحمامات والمطابخ بأوزانها، ومحيطها بنسبة الطول/العرض، والرفع على الحوائط
+  if (ov.insulation_ml === undefined) {
+    const weights: number[] = [
+      ...Array.from({ length: Math.max(0, Math.round(inp.bathrooms)) }, () => QUICK_WET_WEIGHTS.bathroom),
+      ...Array.from({ length: Math.max(0, Math.round(inp.kitchens)) }, () => QUICK_WET_WEIGHTS.kitchen)
+    ];
+    const list = weights.length > 0 ? weights : [1];
+    const total = list.reduce((s, w) => s + w, 0);
+    base.insulation_ml = base.waterproof_area > 0 ? list.reduce((s, w) => s + roomPerimeterFromArea((base.waterproof_area * w) / total), 0) : 0;
+  }
+  if (ov.insulation_area === undefined) base.insulation_area = base.waterproof_area + base.insulation_ml * DEFAULT_RATIOS.insulationUpturnM;
   if (ov.masis_bags === undefined) base.masis_bags = base.masis_area > 0 ? Math.ceil(base.masis_area / DEFAULT_MASIS.coveragePerBagM2 - 1e-9) : 0;
   // مساحة الدهان المركّبة تُحسب بعد التعديلات اليدوية (ما لم تُعدَّل بنفسها)
   if (ov.paint_area === undefined) base.paint_area = base.wall_area + base.ceiling_area;
