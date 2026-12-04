@@ -381,5 +381,22 @@ truthy("override waterproof_area 10 -> insulation_area follows (10 + ml x 0.3)",
 // تعديل يدوي مباشر لمساحة العزل
 eq("override insulation_area = 55 -> kits ceil(5.5) = 6", wq(computeBom([wpItem], wpRows, [], { ...qin, overrides: { insulation_area: 55 } }, { rates: [], plumbing: [] }), "مجموعة عزل"), 6);
 
+// مجموعة البدائل: بديلين مفعّلين في نفس المجموعة = يتحسب الأول بس (مع تحذير)، وبدون مجموعة يتحسبوا الاتنين
+{
+  const withGroup = (m: BomMaterial, g: string | null, order: number, active = true): BomMaterial => ({ ...m, variant_group: g, sort_order: order, is_active: active });
+  const kit = (g: string | null, active = true) => withGroup(wpRows[0], g, 24, active);
+  const mem = (g: string | null, active = true) => withGroup(wpRows[2], g, 25, active);
+  const run = (rows: BomMaterial[]) => computeBom([wpItem], rows, [], qin, { rates: [], plumbing: [] });
+  const has = (r: ReturnType<typeof computeBom>, name: string) => r.groups.find((x) => x.item.key === "waterproofing")!.lines.some((l) => l.name === name);
+  const both = run([kit("sys"), mem("sys")]);
+  truthy("variants both active: counts the first (kit) only", has(both, "مجموعة عزل") && !has(both, "ممبرين"));
+  truthy("variants both active: warns", both.warnings.some((w) => w.includes("بديل") && w.includes("مجموعة عزل")));
+  const swapped = run([kit("sys", false), mem("sys")]);
+  truthy("variants: kit off -> membrane counted", !has(swapped, "مجموعة عزل") && has(swapped, "ممبرين"));
+  truthy("variants: exactly one active -> no warning", !swapped.warnings.some((w) => w.includes("بديل")));
+  const noGroup = run([kit(null), mem(null)]);
+  truthy("no variant group: both counted as before", has(noGroup, "مجموعة عزل") && has(noGroup, "ممبرين") && !noGroup.warnings.some((w) => w.includes("بديل")));
+}
+
 console.log(fails === 0 ? "\nALL TESTS PASSED" : `\n${fails} TEST(S) FAILED`);
 process.exit(fails === 0 ? 0 : 1);

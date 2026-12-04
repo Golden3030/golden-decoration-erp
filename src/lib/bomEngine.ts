@@ -390,9 +390,18 @@ export function computeBom(
     .sort((a, b) => a.sort_order - b.sort_order);
 
   for (const item of orderedItems) {
+    // مجموعة البدائل (variant_group): خامة واحدة مفعّلة بس في كل مجموعة (الشاشة بتمنع تفعيل بديلين، وده حماية لو الداتا اتلخبطت: ما نحسبش بديلين مع بعض)
+    const keptVariant = new Map<string, string>();
     const mats = materials
       .filter((m) => m.item_key === item.key && m.set_name === item.active_set && m.is_active)
-      .sort((a, b) => a.sort_order - b.sort_order);
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .filter((m) => {
+        if (!m.variant_group) return true;
+        const kept = keptVariant.get(m.variant_group);
+        if (kept === undefined) { keptVariant.set(m.variant_group, m.name_ar); return true; }
+        groupWarnings.push(`${item.name_ar}: أكتر من بديل مفعّل في مجموعة "${m.variant_group}"، اتحسب "${kept}" بس. طفّي واحد منهم من إعدادات المعاملات.`);
+        return false;
+      });
 
     const lines: BomLine[] = [];
     for (const m of mats) {
