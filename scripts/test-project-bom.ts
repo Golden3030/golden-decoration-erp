@@ -381,29 +381,27 @@ truthy("override waterproof_area 10 -> insulation_area follows (10 + ml x 0.3)",
 // تعديل يدوي مباشر لمساحة العزل
 eq("override insulation_area = 55 -> kits ceil(5.5) = 6", wq(computeBom([wpItem], wpRows, [], { ...qin, overrides: { insulation_area: 55 } }, { rates: [], plumbing: [] }), "مجموعة عزل"), 6);
 
-// مجموعة البدائل: البديل = variant_label (ممكن أكتر من خامة). بديلين مختلفين مفعّلين = الأول بس مع تحذير، ونفس البديل أو من غير تسمية = كلها تتحسب
+// مجموعات البدائل: المتبادلة (shadow و insulation_system) بديل واحد بس، وغيرها (thickness في المباني) كل المفعّل بيتحسب
 {
   const vm = (m: BomMaterial, g: string | null, label: string | null, order: number, active = true): BomMaterial => ({ ...m, variant_group: g, variant_label: label, sort_order: order, is_active: active });
   const kit = (g: string | null, label: string | null, active = true) => vm(wpRows[0], g, label, 24, active);
   const mem = (g: string | null, label: string | null, active = true) => vm(wpRows[2], g, label, 25, active);
   const run = (rows: BomMaterial[]) => computeBom([wpItem], rows, [], qin, { rates: [], plumbing: [] });
   const has = (r: ReturnType<typeof computeBom>, name: string) => r.groups.find((x) => x.item.key === "waterproofing")!.lines.some((l) => l.name === name);
-  const both = run([kit("sys", "عزل أسمنتي"), mem("sys", "ممبرين")]);
-  truthy("variants (different labels) both active: counts the first only", has(both, "مجموعة عزل") && !has(both, "ممبرين"));
-  truthy("variants (different labels) both active: warns", both.warnings.some((w) => w.includes("بديلين") && w.includes("sys")));
-  const swapped = run([kit("sys", "عزل أسمنتي", false), mem("sys", "ممبرين")]);
-  truthy("variants: kit off -> membrane counted", !has(swapped, "مجموعة عزل") && has(swapped, "ممبرين"));
-  truthy("variants: exactly one active -> no warning", !swapped.warnings.some((w) => w.includes("بديلين")));
+  const noWarn = (r: ReturnType<typeof computeBom>) => !r.warnings.some((w) => w.includes("بديلين"));
+  const both = run([kit("insulation_system", "عزل أسمنتي"), mem("insulation_system", "ممبرين")]);
+  truthy("exclusive group, different labels both active: counts the first only", has(both, "مجموعة عزل") && !has(both, "ممبرين"));
+  truthy("exclusive group, both active: warns", both.warnings.some((w) => w.includes("بديلين") && w.includes("insulation_system")));
+  const swapped = run([kit("insulation_system", "عزل أسمنتي", false), mem("insulation_system", "ممبرين")]);
+  truthy("exclusive group: kit off -> membrane counted, no warning", !has(swapped, "مجموعة عزل") && has(swapped, "ممبرين") && noWarn(swapped));
+  const shadowNull = run([kit("shadow", null), mem("shadow", null)]);
+  truthy("exclusive group without labels: each row is its own variant -> first only + warning", has(shadowNull, "مجموعة عزل") && !has(shadowNull, "ممبرين") && !noWarn(shadowNull));
   const noGroup = run([kit(null, null), mem(null, null)]);
-  truthy("no variant group: both counted as before", has(noGroup, "مجموعة عزل") && has(noGroup, "ممبرين") && !noGroup.warnings.some((w) => w.includes("بديلين")));
-  const noLabel = run([kit("sys", null), mem("sys", null)]);
-  truthy("group without labels: both counted (cannot tell the alternatives apart), no warning", has(noLabel, "مجموعة عزل") && has(noLabel, "ممبرين") && !noLabel.warnings.some((w) => w.includes("بديلين")));
-  // زي المباني: بديل نص الطوبة = 3 خامات مفعّلة بنفس التسمية، وبديل الطوبة الكاملة مطفي: الخامات التلاتة لازم تتحسب
-  const half = (name: string, order: number) => ({ ...im(name, "waterproof_area", 1, 1, "x"), variant_group: "thickness", variant_label: "نص طوبة", sort_order: order });
-  const full = (name: string, order: number) => ({ ...im(name, "waterproof_area", 2, 1, "x"), variant_group: "thickness", variant_label: "طوبة كاملة", sort_order: order + 10, is_active: false });
-  const msn = run([half("طوب", 1), half("أسمنت", 2), half("رمل", 3), full("طوب ك", 1), full("أسمنت ك", 2), full("رمل ك", 3)]);
-  truthy("masonry-like variant: all 3 active rows of the same variant are counted", has(msn, "طوب") && has(msn, "أسمنت") && has(msn, "رمل"));
-  truthy("masonry-like variant: inactive variant not counted, no warning", !has(msn, "طوب ك") && !msn.warnings.some((w) => w.includes("بديلين")));
+  truthy("no variant group: both counted", has(noGroup, "مجموعة عزل") && has(noGroup, "ممبرين") && noWarn(noGroup));
+  // زي المباني: مجموعة thickness مش متبادلة: نص الطوبة (3 خامات) والطوبة الكاملة (3 خامات) مفعّلين مع بعض، كلهم يتحسبوا من غير تحذير
+  const brick = (name: string, label: string, order: number) => ({ ...im(name, "waterproof_area", 1, 1, "x"), variant_group: "thickness", variant_label: label, sort_order: order });
+  const msn = run([brick("طوب ن", "نص طوبة", 1), brick("أسمنت ن", "نص طوبة", 2), brick("رمل ن", "نص طوبة", 3), brick("طوب ك", "طوبة كاملة", 11), brick("أسمنت ك", "طوبة كاملة", 12), brick("رمل ك", "طوبة كاملة", 13)]);
+  truthy("thickness group (not exclusive): all 6 rows counted, no warning", ["طوب ن", "أسمنت ن", "رمل ن", "طوب ك", "أسمنت ك", "رمل ك"].every((n) => has(msn, n)) && noWarn(msn));
 }
 
 console.log(fails === 0 ? "\nALL TESTS PASSED" : `\n${fails} TEST(S) FAILED`);

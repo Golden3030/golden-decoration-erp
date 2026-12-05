@@ -14,6 +14,9 @@ export type Basis =
   | "masis_area" | "masis_bags"; // الدهارة (المصيص): مساحتها بالمتر المربع، وعدد شكاير المصيص (بعد التقريب لأعلى)
 
 // بنود اختيارية: ما بتدخل أي حصر إلا لو طُلبت صراحةً (inp.includeOptional)، فمفيش بند جديد يظهر في المشروع المسجل أو التقدير السريع من نفسه
+// مجموعات البدائل المتبادلة: لما بديل يتفعّل الباقي بيتطفّي (الشادو جاب أو الشادو لايت، العزل الأسمنتي أو الممبرين). مجموعات زي thickness في المباني مش متبادلة (نص الطوبة والطوبة الكاملة ممكن يتفعلوا مع بعض).
+export const EXCLUSIVE_VARIANT_GROUPS: string[] = ["shadow", "insulation_system"];
+
 export const OPTIONAL_ITEM_KEYS: string[] = ["masis"];
 
 export type Rounding = "ceil" | "half" | "none";
@@ -390,22 +393,24 @@ export function computeBom(
     .sort((a, b) => a.sort_order - b.sort_order);
 
   for (const item of orderedItems) {
-    // مجموعة البدائل (variant_group): البديل هو variant_label، وممكن يتكوّن من أكتر من خامة (زي المباني: طوب وأسمنت ورمل لنص الطوبة).
-    // لو بديلين مختلفين (تسميتين مختلفتين) مفعّلين في نفس المجموعة، بنحسب البديل الأول بس (حسب الترتيب) ونحذّر. الخامات من غير تسمية بتتحسب كلها.
-    const keptVariant = new Map<string, string>();
+    // مجموعات البدائل المتبادلة (EXCLUSIVE_VARIANT_GROUPS): بديل واحد بس مفعّل. البديل = variant_label (ممكن أكتر من خامة)، ومن غير تسمية كل خامة بديل لوحدها.
+    // لو بديلين مختلفين مفعّلين بنحسب الأول (حسب الترتيب) ونحذّر. باقي المجموعات (زي سُمك المباني) مش متبادلة: كل المفعّل بيتحسب.
+    const keptVariant = new Map<string, { key: string; shown: string }>();
     const warnedVariant = new Set<string>();
     const mats = materials
       .filter((m) => m.item_key === item.key && m.set_name === item.active_set && m.is_active)
       .sort((a, b) => a.sort_order - b.sort_order)
       .filter((m) => {
-        if (!m.variant_group || !m.variant_label) return true;
+        if (!m.variant_group || !EXCLUSIVE_VARIANT_GROUPS.includes(m.variant_group)) return true;
+        const key = m.variant_label || `row:${m.id}`;
+        const shown = m.variant_label || m.name_ar;
         const kept = keptVariant.get(m.variant_group);
-        if (kept === undefined) { keptVariant.set(m.variant_group, m.variant_label); return true; }
-        if (kept === m.variant_label) return true;
-        const wk = `${m.variant_group}|${m.variant_label}`;
+        if (kept === undefined) { keptVariant.set(m.variant_group, { key, shown }); return true; }
+        if (kept.key === key) return true;
+        const wk = `${m.variant_group}|${key}`;
         if (!warnedVariant.has(wk)) {
           warnedVariant.add(wk);
-          groupWarnings.push(`${item.name_ar}: بديلين مفعّلين في مجموعة "${m.variant_group}" ("${kept}" و"${m.variant_label}")، اتحسب "${kept}" بس. طفّي واحد منهم من إعدادات المعاملات.`);
+          groupWarnings.push(`${item.name_ar}: بديلين مفعّلين في مجموعة "${m.variant_group}" ("${kept.shown}" و"${shown}")، اتحسب "${kept.shown}" بس. طفّي واحد منهم من إعدادات المعاملات.`);
         }
         return false;
       });
