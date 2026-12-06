@@ -7,6 +7,7 @@ import { computePlaster, DEFAULT_PLASTER } from "../src/lib/plasterCalc";
 import { computeInsulation } from "../src/lib/insulation";
 import { computeElectrical, DEFAULT_ELECTRICAL } from "../src/lib/electrical";
 import { computePlumbing } from "../src/lib/plumbing";
+import { computeMasonryMods, DEFAULT_MASONRY_PARAMS } from "../src/lib/masonryMods";
 import { computeAc, DEFAULT_AC_OPTIONS } from "../src/lib/acPiping";
 
 let fails = 0;
@@ -538,6 +539,38 @@ eq("ac project: bandage 5, control 21, drain 6", gq(acp, "ac", "شريط") * 100
 // تاب التكييف محفوظ من غير مساحات مفعّلة = صفر وحدات (مش شقة نموذجية)
 eq("ac project: tab saved with no enabled spaces -> zero", gq(computeProjectBom([acItem], acRows, [], { rates: [], plumbing: [] }, { ...input, ac: { spaces: [] } }).bom!, "ac", "شريط"), 0);
 truthy("ac project: model apartment is stated when the tab has no data", d.assumptions.some((x: string) => x.includes("شقة نموذجية") && x.includes("التكييف")));
+
+// المباني: عدد الطوب لمصنعية الألف طوبة بيتحسب من صفوف الطوب لو مش مدخل (القيم اتحسبت بالإيد قبل التشغيل)
+{
+  const bm = (name: string, coef: number, rounding: any): BomMaterial => ({
+    id: "bk" + ++mid, item_key: "masonry", set_name: "A", name_ar: name, basis: "masonry_area", coefficient: coef, coeff_unit: null,
+    purchase_unit: "x", pack_size: 1, rounding, variant_group: null, variant_label: null, extra_factor_key: null,
+    is_active: true, sort_order: 1, notes: null, unit_price: 0
+  });
+  const mItem: BomItem = mk("masonry", "المباني", 6, "flooring");
+  const mRows = [bm("طوب - نص طوبة", 57.5, "ceil"), bm("أسمنت - نص طوبة", 0.22, "ceil"), bm("رمل - نص طوبة", 0.03, "half")];
+  const mLab: LaborConfig = { rates: [L("masonry", "main", "مصنعية المباني (1000 طوبة)", 0, "per_1000_bricks", "apartment_area", 100)], plumbing: [] };
+  const q = { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 };
+  // 20 م²: طوب 20 x 57.5 = 1150، أسمنت 20 x 0.22 = 4.4 -> 5 شكاير، رمل 0.6 م³ (بيتقرب لنص م³: 1.0). مصنعية = 1.15 ألف x 100 = 115
+  const a20 = computeBom([mItem], mRows, [], { ...q, masonryArea: 20 }, mLab);
+  const gm = a20.groups.find((x) => x.item.key === "masonry")!;
+  eq("masonry 20 m2: bricks 1150", gm.lines.find((l) => l.name === "طوب - نص طوبة")!.rawQuantity, 1150);
+  eq("masonry 20 m2: cement 5 bags", gm.lines.find((l) => l.name === "أسمنت - نص طوبة")!.quantity, 5);
+  eq("masonry 20 m2: sand raw 0.6", gm.lines.find((l) => l.name === "رمل - نص طوبة")!.rawQuantity, 0.6);
+  eq("masonry 20 m2: labor from bricks = 1.15 thousand x 100 = 115", gm.laborCost, 115, 0.01);
+  truthy("masonry 20 m2: the auto brick count is stated", a20.warnings.some((w) => w.includes("اتحسب من صفوف الطوب") && w.includes("1,150")));
+  // المدخل اليدوي يغلب: 2000 طوبة = 200
+  eq("masonry manual bricks 2000 wins: labor 200", computeBom([mItem], mRows, [], { ...q, masonryArea: 20, bricksCount: 2000 }, mLab).groups.find((x) => x.item.key === "masonry")!.laborCost, 200, 0.01);
+  // من غير مساحة ولا طوب: المصنعية متحسبتش مع التحذير زي الأول
+  const a0 = computeBom([mItem], mRows, [], q, mLab);
+  eq("masonry without area or bricks: no labor", a0.groups.find((x) => x.item.key === "masonry")?.laborCost ?? 0, 0);
+  // نفس أرقام حاسبة المباني لحيطة 5 × 4 م من غير فتحات: صافي 20 م²
+  const calc = computeMasonryMods([{ name: "w", lengthM: 5, heightM: 4, wet: false, doors: 0, doorWM: 0, doorHM: 0, windows: 0, windowWM: 0, windowHM: 0, oldWallJunctions: 0, toCeiling: false }], DEFAULT_MASONRY_PARAMS);
+  eq("same as computeMasonryMods: net area", calc.netAreaM2, 20);
+  eq("same as computeMasonryMods: total bricks", calc.totalBricks, gm.lines.find((l) => l.name === "طوب - نص طوبة")!.rawQuantity);
+  eq("same as computeMasonryMods: cement bags", calc.cementBags, gm.lines.find((l) => l.name === "أسمنت - نص طوبة")!.quantity);
+  eq("same as computeMasonryMods: sand m3", calc.sandM3, gm.lines.find((l) => l.name === "رمل - نص طوبة")!.rawQuantity, 0.001);
+}
 
 console.log(fails === 0 ? "\nALL TESTS PASSED" : `\n${fails} TEST(S) FAILED`);
 process.exit(fails === 0 ? 0 : 1);

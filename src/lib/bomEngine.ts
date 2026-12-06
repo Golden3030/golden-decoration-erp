@@ -551,7 +551,13 @@ export function computeBom(
     }
     if (lines.length > 0) {
       const materialsCost = lines.reduce((s, l) => s + l.cost, 0);
-      const laborLines = computeGroupLabor(item, labor, areas, inp.bricksCount, groupWarnings);
+      // عدد الطوب لمصنعية الألف طوبة: المدخل يدوي لو موجود، وإلا من صفوف الطوب في نفس البند (الاسم بيبدأ بـ "طوب") بدل ما المصنعية تتشال
+      const autoBricks = lines.filter((l) => /^طوب/.test(l.name)).reduce((s, l) => s + l.rawQuantity, 0);
+      const manualBricks = inp.bricksCount !== undefined && inp.bricksCount > 0;
+      const laborLines = computeGroupLabor(item, labor, areas, manualBricks ? inp.bricksCount : autoBricks > 0 ? autoBricks : undefined, groupWarnings);
+      if (!manualBricks && autoBricks > 0 && laborLines.some((l) => l.kind === "per_1000_bricks")) {
+        groupWarnings.push(`${item.name_ar}: عدد الطوب لمصنعية الألف طوبة اتحسب من صفوف الطوب (${Math.round(autoBricks).toLocaleString("en-US")} طوبة) لأنه مش مدخل.`);
+      }
       const laborCost = laborLines.reduce((sum, l) => sum + l.cost, 0);
       groups.push({ item, lines, materialsCost, laborLines, laborCost, totalCost: materialsCost + laborCost });
     }
