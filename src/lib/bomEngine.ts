@@ -3,6 +3,8 @@
 // دوال بحتة بدون اتصال بقاعدة البيانات، فهي قابلة للاختبار.
 
 import { masisAreaFromApartment, DEFAULT_MASIS, type MasisKind } from "./masisCalc";
+import { computePlumbing, type PlumbingSystem } from "./plumbing";
+import { computeAc, DEFAULT_AC_OPTIONS, type AcUnitInput } from "./acPiping";
 import { computeElectrical, DEFAULT_ELECTRICAL, ELECTRICAL_REFERENCE_PER_100M2, type ElectricalInput } from "./electrical";
 
 export type Basis =
@@ -10,6 +12,9 @@ export type Basis =
   | "waterproof_area" | "apartment_area" | "paint_area" | "masonry_area" | "per_unit"
   | "flat_ceiling_area" | "light_pocket_ml" // جبس فلات بالمتر المربع، وبيت نور بالمتر الطولي
   | "baseboard_ml" // طول الوزرة (م.ط): أساس مستقل عن perimeter_ml (محيط الشادو جاب)
+  | "plumb_pipes_normal" | "plumb_pipes_fiber" | "plumb_fittings" | "plumb_elbows_threaded" | "plumb_elbows_ear" | "plumb_sleeves" | "plumb_valves" | "plumb_drain2" | "plumb_drain4" | "plumb_floor_drains" // السباكة (أعداد من حاسبة السباكة)
+  | "ac_cu_1_4_m" | "ac_cu_3_8_m" | "ac_cu_1_2_m" | "ac_cu_5_8_m" | "ac_cu_3_4_m" | "ac_ins_1_4_m" | "ac_ins_3_8_m" | "ac_ins_1_2_m" | "ac_ins_5_8_m" | "ac_ins_3_4_m" // التكييف: نحاس وعزل بالقطر (م)
+  | "ac_bandage_rolls" | "ac_control_m" | "ac_sleeve_m" | "ac_drain_pipes" // التكييف: شريط، كابل كنترول، خرطوم جراب، مواسير صرف
   | "elec_conduit16_m" | "elec_conduit23_m" | "elec_conduit13_m" // خراطيم الكهرباء بالمتر (من حاسبة الكهرباء)
   | "elec_wire_l15_m" | "elec_wire_l2_m" | "elec_wire_3_m" | "elec_wire_4_m" | "elec_wire_6_m" | "elec_boxes" // أسلاك الكهرباء بالمتر (إنارة 1.5 أو 2، برايز 3، مطبخ وتكييف 4، سخان وتكييف كبير 6) وعدد العلب
   | "insulation_area" | "insulation_ml" // العزل: مساحة الأرضية + رفع على الحوائط (م²)، ومحيط الغرف الرطبة لشريط الفايبر (م.ط)
@@ -114,6 +119,19 @@ export type DerivedAreas = Record<Exclude<Basis, "per_unit">, number>;
 export const AREA_LABELS: Record<Basis, string> = {
   wall_area: "مساحة الحوائط (م²)",
   plaster_area: "مساحة المحارة (م²)",
+  plumb_pipes_normal: "مواسير تغذية 25 مم بولي (ماسورة 4 م)",
+  plumb_pipes_fiber: "مواسير تغذية 25 مم فايبر (ماسورة 4 م)",
+  plumb_fittings: "تيهات وكيعان لحام (قطعة)",
+  plumb_elbows_threaded: "كيعان بسن نحاس (قطعة)",
+  plumb_elbows_ear: "كيعان بسن بأذن (قطعة)",
+  plumb_sleeves: "جلب / أكواع بسن 3/4 (قطعة)",
+  plumb_valves: "محابس 3/4 بوصة (محبس)",
+  plumb_drain2: "مواسير صرف 2 بوصة (ماسورة 3 م)",
+  plumb_drain4: "مواسير صرف 4 بوصة (ماسورة 3 م)",
+  plumb_floor_drains: "بيبات أرضية (بيبة)",
+  ac_cu_1_4_m: "نحاس تكييف 1/4 (م)", ac_cu_3_8_m: "نحاس تكييف 3/8 (م)", ac_cu_1_2_m: "نحاس تكييف 1/2 (م)", ac_cu_5_8_m: "نحاس تكييف 5/8 (م)", ac_cu_3_4_m: "نحاس تكييف 3/4 (م)",
+  ac_ins_1_4_m: "عزل أرمافليكس 1/4 (م)", ac_ins_3_8_m: "عزل أرمافليكس 3/8 (م)", ac_ins_1_2_m: "عزل أرمافليكس 1/2 (م)", ac_ins_5_8_m: "عزل أرمافليكس 5/8 (م)", ac_ins_3_4_m: "عزل أرمافليكس 3/4 (م)",
+  ac_bandage_rolls: "شريط تغليف تكييف (لفة)", ac_control_m: "كابل كنترول تكييف (م)", ac_sleeve_m: "خرطوم جراب تكييف (م)", ac_drain_pipes: "مواسير صرف تكييف (ماسورة 3 م)",
   elec_conduit16_m: "خرطوم كهرباء 16 مم (م)",
   elec_conduit23_m: "خرطوم كهرباء 23 مم (م)",
   elec_conduit13_m: "خرطوم كهرباء 13 مم (م)",
@@ -200,6 +218,35 @@ export function electricalAreasFor(apartmentArea: number, counts?: SimInput["ele
   };
 }
 
+// السباكة من حاسبة السباكة: حمامات بمساحاتها + مطبخ، ونوع التأسيس (عادي أو دفن)
+export type PlumbingAreas = Pick<DerivedAreas, "plumb_pipes_normal" | "plumb_pipes_fiber" | "plumb_fittings" | "plumb_elbows_threaded" | "plumb_elbows_ear" | "plumb_sleeves" | "plumb_valves" | "plumb_drain2" | "plumb_drain4" | "plumb_floor_drains">;
+export function plumbingAreasFor(bathroomAreas: number[], kitchen: boolean, system: PlumbingSystem): PlumbingAreas {
+  const r = computePlumbing(bathroomAreas.map((a, i) => ({ name: `حمام ${i + 1}`, lengthM: 0, widthM: 0, areaM2: a, system })), kitchen);
+  return {
+    plumb_pipes_normal: r.pipesNormal, plumb_pipes_fiber: r.pipesFiber, plumb_fittings: r.tees + r.weldedElbows, plumb_elbows_threaded: r.threadedElbows,
+    plumb_elbows_ear: r.earElbows, plumb_sleeves: r.sleeves, plumb_valves: r.valves, plumb_drain2: r.drain2, plumb_drain4: r.drain4, plumb_floor_drains: r.floorDrains
+  };
+}
+
+// التكييف من حاسبة فريون التكييف (من غير كهرباء وقواطع: محسوبين في بند الكهرباء)
+export type AcAreas = Pick<DerivedAreas, "ac_cu_1_4_m" | "ac_cu_3_8_m" | "ac_cu_1_2_m" | "ac_cu_5_8_m" | "ac_cu_3_4_m" | "ac_ins_1_4_m" | "ac_ins_3_8_m" | "ac_ins_1_2_m" | "ac_ins_5_8_m" | "ac_ins_3_4_m" | "ac_bandage_rolls" | "ac_control_m" | "ac_sleeve_m" | "ac_drain_pipes">;
+// الشقة النموذجية للتكييف: 3 وحدات 2.25 حصان لكل 100 م²، مسار 5 م لكل وحدة، تمديد في الحيطة
+export const AC_MODEL = { unitsPer100m2: 3, hp: 2.25 as const, pipingM: 5 };
+export function modelAcUnits(apartmentArea: number): AcUnitInput[] {
+  const n = Math.max(0, Math.round((apartmentArea / 100) * AC_MODEL.unitsPer100m2));
+  return Array.from({ length: n }, (_, i) => ({ name: `وحدة ${i + 1}`, manualHp: AC_MODEL.hp, pipingM: AC_MODEL.pipingM, sunny: false, floorRouted: false }));
+}
+export function acAreasFor(units: AcUnitInput[]): AcAreas {
+  const r = computeAc(units, { ...DEFAULT_AC_OPTIONS, includeElectrical: false });
+  const cu = (inch: string) => r.totals.copper.filter((c) => c.inch === inch).reduce((s, c) => s + c.lengthM, 0);
+  const ins = (inch: string) => r.totals.insulation.filter((c) => c.inch === inch).reduce((s, c) => s + c.lengthM, 0);
+  return {
+    ac_cu_1_4_m: cu("1/4"), ac_cu_3_8_m: cu("3/8"), ac_cu_1_2_m: cu("1/2"), ac_cu_5_8_m: cu("5/8"), ac_cu_3_4_m: cu("3/4"),
+    ac_ins_1_4_m: ins("1/4"), ac_ins_3_8_m: ins("3/8"), ac_ins_1_2_m: ins("1/2"), ac_ins_5_8_m: ins("5/8"), ac_ins_3_4_m: ins("3/4"),
+    ac_bandage_rolls: r.totals.bandageRolls, ac_control_m: r.totals.controlCableM, ac_sleeve_m: r.totals.sleeveM, ac_drain_pipes: r.totals.drainPipes
+  };
+}
+
 export function deriveAreas(inp: SimInput): DerivedAreas {
   const A = Math.max(0, Number(inp.totalArea) || 0);
   const share = Math.min(1, Math.max(0, inp.ceilingShare ?? 1));
@@ -210,6 +257,9 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
     plaster_area: A * DEFAULT_RATIOS.plasterWall,
     insulation_area: 0,
     insulation_ml: 0,
+    plumb_pipes_normal: 0, plumb_pipes_fiber: 0, plumb_fittings: 0, plumb_elbows_threaded: 0, plumb_elbows_ear: 0, plumb_sleeves: 0, plumb_valves: 0, plumb_drain2: 0, plumb_drain4: 0, plumb_floor_drains: 0,
+    ac_cu_1_4_m: 0, ac_cu_3_8_m: 0, ac_cu_1_2_m: 0, ac_cu_5_8_m: 0, ac_cu_3_4_m: 0, ac_ins_1_4_m: 0, ac_ins_3_8_m: 0, ac_ins_1_2_m: 0, ac_ins_5_8_m: 0, ac_ins_3_4_m: 0,
+    ac_bandage_rolls: 0, ac_control_m: 0, ac_sleeve_m: 0, ac_drain_pipes: 0,
     elec_conduit16_m: 0, elec_conduit23_m: 0, elec_conduit13_m: 0, elec_wire_l15_m: 0, elec_wire_l2_m: 0, elec_wire_3_m: 0, elec_wire_4_m: 0, elec_wire_6_m: 0, elec_boxes: 0,
     ceiling_area: A * DEFAULT_RATIOS.ceiling * share,
     perimeter_ml: A * DEFAULT_RATIOS.perimeter * share,
@@ -236,6 +286,16 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
   {
     const e = electricalAreasFor(A, inp.electricalCounts);
     for (const key of Object.keys(e) as (keyof ElectricalAreas)[]) if (ov[key] === undefined) base[key] = e[key];
+  }
+  // السباكة: حمامات المحاكي بمساحاتها من أرضية العزل الموزعة بأوزان الحمام والمطبخ، ونوع التأسيس من المحاكي (الافتراضي عادي)
+  {
+    const nb = Math.max(0, Math.round(inp.bathrooms)), nk = Math.max(0, Math.round(inp.kitchens));
+    const sumW = nb * QUICK_WET_WEIGHTS.bathroom + nk * QUICK_WET_WEIGHTS.kitchen;
+    const bathArea = sumW > 0 ? (base.waterproof_area * QUICK_WET_WEIGHTS.bathroom) / sumW : 0;
+    const p = plumbingAreasFor(Array.from({ length: nb }, () => bathArea), nk > 0, inp.plumbingInstall === "buried" ? "buried" : "normal");
+    for (const key of Object.keys(p) as (keyof PlumbingAreas)[]) if (ov[key] === undefined) base[key] = p[key];
+    const ac = acAreasFor(modelAcUnits(A));
+    for (const key of Object.keys(ac) as (keyof AcAreas)[]) if (ov[key] === undefined) base[key] = ac[key];
   }
   // العزل: أرضية الغرف الرطبة (waterproof_area بعد أي تعديل يدوي) موزعة على الحمامات والمطابخ بأوزانها، ومحيطها بنسبة الطول/العرض، والرفع على الحوائط
   if (ov.insulation_ml === undefined) {

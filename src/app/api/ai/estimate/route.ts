@@ -159,6 +159,7 @@ export async function POST(request: Request) {
       const plumbingSpec = parse("plumbing");
       const plasterSpec = parse("plaster");
       const electricitySpec = parse("electricity");
+      const acSpec = parse("ac");
 
       const rooms: TakeoffRoom[] = Object.entries(areasSpec.values || {})
         .map(([name, area]) => ({ name, kind: classifyRoom(name), area: Number(area) }))
@@ -191,6 +192,10 @@ export async function POST(request: Request) {
         plasterRoomNames,
         plasterThicknessCm: Number(plasterSpec.plasterThicknessCm) > 0 ? Number(plasterSpec.plasterThicknessCm) : undefined,
         bricksCount: Number(masonrySpec.brickCount) > 0 ? Number(masonrySpec.brickCount) : undefined,
+        // مساحات التكييف المفعّلة في تاب التكييف (لو مفيش، الحصر بيحسب على شقة نموذجية)
+        ac: acSpec.spacesConfig && typeof acSpec.spacesConfig === "object"
+          ? { spaces: Object.entries(acSpec.spacesConfig).filter(([, c]: [string, any]) => c?.enabled && Number(c.area) > 0).map(([name, c]: [string, any]) => ({ name, area: Number(c.area) })) }
+          : undefined,
         // أعداد نقاط الكهرباء المحفوظة في تاب الكهرباء (لو مفيش، الحصر بيحسب على شقة نموذجية بالمساحة)
         electrical: Number.isFinite(Number(electricitySpec.lightPoints)) && Number.isFinite(Number(electricitySpec.powerPoints)) && electricitySpec.lightPoints != null && electricitySpec.powerPoints != null
           ? {

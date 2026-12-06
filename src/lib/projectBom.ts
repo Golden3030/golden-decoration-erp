@@ -6,6 +6,10 @@
 import {
   computeBom,
   electricalAreasFor,
+  plumbingAreasFor,
+  acAreasFor,
+  modelAcUnits,
+  AC_MODEL,
   DEFAULT_RATIOS,
   DEFAULT_PLASTER_THICKNESS_CM,
   ROOM_ASPECT_RATIO,
@@ -55,6 +59,8 @@ export interface ProjectBomInput {
   plasterRoomNames?: string[];        // الغرف اللي تدخل المحارة (غير محدد = كل الغرف الداخلية)
   bricksCount?: number;               // عدد الطوب من تاب المباني (لمصنعية الألف طوبة)
   // أعداد نقاط الكهرباء المحفوظة في تاب الكهرباء (غير محدد = شقة نموذجية بالمساحة)
+  // مساحات التكييف المفعّلة في تاب التكييف (مسار الفريون مش محفوظ في التاب فبيتفترض 5 م). غير محدد = شقة نموذجية بالمساحة
+  ac?: { spaces: { name: string; area: number }[] };
   electrical?: { lightPoints?: number; powerPoints?: number; acSwitchCount?: number; heaterSwitchCount?: number; switchCount?: number };
   plasterThicknessCm?: number;        // سمك المحارة من تاب المحارة (غير مسجل = افتراضي التاب 2.5 سم)
   wastePct?: number;                  // 0 = بدون هالك وبدون خصم فراغات (القاعدة المعتمدة)، > 0 = هالك مع خصم الفراغات
@@ -184,6 +190,16 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
       : undefined
   );
 
+  // السباكة: الحمامات الفعلية بمساحاتها + مطبخ لو موجود، ونوع التأسيس من تاب السباكة (الافتراضي عادي)
+  const plumbSystem = input.plumbingInstall === "buried" ? "buried" : "normal";
+  const plumbingAreas = plumbingAreasFor(rooms.filter((r) => r.kind === "bathroom").map((r) => r.area), counts.kitchens > 0, plumbSystem);
+  // التكييف: كل مساحة مفعّلة في تاب التكييف وحدة بقدرة من مساحتها ومسار 5 م، وإلا الشقة النموذجية بالمساحة
+  const acSaved = !!input.ac && Array.isArray(input.ac.spaces);
+  const acUnitsList = acSaved
+    ? input.ac!.spaces.filter((s) => Number(s.area) > 0).map((s) => ({ name: s.name, areaM2: Number(s.area), pipingM: AC_MODEL.pipingM, sunny: false, floorRouted: false }))
+    : modelAcUnits(apartmentArea);
+  const acAreas = acAreasFor(acUnitsList);
+
   const areas: DerivedAreas = {
     wall_area: round2(wallArea),
     insulation_area: round2(insulationArea),
@@ -197,6 +213,8 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
     waterproof_area: round2(waterproofArea),
     apartment_area: round2(apartmentArea),
     ...electricalAreas,
+    ...plumbingAreas,
+    ...acAreas,
     paint_area: round2(paintArea),
     masonry_area: 0,
     flat_ceiling_area: round2(flatArea),
@@ -250,6 +268,14 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
   assumptions.push("سيراميك الحوائط: حوائط الحمامات والمطابخ لحد ارتفاع السقف، ولذلك تخرج من الدهان.");
   assumptions.push("الدهان: حوائط الغرف غير المكسية بالسيراميك + أسقف كل الغرف الداخلية.");
   assumptions.push("الوزرة: محيط الغرف الجافة (بدون الحمامات) كامل بدون خصم عرض الأبواب.");
+  assumptions.push(
+    `السباكة (من حاسبة السباكة): ${rooms.filter((r) => r.kind === "bathroom").length} حمام بمساحاتها الفعلية${counts.kitchens > 0 ? " + مطبخ" : ""}، تأسيس ${plumbSystem === "buried" ? "دفن" : "عادي"}${input.plumbingInstall ? " (من تاب السباكة)" : " (افتراضي: تاب السباكة مفيهوش نوع التأسيس)"}. مواسير 1 بوصة وكيعان الصرف والغراء من معاملات المساحة.`
+  );
+  assumptions.push(
+    acSaved
+      ? `التكييف (من حاسبة التكييف): ${acUnitsList.length} وحدة من المساحات المفعّلة في تاب التكييف، القدرة من المساحة، مسار فريون ${AC_MODEL.pipingM} م لكل وحدة (التاب مفيهوش طول المسار)، من غير كهرباء وقواطع (في بند الكهرباء).`
+      : `التكييف: تاب التكييف مفيهوش مساحات محفوظة، فاتحسب على شقة نموذجية: ${acUnitsList.length} وحدة ${AC_MODEL.hp} حصان، مسار ${AC_MODEL.pipingM} م لكل وحدة، من غير كهرباء وقواطع (في بند الكهرباء).`
+  );
   assumptions.push(
     elecSaved
       ? `الكهرباء (من حاسبة الكهرباء بأعداد تاب الكهرباء): ${Math.round(Number(elec!.lightPoints))} نقطة إنارة، ${Math.max(0, Math.round(Number(elec!.powerPoints) - acPts - heaterPts))} برايز عادية، ${acPts} تكييف، ${heaterPts} سخان، ${Math.round(Number(elec?.switchCount) || 0)} علبة مفاتيح. برايز المطبخ ونقاط الجبس بورد = 0 (مفيش حقول ليهم في التاب).`
@@ -311,6 +337,11 @@ export function computeProjectBom(
         wall_area: a.wall_area, plaster_area: a.plaster_area, insulation_area: a.insulation_area, insulation_ml: a.insulation_ml,
         elec_conduit16_m: a.elec_conduit16_m, elec_conduit23_m: a.elec_conduit23_m, elec_conduit13_m: a.elec_conduit13_m, elec_wire_l15_m: a.elec_wire_l15_m, elec_wire_l2_m: a.elec_wire_l2_m,
         elec_wire_3_m: a.elec_wire_3_m, elec_wire_4_m: a.elec_wire_4_m, elec_wire_6_m: a.elec_wire_6_m, elec_boxes: a.elec_boxes,
+        plumb_pipes_normal: a.plumb_pipes_normal, plumb_pipes_fiber: a.plumb_pipes_fiber, plumb_fittings: a.plumb_fittings, plumb_elbows_threaded: a.plumb_elbows_threaded, plumb_elbows_ear: a.plumb_elbows_ear,
+        plumb_sleeves: a.plumb_sleeves, plumb_valves: a.plumb_valves, plumb_drain2: a.plumb_drain2, plumb_drain4: a.plumb_drain4, plumb_floor_drains: a.plumb_floor_drains,
+        ac_cu_1_4_m: a.ac_cu_1_4_m, ac_cu_3_8_m: a.ac_cu_3_8_m, ac_cu_1_2_m: a.ac_cu_1_2_m, ac_cu_5_8_m: a.ac_cu_5_8_m, ac_cu_3_4_m: a.ac_cu_3_4_m,
+        ac_ins_1_4_m: a.ac_ins_1_4_m, ac_ins_3_8_m: a.ac_ins_3_8_m, ac_ins_1_2_m: a.ac_ins_1_2_m, ac_ins_5_8_m: a.ac_ins_5_8_m, ac_ins_3_4_m: a.ac_ins_3_4_m,
+        ac_bandage_rolls: a.ac_bandage_rolls, ac_control_m: a.ac_control_m, ac_sleeve_m: a.ac_sleeve_m, ac_drain_pipes: a.ac_drain_pipes,
         ceiling_area: a.ceiling_area, perimeter_ml: a.perimeter_ml, baseboard_ml: a.baseboard_ml, floor_area: a.floor_area,
         wall_tile_area: a.wall_tile_area, waterproof_area: a.waterproof_area, paint_area: a.paint_area, masonry_area: 0,
         flat_ceiling_area: derived.gypsum.flatArea, light_pocket_ml: derived.gypsum.pocketMl

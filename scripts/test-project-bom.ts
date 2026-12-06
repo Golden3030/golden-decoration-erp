@@ -6,6 +6,8 @@ import { computeMasis, DEFAULT_MASIS } from "../src/lib/masisCalc";
 import { computePlaster, DEFAULT_PLASTER } from "../src/lib/plasterCalc";
 import { computeInsulation } from "../src/lib/insulation";
 import { computeElectrical, DEFAULT_ELECTRICAL } from "../src/lib/electrical";
+import { computePlumbing } from "../src/lib/plumbing";
+import { computeAc, DEFAULT_AC_OPTIONS } from "../src/lib/acPiping";
 
 let fails = 0;
 const eq = (name: string, got: number, want: number, tol = 0.011) => {
@@ -468,6 +470,74 @@ truthy("project fallback assumption is stated", d.assumptions.some((x: string) =
 eq("elec override conduit 16 = 80 m -> 2 rolls", eq2(computeBom([elItem], elRows, [], { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1, overrides: { elec_conduit16_m: 80 } }, { rates: [], plumbing: [] }), "خرطوم 16"), 2);
 // الكهرباء مش بتدخل لو البند مش في الجداول (الحصر القديم ما اتأثرش)
 truthy("areas still present when the electricity item is absent", simE(100).areas.elec_boxes === 55 && computeBom(items, materials, [], { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 }, labor).areas.elec_boxes === 55);
+
+// ربط السباكة والتكييف بالحاسبات. القيم اتحسبت بالإيد قبل التشغيل (في تعليق كل اختبار)
+const rowOf = (itemKey: string, name: string, basis: any): BomMaterial => ({
+  id: "px" + ++mid, item_key: itemKey, set_name: "A", name_ar: name, basis, coefficient: 1, coeff_unit: null,
+  purchase_unit: "x", pack_size: 1, rounding: "ceil", variant_group: null, variant_label: null, extra_factor_key: null,
+  is_active: true, sort_order: 1, notes: null, unit_price: 0
+});
+const plItem: BomItem = mk("plumbing", "السباكة", 5, "plumbing");
+const acItem: BomItem = mk("ac", "التكييف", 8, "electricity");
+const plRows: BomMaterial[] = [
+  ["مواسير عادي", "plumb_pipes_normal"], ["مواسير فايبر", "plumb_pipes_fiber"], ["كيعان وتيهات", "plumb_fittings"], ["كوع بسن", "plumb_elbows_threaded"], ["كوع أذن", "plumb_elbows_ear"],
+  ["جلبة", "plumb_sleeves"], ["محابس", "plumb_valves"], ["صرف 2", "plumb_drain2"], ["صرف 4", "plumb_drain4"], ["بيبة", "plumb_floor_drains"]
+].map(([n, b]) => rowOf("plumbing", n, b));
+const acRows: BomMaterial[] = [
+  ["نحاس 1/4", "ac_cu_1_4_m"], ["نحاس 3/8", "ac_cu_3_8_m"], ["نحاس 1/2", "ac_cu_1_2_m"], ["نحاس 5/8", "ac_cu_5_8_m"], ["نحاس 3/4", "ac_cu_3_4_m"],
+  ["عزل 1/4", "ac_ins_1_4_m"], ["عزل 3/8", "ac_ins_3_8_m"], ["عزل 1/2", "ac_ins_1_2_m"], ["عزل 5/8", "ac_ins_5_8_m"], ["عزل 3/4", "ac_ins_3_4_m"],
+  ["شريط", "ac_bandage_rolls"], ["كنترول", "ac_control_m"], ["جراب", "ac_sleeve_m"], ["صرف تكييف", "ac_drain_pipes"]
+].map(([n, b]) => rowOf("ac", n, b));
+const gq = (r: ReturnType<typeof computeBom>, key: string, name: string) => r.groups.find((x) => x.item.key === key)?.lines.find((l) => l.name === name)?.quantity ?? 0;
+const simQ = { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 };
+// السباكة، الحصر الفوري 100 م² (حمامين + مطبخ): أرضية العزل 12 م²، الحمام = 12 × 0.6 ÷ 2.2 = 3.2727 م². مواسير 6.5 + 6.5 + 3.5 = 16.5 -> 17، تيهات 8+8+5 = 21، كيعان لحام 17 × 4 = 68 (كيعان وتيهات = 89)، كوع بسن 9+9+5 = 23، محابس 2+2+1 = 5، بيبة 3، صرف 2 = 4 (محيط 7.3 x 0.6 ÷ 3 = 1.46 -> 2 لكل حمام)، صرف 4 = 4 ((2.06 + 1.5) ÷ 3 = 1.19 -> 2 لكل حمام)
+const ps = computeBom([plItem], plRows, [], simQ, { rates: [], plumbing: [] });
+eq("plumbing sim 100 m2: pipes 17", gq(ps, "plumbing", "مواسير عادي"), 17);
+eq("plumbing sim 100 m2: fiber 0", gq(ps, "plumbing", "مواسير فايبر"), 0);
+eq("plumbing sim 100 m2: tees + welded elbows 89", gq(ps, "plumbing", "كيعان وتيهات"), 89);
+eq("plumbing sim 100 m2: threaded elbows 23", gq(ps, "plumbing", "كوع بسن"), 23);
+eq("plumbing sim 100 m2: valves 5", gq(ps, "plumbing", "محابس"), 5);
+eq("plumbing sim 100 m2: floor drains 3", gq(ps, "plumbing", "بيبة"), 3);
+eq("plumbing sim 100 m2: drain 2 = 4, drain 4 = 4", gq(ps, "plumbing", "صرف 2") * 10 + gq(ps, "plumbing", "صرف 4"), 44);
+{
+  const ref = computePlumbing([{ name: "a", lengthM: 0, widthM: 0, areaM2: 12 * 0.6 / 2.2, system: "normal" }, { name: "b", lengthM: 0, widthM: 0, areaM2: 12 * 0.6 / 2.2, system: "normal" }], true);
+  eq("plumbing sim same as computePlumbing: pipes", gq(ps, "plumbing", "مواسير عادي"), ref.pipesTotal);
+  eq("plumbing sim same as computePlumbing: drain 2", gq(ps, "plumbing", "صرف 2"), ref.drain2);
+}
+// دفن في الحصر الفوري: مواسير 9+9+3.5 = 21.5 -> 22 (فايبر ceil(18 x 0.4 = 7.2) = 8، عادي 14)، أذن 4، جلب 6، تيهات 9+9+5 = 23
+const pb = computeBom([plItem], plRows, [], { ...simQ, plumbingInstall: "buried" }, { rates: [], plumbing: [] });
+eq("plumbing sim buried: pipes normal 14 + fiber 8", gq(pb, "plumbing", "مواسير عادي") * 100 + gq(pb, "plumbing", "مواسير فايبر"), 14 * 100 + 8);
+eq("plumbing sim buried: ear 4, sleeves 6", gq(pb, "plumbing", "كوع أذن") * 10 + gq(pb, "plumbing", "جلبة"), 46);
+// السباكة، المشروع المسجل: حمام واحد 6 م² + مطبخ، تأسيس عادي: مواسير 6.5 + 0.8 + 3.5 = 10.8 -> 11، تيهات 13، كيعان لحام 44، كوع بسن 14، محابس 3، بيبة 2، صرف 2 = 2 و4 بوصة = 2
+const pr1 = computeProjectBom([plItem], plRows, [], { rates: [], plumbing: [] }, { ...input, plumbingInstall: "regular" }).bom!;
+eq("plumbing project regular: pipes 11, fittings 13 + 44 = 57", gq(pr1, "plumbing", "مواسير عادي") * 100 + gq(pr1, "plumbing", "كيعان وتيهات"), 11 * 100 + 57);
+eq("plumbing project regular: threaded 14, valves 3, floor drains 2", gq(pr1, "plumbing", "كوع بسن") * 100 + gq(pr1, "plumbing", "محابس") * 10 + gq(pr1, "plumbing", "بيبة"), 14 * 100 + 3 * 10 + 2);
+eq("plumbing project regular: drain 2 = 2, drain 4 = 2", gq(pr1, "plumbing", "صرف 2") * 10 + gq(pr1, "plumbing", "صرف 4"), 22);
+// دفن: مواسير 9 + 1 + 3.5 = 13.5 -> 14 (فايبر ceil(10 x 0.4) = 4، عادي 10)، تيهات 9+5 = 14 + لحام 56 = 70، بسن 6+5 = 11، أذن 2، جلب 3
+const pr2 = computeProjectBom([plItem], plRows, [], { rates: [], plumbing: [] }, { ...input, plumbingInstall: "buried" }).bom!;
+eq("plumbing project buried: pipes 10 + fiber 4, fittings 70", gq(pr2, "plumbing", "مواسير عادي") * 1000 + gq(pr2, "plumbing", "مواسير فايبر") * 100 + gq(pr2, "plumbing", "كيعان وتيهات"), 10 * 1000 + 4 * 100 + 70);
+eq("plumbing project buried: threaded 11, ear 2, sleeves 3", gq(pr2, "plumbing", "كوع بسن") * 100 + gq(pr2, "plumbing", "كوع أذن") * 10 + gq(pr2, "plumbing", "جلبة"), 11 * 100 + 2 * 10 + 3);
+// التكييف، الحصر الفوري 100 م²: 3 وحدات 2.25 حصان (سائل 1/4، سحب 5/8)، كل وحدة نحاس 5 + 1.5 = 6.5 م: كل قطر 19.5 م -> 20، شريط ceil(19.5 ÷ 4.5) = 5، كنترول (5 + 2) x 3 = 21، صرف ceil(5 ÷ 3) = 2 x 3 = 6
+const as = computeBom([acItem], acRows, [], simQ, { rates: [], plumbing: [] });
+eq("ac sim 100 m2: copper 1/4 and 5/8 = 20 m each", gq(as, "ac", "نحاس 1/4") * 100 + gq(as, "ac", "نحاس 5/8"), 2020);
+eq("ac sim 100 m2: no 3/8 or 1/2 or 3/4", gq(as, "ac", "نحاس 3/8") + gq(as, "ac", "نحاس 1/2") + gq(as, "ac", "نحاس 3/4"), 0);
+eq("ac sim 100 m2: insulation 1/4 and 5/8 = 20 m each", gq(as, "ac", "عزل 1/4") * 100 + gq(as, "ac", "عزل 5/8"), 2020);
+eq("ac sim 100 m2: bandage 5, control 21, drain 6, sleeve 0", gq(as, "ac", "شريط") * 1000 + gq(as, "ac", "كنترول") * 10 + gq(as, "ac", "صرف تكييف") + gq(as, "ac", "جراب"), 5 * 1000 + 21 * 10 + 6);
+// 200 م²: 6 وحدات: كل قطر 39 م، شريط ceil(39 ÷ 4.5) = 9، كنترول 42، صرف 12
+const as2 = computeBom([acItem], acRows, [], { ...simQ, totalArea: 200 }, { rates: [], plumbing: [] });
+eq("ac sim 200 m2: copper 39, bandage 9, control 42, drain 12", gq(as2, "ac", "نحاس 1/4") * 1e6 + gq(as2, "ac", "شريط") * 1e5 + gq(as2, "ac", "كنترول") * 100 + gq(as2, "ac", "صرف تكييف"), 39 * 1e6 + 9 * 1e5 + 42 * 100 + 12);
+// المشروع المسجل: مساحات 12 و20 و30 م²: 1.5 حصان (1/4 و1/2)، 2.25 (1/4 و5/8)، 3 (3/8 و5/8): نحاس 1/4 = 13، 3/8 = 6.5، 1/2 = 6.5، 5/8 = 13، شريط ceil(19.5 ÷ 4.5) = 5، كنترول 21، صرف 6
+const acp = computeProjectBom([acItem], acRows, [], { rates: [], plumbing: [] }, { ...input, ac: { spaces: [{ name: "نوم", area: 12 }, { name: "معيشة", area: 20 }, { name: "ريسبشن", area: 30 }] } }).bom!;
+eq("ac project: copper 1/4 = 13, 3/8 = 7 (6.5), 1/2 = 7 (6.5), 5/8 = 13", gq(acp, "ac", "نحاس 1/4") * 1e6 + gq(acp, "ac", "نحاس 3/8") * 1e4 + gq(acp, "ac", "نحاس 1/2") * 100 + gq(acp, "ac", "نحاس 5/8"), 13 * 1e6 + 7 * 1e4 + 7 * 100 + 13);
+eq("ac project: bandage 5, control 21, drain 6", gq(acp, "ac", "شريط") * 1000 + gq(acp, "ac", "كنترول") * 10 + gq(acp, "ac", "صرف تكييف"), 5 * 1000 + 21 * 10 + 6);
+{
+  const ref = computeAc([{ name: "n", areaM2: 12, pipingM: 5, sunny: false, floorRouted: false }, { name: "l", areaM2: 20, pipingM: 5, sunny: false, floorRouted: false }, { name: "r", areaM2: 30, pipingM: 5, sunny: false, floorRouted: false }], { ...DEFAULT_AC_OPTIONS, includeElectrical: false });
+  eq("ac project same as computeAc: bandage", gq(acp, "ac", "شريط"), ref.totals.bandageRolls);
+  eq("ac project same as computeAc: drain pipes", gq(acp, "ac", "صرف تكييف"), ref.totals.drainPipes);
+}
+// تاب التكييف محفوظ من غير مساحات مفعّلة = صفر وحدات (مش شقة نموذجية)
+eq("ac project: tab saved with no enabled spaces -> zero", gq(computeProjectBom([acItem], acRows, [], { rates: [], plumbing: [] }, { ...input, ac: { spaces: [] } }).bom!, "ac", "شريط"), 0);
+truthy("ac project: model apartment is stated when the tab has no data", d.assumptions.some((x: string) => x.includes("شقة نموذجية") && x.includes("التكييف")));
 
 console.log(fails === 0 ? "\nALL TESTS PASSED" : `\n${fails} TEST(S) FAILED`);
 process.exit(fails === 0 ? 0 : 1);
