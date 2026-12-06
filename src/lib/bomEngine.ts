@@ -3,12 +3,15 @@
 // دوال بحتة بدون اتصال بقاعدة البيانات، فهي قابلة للاختبار.
 
 import { masisAreaFromApartment, DEFAULT_MASIS, type MasisKind } from "./masisCalc";
+import { computeElectrical, DEFAULT_ELECTRICAL, ELECTRICAL_REFERENCE_PER_100M2, type ElectricalInput } from "./electrical";
 
 export type Basis =
   | "wall_area" | "ceiling_area" | "perimeter_ml" | "floor_area" | "wall_tile_area"
   | "waterproof_area" | "apartment_area" | "paint_area" | "masonry_area" | "per_unit"
   | "flat_ceiling_area" | "light_pocket_ml" // جبس فلات بالمتر المربع، وبيت نور بالمتر الطولي
   | "baseboard_ml" // طول الوزرة (م.ط): أساس مستقل عن perimeter_ml (محيط الشادو جاب)
+  | "elec_conduit16_m" | "elec_conduit23_m" | "elec_conduit13_m" // خراطيم الكهرباء بالمتر (من حاسبة الكهرباء)
+  | "elec_wire_l15_m" | "elec_wire_l2_m" | "elec_wire_3_m" | "elec_wire_4_m" | "elec_wire_6_m" | "elec_boxes" // أسلاك الكهرباء بالمتر (إنارة 1.5 أو 2، برايز 3، مطبخ وتكييف 4، سخان وتكييف كبير 6) وعدد العلب
   | "insulation_area" | "insulation_ml" // العزل: مساحة الأرضية + رفع على الحوائط (م²)، ومحيط الغرف الرطبة لشريط الفايبر (م.ط)
   | "plaster_area"  // مساحة المحارة: حوائط المحارة الصافية (الأسقف لا تُحارّ في الحصر)
   | "masis_area" | "masis_bags"; // الدهارة (المصيص): مساحتها بالمتر المربع، وعدد شكاير المصيص (بعد التقريب لأعلى)
@@ -111,6 +114,15 @@ export type DerivedAreas = Record<Exclude<Basis, "per_unit">, number>;
 export const AREA_LABELS: Record<Basis, string> = {
   wall_area: "مساحة الحوائط (م²)",
   plaster_area: "مساحة المحارة (م²)",
+  elec_conduit16_m: "خرطوم كهرباء 16 مم (م)",
+  elec_conduit23_m: "خرطوم كهرباء 23 مم (م)",
+  elec_conduit13_m: "خرطوم كهرباء 13 مم (م)",
+  elec_wire_l15_m: "سلك إنارة 1.5 مم (م)",
+  elec_wire_l2_m: "سلك إنارة 2 مم (م)",
+  elec_wire_3_m: "سلك برايز 3 مم (م)",
+  elec_wire_4_m: "سلك 4 مم (م)",
+  elec_wire_6_m: "سلك 6 مم (م)",
+  elec_boxes: "عدد علب الكهرباء (علبة)",
   insulation_area: "مساحة العزل مع الرفع (م²)",
   insulation_ml: "محيط العزل لشريط الفايبر (م.ط)",
   ceiling_area: "مساحة الأسقف والجبس بورد",
@@ -166,7 +178,26 @@ export interface SimInput {
   includeOptional?: string[];                         // البنود الاختيارية المطلوبة (مثلاً ["masis"])
   masisKind?: MasisKind;                              // مساحة الدهارة: كامل (0.85) أو غرف فقط (0.55) أو نسبة مخصصة
   masisCustomFactor?: number;                         // النسبة المخصصة × مساحة الشقة (لو النوع custom)
+  electricalCounts?: Partial<Pick<ElectricalInput, "lightPoints" | "lightPointsInGypsum" | "normalSockets" | "kitchenSockets" | "acSmall" | "acLarge" | "waterHeaters" | "switchBoxes">>; // أعداد نقاط الكهرباء (من تاب الكهرباء)، غير محدد = الشقة النموذجية بالمساحة
   bricksCount?: number;                               // عدد الطوب (لمصنعية المباني بالألف طوبة). غير مدخل = لا تُحسب ويظهر تحذير
+}
+
+// كميات الكهرباء بالمتر من حاسبة الكهرباء: بأعداد النقاط لو متاحة، وإلا بالشقة النموذجية (لكل 100 م²) مضروبة في مساحة الشقة
+export type ElectricalAreas = Pick<DerivedAreas, "elec_conduit16_m" | "elec_conduit23_m" | "elec_conduit13_m" | "elec_wire_l15_m" | "elec_wire_l2_m" | "elec_wire_3_m" | "elec_wire_4_m" | "elec_wire_6_m" | "elec_boxes">;
+export function electricalAreasFor(apartmentArea: number, counts?: SimInput["electricalCounts"]): ElectricalAreas {
+  const k = Math.max(0, apartmentArea) / 100;
+  const ref = ELECTRICAL_REFERENCE_PER_100M2;
+  const c = counts ?? {
+    lightPoints: ref.lightPoints * k, lightPointsInGypsum: ref.lightPointsInGypsum * k, normalSockets: ref.normalSockets * k, kitchenSockets: ref.kitchenSockets * k,
+    acSmall: ref.acSmall * k, acLarge: ref.acLarge * k, waterHeaters: ref.waterHeaters * k, switchBoxes: ref.switchBoxes * k
+  };
+  const r = computeElectrical({ ...DEFAULT_ELECTRICAL, ...c });
+  const lightIs15 = DEFAULT_ELECTRICAL.lightWireMm === 1.5;
+  return {
+    elec_conduit16_m: r.conduit16.lengthM, elec_conduit23_m: r.conduit23.lengthM, elec_conduit13_m: r.conduit13.lengthM,
+    elec_wire_l15_m: lightIs15 ? r.wireLengths.light : 0, elec_wire_l2_m: lightIs15 ? 0 : r.wireLengths.light,
+    elec_wire_3_m: r.wireLengths.normal, elec_wire_4_m: r.wireLengths.medium, elec_wire_6_m: r.wireLengths.big, elec_boxes: r.boxes
+  };
 }
 
 export function deriveAreas(inp: SimInput): DerivedAreas {
@@ -179,6 +210,7 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
     plaster_area: A * DEFAULT_RATIOS.plasterWall,
     insulation_area: 0,
     insulation_ml: 0,
+    elec_conduit16_m: 0, elec_conduit23_m: 0, elec_conduit13_m: 0, elec_wire_l15_m: 0, elec_wire_l2_m: 0, elec_wire_3_m: 0, elec_wire_4_m: 0, elec_wire_6_m: 0, elec_boxes: 0,
     ceiling_area: A * DEFAULT_RATIOS.ceiling * share,
     perimeter_ml: A * DEFAULT_RATIOS.perimeter * share,
     baseboard_ml: A * DEFAULT_RATIOS.baseboard,
@@ -200,6 +232,11 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
     if (Number.isFinite(v) && v >= 0) base[k] = v;
   });
   // عدد شكاير المصيص = ceil(مساحة الدهارة ÷ تغطية الشكارة): أساس لحساب الأسمنت الأبيض والجير بنفس سلسلة معادلة masisCalc
+  // الكهرباء: من حاسبة الكهرباء (بأعداد التاب لو متاحة، وإلا بالشقة النموذجية بالمساحة). كل أساس ممكن يتعدّل يدوياً لوحده
+  {
+    const e = electricalAreasFor(A, inp.electricalCounts);
+    for (const key of Object.keys(e) as (keyof ElectricalAreas)[]) if (ov[key] === undefined) base[key] = e[key];
+  }
   // العزل: أرضية الغرف الرطبة (waterproof_area بعد أي تعديل يدوي) موزعة على الحمامات والمطابخ بأوزانها، ومحيطها بنسبة الطول/العرض، والرفع على الحوائط
   if (ov.insulation_ml === undefined) {
     const weights: number[] = [

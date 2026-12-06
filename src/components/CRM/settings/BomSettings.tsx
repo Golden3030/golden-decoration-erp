@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { isOnline } from "@/lib/offline-sync";
 import GoldButton from "@/components/ui/GoldButton";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
-import { AREA_LABELS, type Basis, type BomItem, type BomMaterial, type BomRoomFactor, type Rounding } from "@/lib/bomEngine";
+import { AREA_LABELS, EXCLUSIVE_VARIANT_GROUPS, type Basis, type BomItem, type BomMaterial, type BomRoomFactor, type Rounding } from "@/lib/bomEngine";
 
 const inputClass =
   "h-9 w-full rounded-lg bg-[#020B1C] border border-[#D4AF37]/30 text-white px-2.5 outline-none text-xs font-bold";
@@ -82,9 +82,10 @@ export default function BomSettings() {
       return;
     }
     await run(m.id, async () => {
-      // خامات المجموعة المتبادلة (زي شادو جاب / شادو لايت): تفعيل واحدة يلغي الباقي
-      if (m.variant_group && m.is_active) {
-        const others = materials.filter((x) => x.item_key === m.item_key && x.set_name === m.set_name && x.variant_group === m.variant_group && x.id !== m.id && x.is_active);
+      // خامات المجموعة المتبادلة (شادو جاب / شادو لايت، عزل أسمنتي / ممبرين): تفعيل بديل يلغي البدائل التانية (مش خامات نفس البديل).
+      // مجموعات زي سُمك المباني مش متبادلة، فتفعيل نص الطوبة ما بيلغيش الطوبة الكاملة.
+      if (m.variant_group && EXCLUSIVE_VARIANT_GROUPS.includes(m.variant_group) && m.is_active) {
+        const others = materials.filter((x) => x.item_key === m.item_key && x.set_name === m.set_name && x.variant_group === m.variant_group && x.id !== m.id && x.is_active && !(m.variant_label && x.variant_label === m.variant_label));
         for (const o of others) {
           const { error } = await supabase.from("takeoff_materials").update({ is_active: false }).eq("id", o.id);
           if (error) throw error;

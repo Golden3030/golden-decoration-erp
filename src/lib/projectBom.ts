@@ -5,6 +5,7 @@
 
 import {
   computeBom,
+  electricalAreasFor,
   DEFAULT_RATIOS,
   DEFAULT_PLASTER_THICKNESS_CM,
   ROOM_ASPECT_RATIO,
@@ -53,6 +54,8 @@ export interface ProjectBomInput {
   plumbingInstall?: PlumbingInstall;  // دفن أو عادي (من تاب السباكة في المشروع المسجل)
   plasterRoomNames?: string[];        // الغرف اللي تدخل المحارة (غير محدد = كل الغرف الداخلية)
   bricksCount?: number;               // عدد الطوب من تاب المباني (لمصنعية الألف طوبة)
+  // أعداد نقاط الكهرباء المحفوظة في تاب الكهرباء (غير محدد = شقة نموذجية بالمساحة)
+  electrical?: { lightPoints?: number; powerPoints?: number; acSwitchCount?: number; heaterSwitchCount?: number; switchCount?: number };
   plasterThicknessCm?: number;        // سمك المحارة من تاب المحارة (غير مسجل = افتراضي التاب 2.5 سم)
   wastePct?: number;                  // 0 = بدون هالك وبدون خصم فراغات (القاعدة المعتمدة)، > 0 = هالك مع خصم الفراغات
 }
@@ -164,6 +167,23 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
     receptions: rooms.filter((r) => r.kind === "reception" || r.kind === "living").length
   };
 
+
+  // الكهرباء: أعداد التاب لو محفوظة (برايز عادية = البرايز − مفاتيح التكييف والسخان)، وإلا شقة نموذجية بالمساحة
+  const elec = input.electrical;
+  const elecSaved = !!elec && Number.isFinite(elec.lightPoints) && Number.isFinite(elec.powerPoints);
+  const acPts = Math.max(0, Number(elec?.acSwitchCount) || 0);
+  const heaterPts = Math.max(0, Number(elec?.heaterSwitchCount) || 0);
+  const electricalAreas = electricalAreasFor(
+    apartmentArea,
+    elecSaved
+      ? {
+          lightPoints: Math.max(0, Number(elec!.lightPoints)), lightPointsInGypsum: 0,
+          normalSockets: Math.max(0, Number(elec!.powerPoints) - acPts - heaterPts), kitchenSockets: 0,
+          acSmall: acPts, acLarge: 0, waterHeaters: heaterPts, switchBoxes: Math.max(0, Number(elec?.switchCount) || 0)
+        }
+      : undefined
+  );
+
   const areas: DerivedAreas = {
     wall_area: round2(wallArea),
     insulation_area: round2(insulationArea),
@@ -176,6 +196,7 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
     wall_tile_area: round2(wallTileArea),
     waterproof_area: round2(waterproofArea),
     apartment_area: round2(apartmentArea),
+    ...electricalAreas,
     paint_area: round2(paintArea),
     masonry_area: 0,
     flat_ceiling_area: round2(flatArea),
@@ -229,6 +250,11 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
   assumptions.push("سيراميك الحوائط: حوائط الحمامات والمطابخ لحد ارتفاع السقف، ولذلك تخرج من الدهان.");
   assumptions.push("الدهان: حوائط الغرف غير المكسية بالسيراميك + أسقف كل الغرف الداخلية.");
   assumptions.push("الوزرة: محيط الغرف الجافة (بدون الحمامات) كامل بدون خصم عرض الأبواب.");
+  assumptions.push(
+    elecSaved
+      ? `الكهرباء (من حاسبة الكهرباء بأعداد تاب الكهرباء): ${Math.round(Number(elec!.lightPoints))} نقطة إنارة، ${Math.max(0, Math.round(Number(elec!.powerPoints) - acPts - heaterPts))} برايز عادية، ${acPts} تكييف، ${heaterPts} سخان، ${Math.round(Number(elec?.switchCount) || 0)} علبة مفاتيح. برايز المطبخ ونقاط الجبس بورد = 0 (مفيش حقول ليهم في التاب).`
+      : `الكهرباء: تاب الكهرباء مفيهوش أعداد نقاط محفوظة، فاتحسبت على شقة نموذجية لكل 100 م² (40 نقطة إنارة منها 15 جبس، 35 برايز، 4 مطبخ، 3 تكييف، سخان، 12 علبة مفاتيح).`
+  );
   assumptions.push(`العزل: أرضية الحمامات والمطابخ والبلكونات + رفع ${DEFAULT_RATIOS.insulationUpturnM * 100} سم على الحوائط (من غير خصم أبواب)، وشريط فايبر على محيطها.`);
   assumptions.push("أعمال المباني غير محسوبة في هذا الوضع (تُدخل يدوياً في المحاكي لو لزم).");
   assumptions.push("عدد الغرف (للعلب والمخارج) محسوب من تصنيف أسماء الغرف المسجلة؛ الطرقات والبلكونات لا تدخل في العدد.");
@@ -282,7 +308,10 @@ export function computeProjectBom(
     {
       ...base,
       overrides: {
-        wall_area: a.wall_area, plaster_area: a.plaster_area, insulation_area: a.insulation_area, insulation_ml: a.insulation_ml, ceiling_area: a.ceiling_area, perimeter_ml: a.perimeter_ml, baseboard_ml: a.baseboard_ml, floor_area: a.floor_area,
+        wall_area: a.wall_area, plaster_area: a.plaster_area, insulation_area: a.insulation_area, insulation_ml: a.insulation_ml,
+        elec_conduit16_m: a.elec_conduit16_m, elec_conduit23_m: a.elec_conduit23_m, elec_conduit13_m: a.elec_conduit13_m, elec_wire_l15_m: a.elec_wire_l15_m, elec_wire_l2_m: a.elec_wire_l2_m,
+        elec_wire_3_m: a.elec_wire_3_m, elec_wire_4_m: a.elec_wire_4_m, elec_wire_6_m: a.elec_wire_6_m, elec_boxes: a.elec_boxes,
+        ceiling_area: a.ceiling_area, perimeter_ml: a.perimeter_ml, baseboard_ml: a.baseboard_ml, floor_area: a.floor_area,
         wall_tile_area: a.wall_tile_area, waterproof_area: a.waterproof_area, paint_area: a.paint_area, masonry_area: 0,
         flat_ceiling_area: derived.gypsum.flatArea, light_pocket_ml: derived.gypsum.pocketMl
       }

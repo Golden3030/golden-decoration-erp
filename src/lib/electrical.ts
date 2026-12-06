@@ -39,6 +39,7 @@ export interface ElectricalResult {
   circuits: { lighting: number; sockets: number; heavy: number; total: number; lightPerBreaker: 1 | 2 | 3; spare: number };
   breakers: { rating: string; count: number; use: string }[];
   panelOverflow: boolean;
+  wireLengths: { light: number; normal: number; medium: number; big: number }; // أطوال الأسلاك قبل التقريب للفات (م)
   totalConduitM: number;
   totalWireM: number;
   areaCheck: { conduit: string; wire: string; boxes: string } | null;
@@ -116,7 +117,7 @@ export function computeElectrical(i: ElectricalInput): ElectricalResult {
     conduit16: line(c16, i.rollLen16), conduit23: line(c23, i.rollLen23), conduit13: line(c13, i.rollLen13),
     wires, boxes,
     circuits: { lighting: lightCircuits, sockets: socketCircuits, heavy: heavyPoints, total, lightPerBreaker: k, spare: Math.max(0, i.panelLines - total) },
-    breakers, panelOverflow: overflow, totalConduitM: totalConduit, totalWireM: totalWire, areaCheck, warnings
+    breakers, panelOverflow: overflow, wireLengths: { light: lightWire, normal: normalWire, medium: med, big }, totalConduitM: totalConduit, totalWireM: totalWire, areaCheck, warnings
   };
 }
 
@@ -124,4 +125,9 @@ export const DEFAULT_ELECTRICAL: ElectricalInput = {
   lightPoints: 0, lightPointsInGypsum: 0, normalSockets: 0, kitchenSockets: 0, acSmall: 0, acLarge: 0, waterHeaters: 0, switchBoxes: 0,
   panelLines: 24, reserveLines: 0, socketsPerCircuit: 5, lightWireMm: 2, pointLenM: 4.5, heavyLenM: 4.5,
   rollLen16: 40, rollLen23: 25, rollLen13: 50, wireRollM: 90
+};
+
+// الشقة النموذجية لكل 100 م² (أعداد نقاط واقعية) للحصر الفوري ولمشروع مسجل من غير بيانات في تاب الكهرباء. تتعدّل مع الاستخدام العملي.
+export const ELECTRICAL_REFERENCE_PER_100M2 = {
+  lightPoints: 40, lightPointsInGypsum: 15, normalSockets: 35, kitchenSockets: 4, acSmall: 3, acLarge: 0, waterHeaters: 1, switchBoxes: 12
 };

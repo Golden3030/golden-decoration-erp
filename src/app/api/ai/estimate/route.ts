@@ -158,6 +158,7 @@ export async function POST(request: Request) {
       const masonrySpec = parse("masonry");
       const plumbingSpec = parse("plumbing");
       const plasterSpec = parse("plaster");
+      const electricitySpec = parse("electricity");
 
       const rooms: TakeoffRoom[] = Object.entries(areasSpec.values || {})
         .map(([name, area]) => ({ name, kind: classifyRoom(name), area: Number(area) }))
@@ -189,7 +190,15 @@ export async function POST(request: Request) {
         plumbingInstall: projectInstall,
         plasterRoomNames,
         plasterThicknessCm: Number(plasterSpec.plasterThicknessCm) > 0 ? Number(plasterSpec.plasterThicknessCm) : undefined,
-        bricksCount: Number(masonrySpec.brickCount) > 0 ? Number(masonrySpec.brickCount) : undefined
+        bricksCount: Number(masonrySpec.brickCount) > 0 ? Number(masonrySpec.brickCount) : undefined,
+        // أعداد نقاط الكهرباء المحفوظة في تاب الكهرباء (لو مفيش، الحصر بيحسب على شقة نموذجية بالمساحة)
+        electrical: Number.isFinite(Number(electricitySpec.lightPoints)) && Number.isFinite(Number(electricitySpec.powerPoints)) && electricitySpec.lightPoints != null && electricitySpec.powerPoints != null
+          ? {
+              lightPoints: Number(electricitySpec.lightPoints), powerPoints: Number(electricitySpec.powerPoints),
+              acSwitchCount: Number(electricitySpec.acSwitchCount) || 0, heaterSwitchCount: Number(electricitySpec.heaterSwitchCount) || 0,
+              switchCount: Number(electricitySpec.switchCount) || 0
+            }
+          : undefined
       });
       if (!pr.ok || !pr.bom) {
         // سطر تشخيص: اللي اتقرا فعلاً من قاعدة البيانات لهذا المشروع، عشان نعرف سبب النقص بدل التخمين

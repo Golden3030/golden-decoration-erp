@@ -5,6 +5,7 @@ import { classifyRoom } from "../src/lib/takeoffEngine";
 import { computeMasis, DEFAULT_MASIS } from "../src/lib/masisCalc";
 import { computePlaster, DEFAULT_PLASTER } from "../src/lib/plasterCalc";
 import { computeInsulation } from "../src/lib/insulation";
+import { computeElectrical, DEFAULT_ELECTRICAL } from "../src/lib/electrical";
 
 let fails = 0;
 const eq = (name: string, got: number, want: number, tol = 0.011) => {
@@ -403,6 +404,70 @@ eq("override insulation_area = 55 -> kits ceil(5.5) = 6", wq(computeBom([wpItem]
   const msn = run([brick("طوب ن", "نص طوبة", 1), brick("أسمنت ن", "نص طوبة", 2), brick("رمل ن", "نص طوبة", 3), brick("طوب ك", "طوبة كاملة", 11), brick("أسمنت ك", "طوبة كاملة", 12), brick("رمل ك", "طوبة كاملة", 13)]);
   truthy("thickness group (not exclusive): all 6 rows counted, no warning", ["طوب ن", "أسمنت ن", "رمل ن", "طوب ك", "أسمنت ك", "رمل ك"].every((n) => has(msn, n)) && noWarn(msn));
 }
+
+// ربط الكهرباء بالحاسبة: الحصر الفوري بالشقة النموذجية (لكل 100 م²: 40 إنارة منها 15 جبس، 35 برايز، 4 مطبخ، 3 تكييف، سخان، 12 علبة مفاتيح)، والمشروع المسجل بأعداد تاب الكهرباء. القيم اتحسبت بالإيد قبل التشغيل
+const em = (name: string, basis: any, pack: number): BomMaterial => ({
+  id: "el" + ++mid, item_key: "electricity", set_name: "A", name_ar: name, basis, coefficient: 1, coeff_unit: null,
+  purchase_unit: "لفة", pack_size: pack, rounding: "ceil", variant_group: null, variant_label: null, extra_factor_key: null,
+  is_active: true, sort_order: 1, notes: null, unit_price: 0
+});
+const elItem: BomItem = mk("electricity", "الكهرباء", 7, "electricity");
+const elRows: BomMaterial[] = [
+  em("خرطوم 16", "elec_conduit16_m", 40), em("خرطوم 23", "elec_conduit23_m", 25), em("خرطوم 13", "elec_conduit13_m", 50),
+  em("سلك 1.5", "elec_wire_l15_m", 90), em("سلك 2 إنارة", "elec_wire_l2_m", 90), em("سلك 3", "elec_wire_3_m", 90), em("سلك 4", "elec_wire_4_m", 90), em("سلك 6", "elec_wire_6_m", 90),
+  em("علب", "elec_boxes", 1)
+];
+const eq2 = (r: ReturnType<typeof computeBom>, name: string) => r.groups.find((x) => x.item.key === "electricity")!.lines.find((l) => l.name === name)?.quantity ?? 0;
+const simE = (a: number) => computeBom([elItem], elRows, [], { totalArea: a, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 }, { rates: [], plumbing: [] });
+const e100 = simE(100);
+eq("elec 100 m2: conduit 16 = 270 m", e100.areas.elec_conduit16_m, 270);
+eq("elec 100 m2: conduit 16 rolls = 7", eq2(e100, "خرطوم 16"), 7);
+eq("elec 100 m2: conduit 23 rolls = 2 (36 m)", eq2(e100, "خرطوم 23"), 2);
+eq("elec 100 m2: conduit 13 rolls = 2 (67.5 m)", eq2(e100, "خرطوم 13"), 2);
+eq("elec 100 m2: lighting wire 2 mm = 5 rolls (450 m)", eq2(e100, "سلك 2 إنارة"), 5);
+eq("elec 100 m2: wire 1.5 not used (2 mm lighting)", eq2(e100, "سلك 1.5"), 0);
+eq("elec 100 m2: wire 3 mm = 7 rolls (543.375 m)", eq2(e100, "سلك 3"), 7);
+eq("elec 100 m2: wire 4 mm = 2 rolls (108.675 m)", eq2(e100, "سلك 4"), 2);
+eq("elec 100 m2: wire 6 mm = 1 roll (15.525 m)", eq2(e100, "سلك 6"), 1);
+eq("elec 100 m2: boxes = 55", eq2(e100, "علب"), 55);
+const e200 = simE(200);
+eq("elec 200 m2: conduit 16 = 14, 23 = 3, 13 = 3", eq2(e200, "خرطوم 16") * 100 + eq2(e200, "خرطوم 23") * 10 + eq2(e200, "خرطوم 13"), 14 * 100 + 3 * 10 + 3);
+eq("elec 200 m2: wires 2/3/4/6 mm = 10/13/3/1", eq2(e200, "سلك 2 إنارة") * 1000 + eq2(e200, "سلك 3") * 100 + eq2(e200, "سلك 4") * 10 + eq2(e200, "سلك 6"), 10 * 1000 + 13 * 100 + 3 * 10 + 1);
+eq("elec 200 m2: boxes = 110", eq2(e200, "علب"), 110);
+const e150 = simE(150);
+eq("elec 150 m2: conduits 11/3/3", eq2(e150, "خرطوم 16") * 100 + eq2(e150, "خرطوم 23") * 10 + eq2(e150, "خرطوم 13"), 11 * 100 + 3 * 10 + 3);
+eq("elec 150 m2: wires 8/10/2/1", eq2(e150, "سلك 2 إنارة") * 1000 + eq2(e150, "سلك 3") * 100 + eq2(e150, "سلك 4") * 10 + eq2(e150, "سلك 6"), 8 * 1000 + 10 * 100 + 2 * 10 + 1);
+eq("elec 150 m2: boxes = 82.5 -> 83", eq2(e150, "علب"), 83);
+// نفس أرقام حاسبة الكهرباء بنفس الأعداد
+{
+  const ref = computeElectrical({ ...DEFAULT_ELECTRICAL, lightPoints: 40, lightPointsInGypsum: 15, normalSockets: 35, kitchenSockets: 4, acSmall: 3, acLarge: 0, waterHeaters: 1, switchBoxes: 12 });
+  eq("same as computeElectrical: conduit 16 rolls", eq2(e100, "خرطوم 16"), ref.conduit16.rolls);
+  eq("same as computeElectrical: conduit 23 rolls", eq2(e100, "خرطوم 23"), ref.conduit23.rolls);
+  eq("same as computeElectrical: conduit 13 rolls", eq2(e100, "خرطوم 13"), ref.conduit13.rolls);
+  eq("same as computeElectrical: boxes", eq2(e100, "علب"), ref.boxes);
+  eq("same as computeElectrical: wire rolls", eq2(e100, "سلك 2 إنارة") + eq2(e100, "سلك 3") + eq2(e100, "سلك 4") + eq2(e100, "سلك 6"), ref.wires.reduce((s, w) => s + w.rolls, 0));
+}
+// المشروع المسجل من غير أعداد في تاب الكهرباء: الشقة النموذجية بمساحة الشقة (خراطيم 16 = 2.7 م لكل م²)
+eq("project (no electricity tab data): conduit 16 = 2.7 x apartment area", A.elec_conduit16_m, 2.7 * A.apartment_area, 0.05);
+truthy("project fallback assumption is stated", d.assumptions.some((x: string) => x.includes("شقة نموذجية")));
+// المشروع المسجل بأعداد التاب: إنارة 40، برايز 50 (منها 3 تكييف و2 سخان فالعادية 45)، 40 علبة مفاتيح
+{
+  const withTab = computeProjectBom([elItem], elRows, [], { rates: [], plumbing: [] }, { ...input, electrical: { lightPoints: 40, powerPoints: 50, acSwitchCount: 3, heaterSwitchCount: 2, switchCount: 40 } });
+  const b = withTab.bom!;
+  eq("project tab counts: conduit 16 = 382.5 m / 10 rolls", eq2(b, "خرطوم 16"), 10);
+  eq("project tab counts: conduit 23 = 22.5 m / 1 roll", eq2(b, "خرطوم 23"), 1);
+  eq("project tab counts: conduit 13 = 0", eq2(b, "خرطوم 13"), 0);
+  eq("project tab counts: lighting wire 450 m = 5", eq2(b, "سلك 2 إنارة"), 5);
+  eq("project tab counts: wire 3 mm 698.6 m = 8", eq2(b, "سلك 3"), 8);
+  eq("project tab counts: wire 4 mm 46.6 m = 1", eq2(b, "سلك 4"), 1);
+  eq("project tab counts: wire 6 mm 31.05 m = 1", eq2(b, "سلك 6"), 1);
+  eq("project tab counts: boxes 45 + 3 + 2 + 40 = 90", eq2(b, "علب"), 90);
+  truthy("project tab counts assumption is stated", withTab.derived.assumptions.some((x: string) => x.includes("بأعداد تاب الكهرباء")));
+}
+// تعديل يدوي لخرطوم 16 = 80 م: لفتين
+eq("elec override conduit 16 = 80 m -> 2 rolls", eq2(computeBom([elItem], elRows, [], { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1, overrides: { elec_conduit16_m: 80 } }, { rates: [], plumbing: [] }), "خرطوم 16"), 2);
+// الكهرباء مش بتدخل لو البند مش في الجداول (الحصر القديم ما اتأثرش)
+truthy("areas still present when the electricity item is absent", simE(100).areas.elec_boxes === 55 && computeBom(items, materials, [], { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 }, labor).areas.elec_boxes === 55);
 
 console.log(fails === 0 ? "\nALL TESTS PASSED" : `\n${fails} TEST(S) FAILED`);
 process.exit(fails === 0 ? 0 : 1);
