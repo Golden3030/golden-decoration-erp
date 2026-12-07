@@ -6,6 +6,8 @@
 import {
   computeBom,
   electricalAreasFor,
+  gypsumAreasFor,
+  dimsFromArea,
   plumbingAreasFor,
   acAreasFor,
   modelAcUnits,
@@ -200,6 +202,14 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
     : modelAcUnits(apartmentArea);
   const acAreas = acAreasFor(acUnitsList);
 
+  // الجبس بورد: كل سقف مفعّل بأبعاده (طول وعرض لو مسجلين، وإلا مقدّرة من المساحة)، وبيت النور بحاسبة بيت النور
+  const gypsumCalc = gypsumAreasFor(
+    spaces.filter((c) => Number(c.area) > 0).map((c) => {
+      const dims = hasDims(c) ? { widthM: Number(c.width), lengthM: Number(c.length) } : dimsFromArea(c.area);
+      return { ...dims, pocket: isPocket(c) && hasDims(c) };
+    })
+  );
+
   const areas: DerivedAreas = {
     wall_area: round2(wallArea),
     insulation_area: round2(insulationArea),
@@ -213,6 +223,7 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
     waterproof_area: round2(waterproofArea),
     apartment_area: round2(apartmentArea),
     ...electricalAreas,
+    ...gypsumCalc,
     ...plumbingAreas,
     ...acAreas,
     paint_area: round2(paintArea),
@@ -360,7 +371,8 @@ export function computeProjectBom(
         ...base,
         overrides: {
           ceiling_area: derived.gypsum.area, perimeter_ml: derived.gypsum.perimeter,
-          flat_ceiling_area: derived.gypsum.flatArea, light_pocket_ml: derived.gypsum.pocketMl
+          flat_ceiling_area: derived.gypsum.flatArea, light_pocket_ml: derived.gypsum.pocketMl,
+          gyp_boards: a.gyp_boards, gyp_omega_bars: a.gyp_omega_bars, gyp_c_bars: a.gyp_c_bars, gyp_hangers: a.gyp_hangers, gyp_clips: a.gyp_clips, gyp_connectors: a.gyp_connectors
         }
       },
       labor

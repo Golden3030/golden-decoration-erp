@@ -4,6 +4,8 @@
 
 import { masisAreaFromApartment, DEFAULT_MASIS, type MasisKind } from "./masisCalc";
 import { PAINT_QUICK_FACTOR } from "./paintCalc";
+import { computeFlatGypsumCeiling, type FlatCeilingInput } from "./gypsumCeiling";
+import { computeLightPocketCeiling } from "./gypsumPocket";
 import { computePlumbing, type PlumbingSystem } from "./plumbing";
 import { computeAc, DEFAULT_AC_OPTIONS, type AcUnitInput } from "./acPiping";
 import { computeElectrical, DEFAULT_ELECTRICAL, ELECTRICAL_REFERENCE_PER_100M2, type ElectricalInput } from "./electrical";
@@ -13,6 +15,7 @@ export type Basis =
   | "waterproof_area" | "apartment_area" | "paint_area" | "masonry_area" | "per_unit"
   | "flat_ceiling_area" | "light_pocket_ml" // جبس فلات بالمتر المربع، وبيت نور بالمتر الطولي
   | "baseboard_ml" // طول الوزرة (م.ط): أساس مستقل عن perimeter_ml (محيط الشادو جاب)
+  | "gyp_boards" | "gyp_omega_bars" | "gyp_c_bars" | "gyp_hangers" | "gyp_clips" | "gyp_connectors" // الجبس بورد من حاسبة الأسقف (ألواح، أعواد أوميجا وسي بالعدد، تيش، كليبسات، وصلات)
   | "plumb_pipes_normal" | "plumb_pipes_fiber" | "plumb_fittings" | "plumb_elbows_threaded" | "plumb_elbows_ear" | "plumb_sleeves" | "plumb_valves" | "plumb_drain2" | "plumb_drain4" | "plumb_floor_drains" // السباكة (أعداد من حاسبة السباكة)
   | "ac_cu_1_4_m" | "ac_cu_3_8_m" | "ac_cu_1_2_m" | "ac_cu_5_8_m" | "ac_cu_3_4_m" | "ac_ins_1_4_m" | "ac_ins_3_8_m" | "ac_ins_1_2_m" | "ac_ins_5_8_m" | "ac_ins_3_4_m" // التكييف: نحاس وعزل بالقطر (م)
   | "ac_bandage_rolls" | "ac_control_m" | "ac_sleeve_m" | "ac_drain_pipes" // التكييف: شريط، كابل كنترول، خرطوم جراب، مواسير صرف
@@ -120,6 +123,12 @@ export type DerivedAreas = Record<Exclude<Basis, "per_unit">, number>;
 export const AREA_LABELS: Record<Basis, string> = {
   wall_area: "مساحة الحوائط (م²)",
   plaster_area: "مساحة المحارة (م²)",
+  gyp_boards: "ألواح جبس بورد (لوح)",
+  gyp_omega_bars: "أعواد أوميجا (عود)",
+  gyp_c_bars: "أعواد سي (عود)",
+  gyp_hangers: "تيش (قطعة)",
+  gyp_clips: "كليبسات تقاطع (قطعة)",
+  gyp_connectors: "وصلات أعواد (قطعة)",
   plumb_pipes_normal: "مواسير تغذية 25 مم بولي (ماسورة 4 م)",
   plumb_pipes_fiber: "مواسير تغذية 25 مم فايبر (ماسورة 4 م)",
   plumb_fittings: "تيهات وكيعان لحام (قطعة)",
@@ -219,6 +228,42 @@ export function electricalAreasFor(apartmentArea: number, counts?: SimInput["ele
   };
 }
 
+// الجبس بورد من حاسبة الأسقف (فلات وبيت نور) لكل سقف بأبعاده: ألواح بالقص الحقيقي، وأعواد أوميجا وسي، تيش وكليبسات ووصلات.
+// زاوية الحيطان وشادو جاب والشريط والمعجون بتفضل بمعاملات المحيط والمساحة.
+export interface GypsumSpaceDims { widthM: number; lengthM: number; pocket: boolean }
+export type GypsumAreas = Pick<DerivedAreas, "gyp_boards" | "gyp_omega_bars" | "gyp_c_bars" | "gyp_hangers" | "gyp_clips" | "gyp_connectors">;
+// نفس افتراضيات شاشة حاسبة الأسقف (لوح 120×240، عود 3 م، سي كل 80، أوميجا كل 60، تيش كل 90، بيت نور: رف 40، سقوط 15، مراية 6)
+const GYPSUM_FLAT: Omit<FlatCeilingInput, "widthM" | "lengthM"> = {
+  boardWidthCm: 120, boardLengthCm: 240, barLengthM: 3, edge: "angle", cSpacingCm: 80, omegaSpacingCm: 60, hangerSpacingCm: 90, cDirection: "along_length", kerfMm: 0
+};
+const GYPSUM_POCKET = { shelfCm: 40, dropCm: 15, mirrorCm: 6, crossSpacingCm: 40, studSpacingCm: 60 };
+// أبعاد سقف من مساحته بنسبة طول/عرض ثابتة (لما الأبعاد مش مسجلة)
+export function dimsFromArea(area: number): { widthM: number; lengthM: number } {
+  const w = Math.sqrt(Math.max(0, area) / ROOM_ASPECT_RATIO);
+  return { widthM: w, lengthM: w * ROOM_ASPECT_RATIO };
+}
+export function gypsumAreasFor(spaces: GypsumSpaceDims[]): GypsumAreas {
+  const out: GypsumAreas = { gyp_boards: 0, gyp_omega_bars: 0, gyp_c_bars: 0, gyp_hangers: 0, gyp_clips: 0, gyp_connectors: 0 };
+  for (const sp of spaces) {
+    if (!(sp.widthM > 0) || !(sp.lengthM > 0)) continue;
+    const flatIn: FlatCeilingInput = { ...GYPSUM_FLAT, widthM: sp.widthM, lengthM: sp.lengthM };
+    if (sp.pocket) {
+      const r = computeLightPocketCeiling({ flat: flatIn, ...GYPSUM_POCKET });
+      out.gyp_boards += r.flat.boards.totals.totalTiles + r.pocketBoards;
+      out.gyp_omega_bars += r.flat.omega.result.totals.barsCount + r.omega.totals.barsCount;
+      out.gyp_c_bars += r.flat.c.result.totals.barsCount + r.studs.totals.barsCount;
+      out.gyp_hangers += r.flat.hangers; out.gyp_clips += r.flat.clips; out.gyp_connectors += r.flat.connectors;
+    } else {
+      const r = computeFlatGypsumCeiling({ ...flatIn, skipEdge: true });
+      out.gyp_boards += r.boards.totals.totalTiles;
+      out.gyp_omega_bars += r.omega.result.totals.barsCount;
+      out.gyp_c_bars += r.c.result.totals.barsCount;
+      out.gyp_hangers += r.hangers; out.gyp_clips += r.clips; out.gyp_connectors += r.connectors;
+    }
+  }
+  return out;
+}
+
 // السباكة من حاسبة السباكة: حمامات بمساحاتها + مطبخ، ونوع التأسيس (عادي أو دفن)
 export type PlumbingAreas = Pick<DerivedAreas, "plumb_pipes_normal" | "plumb_pipes_fiber" | "plumb_fittings" | "plumb_elbows_threaded" | "plumb_elbows_ear" | "plumb_sleeves" | "plumb_valves" | "plumb_drain2" | "plumb_drain4" | "plumb_floor_drains">;
 export function plumbingAreasFor(bathroomAreas: number[], kitchen: boolean, system: PlumbingSystem): PlumbingAreas {
@@ -258,6 +303,7 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
     plaster_area: A * DEFAULT_RATIOS.plasterWall,
     insulation_area: 0,
     insulation_ml: 0,
+    gyp_boards: 0, gyp_omega_bars: 0, gyp_c_bars: 0, gyp_hangers: 0, gyp_clips: 0, gyp_connectors: 0,
     plumb_pipes_normal: 0, plumb_pipes_fiber: 0, plumb_fittings: 0, plumb_elbows_threaded: 0, plumb_elbows_ear: 0, plumb_sleeves: 0, plumb_valves: 0, plumb_drain2: 0, plumb_drain4: 0, plumb_floor_drains: 0,
     ac_cu_1_4_m: 0, ac_cu_3_8_m: 0, ac_cu_1_2_m: 0, ac_cu_5_8_m: 0, ac_cu_3_4_m: 0, ac_ins_1_4_m: 0, ac_ins_3_8_m: 0, ac_ins_1_2_m: 0, ac_ins_5_8_m: 0, ac_ins_3_4_m: 0,
     ac_bandage_rolls: 0, ac_control_m: 0, ac_sleeve_m: 0, ac_drain_pipes: 0,
@@ -287,6 +333,14 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
   {
     const e = electricalAreasFor(A, inp.electricalCounts);
     for (const key of Object.keys(e) as (keyof ElectricalAreas)[]) if (ov[key] === undefined) base[key] = e[key];
+  }
+  // الجبس: مساحة الأسقف المعلقة (ceiling_area بعد أي تعديل يدوي) موزعة على غرف النوم والريسبشن بالتساوي، كل سقف بأبعاد مقدّرة
+  {
+    const nRooms = Math.max(1, Math.round(inp.bedrooms) + Math.round(inp.receptions));
+    const each = base.ceiling_area / nRooms;
+    const d = dimsFromArea(each);
+    const g = base.ceiling_area > 0 ? gypsumAreasFor(Array.from({ length: nRooms }, () => ({ ...d, pocket: false }))) : gypsumAreasFor([]);
+    for (const key of Object.keys(g) as (keyof GypsumAreas)[]) if (ov[key] === undefined) base[key] = g[key];
   }
   // السباكة: حمامات المحاكي بمساحاتها من أرضية العزل الموزعة بأوزان الحمام والمطبخ، ونوع التأسيس من المحاكي (الافتراضي عادي)
   {

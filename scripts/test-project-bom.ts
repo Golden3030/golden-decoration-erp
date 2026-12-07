@@ -1,6 +1,6 @@
 // اختبار حسابات حصر المشروع المسجل (بدون قاعدة بيانات). التشغيل: npx tsx scripts/test-project-bom.ts
 import { computeProjectBom, deriveProjectAreas, perimeterFromArea, type ProjectBomInput } from "../src/lib/projectBom";
-import { computeBom, computeQuickBom, deriveAreas, bomToEstimateLines, materialPurchaseQty, type BomItem, type BomMaterial, type LaborConfig } from "../src/lib/bomEngine";
+import { computeBom, computeQuickBom, deriveAreas, gypsumAreasFor, bomToEstimateLines, materialPurchaseQty, type BomItem, type BomMaterial, type LaborConfig } from "../src/lib/bomEngine";
 import { classifyRoom } from "../src/lib/takeoffEngine";
 import { computeMasis, DEFAULT_MASIS } from "../src/lib/masisCalc";
 import { computePlaster, DEFAULT_PLASTER } from "../src/lib/plasterCalc";
@@ -9,6 +9,8 @@ import { computeElectrical, DEFAULT_ELECTRICAL } from "../src/lib/electrical";
 import { computePlumbing } from "../src/lib/plumbing";
 import { computeMasonryMods, DEFAULT_MASONRY_PARAMS } from "../src/lib/masonryMods";
 import { computePaint, DEFAULT_PAINT } from "../src/lib/paintCalc";
+import { computeFlatGypsumCeiling } from "../src/lib/gypsumCeiling";
+import { computeLightPocketCeiling } from "../src/lib/gypsumPocket";
 import { computeAc, DEFAULT_AC_OPTIONS } from "../src/lib/acPiping";
 
 let fails = 0;
@@ -600,6 +602,48 @@ truthy("ac project: model apartment is stated when the tab has no data", d.assum
   eq("paint override 105 m2 -> sealer exactly 1 bucket", pq(computeBom([pItem], pRows, [], { ...q, overrides: { paint_area: 105 } }, { rates: [], plumbing: [] }), "سيلر"), 1);
   // المشروع المسجل: مساحة الدهان من حوائط غير مكسية + أسقف (مش مساحة المحارة)، فتحديد غرف المحارة ما بيأثرش
   eq("paint project: area excludes tiled walls, not tied to plaster scope", computeProjectBom([pItem], pRows, [], { rates: [], plumbing: [] }, { ...input, plasterRoomNames: ["غرفة نوم 1"] }).bom!.areas.paint_area, A.paint_area);
+}
+
+// ربط الجبس بورد بحاسبة الأسقف: ألواح وأعواد أوميجا وسي وتيش وكليبسات ووصلات بالقص الحقيقي لكل سقف بأبعاده. القيم اتحسبت بالإيد قبل التشغيل
+{
+  const gm = (name: string, basis: any): BomMaterial => ({
+    id: "gy" + ++mid, item_key: "gypsum", set_name: "A", name_ar: name, basis, coefficient: 1, coeff_unit: null,
+    purchase_unit: "x", pack_size: 1, rounding: "ceil", variant_group: null, variant_label: null, extra_factor_key: null,
+    is_active: true, sort_order: 1, notes: null, unit_price: 0
+  });
+  const gItem: BomItem = mk("gypsum", "الجبس", 3, "ceiling");
+  const gRows = [gm("ألواح", "gyp_boards"), gm("أوميجا", "gyp_omega_bars"), gm("سي", "gyp_c_bars"), gm("تيش", "gyp_hangers"), gm("كليبسات", "gyp_clips"), gm("وصلات", "gyp_connectors")];
+  const gq = (r: ReturnType<typeof computeBom>, n: string) => r.groups.find((x) => x.item.key === "gypsum")!.lines.find((l) => l.name === n)!.quantity;
+  const flatIn = { widthM: 4, lengthM: 5, boardWidthCm: 120, boardLengthCm: 240, barLengthM: 3, edge: "angle" as const, cSpacingCm: 80, omegaSpacingCm: 60, hangerSpacingCm: 90, cDirection: "along_length" as const, kerfMm: 0 };
+  const ref = computeFlatGypsumCeiling({ ...flatIn, skipEdge: true });
+  // سقف 4 × 5 فلات: صفوف سي 4 ÷ 0.8 = 5، صفوف أوميجا 5 ÷ 0.6 = 8.33 -> 9، تيش 5 صفوف × ceil(5 ÷ 0.9) = 6 = 30، كليبسات 5 × 9 = 45
+  const one = gypsumAreasFor([{ widthM: 4, lengthM: 5, pocket: false }]);
+  eq("gypsum 4x5 flat: hangers 30 (hand)", one.gyp_hangers, 30);
+  eq("gypsum 4x5 flat: clips 45 (hand)", one.gyp_clips, 45);
+  truthy("gypsum 4x5 flat: boards >= ceil(20 / 2.88) = 7, omega bars >= 12, C bars >= 9", one.gyp_boards >= 7 && one.gyp_omega_bars >= 12 && one.gyp_c_bars >= 9);
+  eq("gypsum 4x5 flat: same as computeFlatGypsumCeiling (boards, omega, C, connectors)", one.gyp_boards * 1e6 + one.gyp_omega_bars * 1e4 + one.gyp_c_bars * 100 + one.gyp_connectors, ref.boards.totals.totalTiles * 1e6 + ref.omega.result.totals.barsCount * 1e4 + ref.c.result.totals.barsCount * 100 + ref.connectors);
+  // الحصر الفوري: 100 م²، سقف 50 م² (ceilingShare 0.5) على 4 غرف (3 نوم + ريسبشن)، كل سقف 12.5 م²: عرض 3.1009 وطول 4.0312. صفوف سي ceil(3.1009 ÷ 0.8) = 4، تيش 4 × ceil(4.0312 ÷ 0.9) = 5 = 20 لكل سقف = 80، أوميجا ceil(4.0312 ÷ 0.6) = 7 صفوف، كليبسات 4 × 7 = 28 لكل سقف = 112
+  const gs = computeBom([gItem], gRows, [], { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1, ceilingShare: 0.5 }, { rates: [], plumbing: [] });
+  eq("gypsum sim: ceiling area 50", gs.areas.ceiling_area, 50);
+  eq("gypsum sim: hangers 80 (hand)", gq(gs, "تيش"), 80);
+  eq("gypsum sim: clips 112 (hand)", gq(gs, "كليبسات"), 112);
+  const w = Math.sqrt(12.5 / 1.3);
+  const r4 = computeFlatGypsumCeiling({ ...flatIn, widthM: w, lengthM: 1.3 * w, skipEdge: true });
+  eq("gypsum sim: boards = 4 x computeFlat", gq(gs, "ألواح"), 4 * r4.boards.totals.totalTiles);
+  eq("gypsum sim: omega bars = 4 x computeFlat", gq(gs, "أوميجا"), 4 * r4.omega.result.totals.barsCount);
+  eq("gypsum sim: C bars = 4 x computeFlat", gq(gs, "سي"), 4 * r4.c.result.totals.barsCount);
+  eq("gypsum sim: override ceiling area 0 -> no gypsum quantities", computeBom([gItem], gRows, [], { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1, overrides: { ceiling_area: 0 } }, { rates: [], plumbing: [] }).groups.find((x) => x.item.key === "gypsum")?.lines.reduce((a, l) => a + l.quantity, 0) ?? 0, 0);
+  // المشروع المسجل: الريسبشن 25 م² فلات (أبعاد مقدّرة) + غرفة نوم بيت نور (طول 3 وعرض 4): مجموع حاسبة الفلات وحاسبة بيت النور
+  const dd = (a: number) => { const x = Math.sqrt(a / 1.3); return { widthM: x, lengthM: 1.3 * x }; };
+  const rf = computeFlatGypsumCeiling({ ...flatIn, ...dd(25), skipEdge: true });
+  const rp = computeLightPocketCeiling({ flat: { ...flatIn, widthM: 4, lengthM: 3 }, // تاب الأسقف: الطول 3 والعرض 4
+    shelfCm: 40, dropCm: 15, mirrorCm: 6, crossSpacingCm: 40, studSpacingCm: 60 });
+  const proj = computeProjectBom([gItem], gRows, [], { rates: [], plumbing: [] }, input).bom!;
+  eq("gypsum project: boards = flat 25 + pocket 3x4 (with pocket boards)", gq(proj, "ألواح"), rf.boards.totals.totalTiles + rp.flat.boards.totals.totalTiles + rp.pocketBoards);
+  eq("gypsum project: omega bars", gq(proj, "أوميجا"), rf.omega.result.totals.barsCount + rp.flat.omega.result.totals.barsCount + rp.omega.totals.barsCount);
+  eq("gypsum project: C bars (with pocket studs)", gq(proj, "سي"), rf.c.result.totals.barsCount + rp.flat.c.result.totals.barsCount + rp.studs.totals.barsCount);
+  eq("gypsum project: hangers + clips + connectors", gq(proj, "تيش") + gq(proj, "كليبسات") + gq(proj, "وصلات"), rf.hangers + rf.clips + rf.connectors + rp.flat.hangers + rp.flat.clips + rp.flat.connectors);
+  eq("gypsum project without ceiling spaces: zero", computeProjectBom([gItem], gRows, [], { rates: [], plumbing: [] }, { ...input, ceilingSpaces: [] }).bom!.groups.find((x) => x.item.key === "gypsum")?.lines.reduce((a, l) => a + l.quantity, 0) ?? 0, 0);
 }
 
 console.log(fails === 0 ? "\nALL TESTS PASSED" : `\n${fails} TEST(S) FAILED`);
