@@ -3,6 +3,7 @@
 // دوال بحتة بدون اتصال بقاعدة البيانات، فهي قابلة للاختبار.
 
 import { masisAreaFromApartment, DEFAULT_MASIS, type MasisKind } from "./masisCalc";
+import { PAINT_QUICK_FACTOR } from "./paintCalc";
 import { computePlumbing, type PlumbingSystem } from "./plumbing";
 import { computeAc, DEFAULT_AC_OPTIONS, type AcUnitInput } from "./acPiping";
 import { computeElectrical, DEFAULT_ELECTRICAL, ELECTRICAL_REFERENCE_PER_100M2, type ElectricalInput } from "./electrical";
@@ -310,7 +311,8 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
   if (ov.insulation_area === undefined) base.insulation_area = base.waterproof_area + base.insulation_ml * DEFAULT_RATIOS.insulationUpturnM;
   if (ov.masis_bags === undefined) base.masis_bags = base.masis_area > 0 ? Math.ceil(base.masis_area / DEFAULT_MASIS.coveragePerBagM2 - 1e-9) : 0;
   // مساحة الدهان المركّبة تُحسب بعد التعديلات اليدوية (ما لم تُعدَّل بنفسها)
-  if (ov.paint_area === undefined) base.paint_area = base.wall_area + base.ceiling_area;
+  // مساحة الدهان في الحصر الفوري: 3.3 × مساحة الشقة (حوائط 2.5 + أسقف 0.8) زي حاسبة الدهانات، مش حوائط إجمالية + أسقف
+  if (ov.paint_area === undefined) base.paint_area = A * PAINT_QUICK_FACTOR;
   // الجبس بدون تحديد نوع الأسقف يُعتبر فلات بالكامل (بيت النور بيتحدد من تاب الأسقف في وضع المشروع)
   if (ov.flat_ceiling_area === undefined) base.flat_ceiling_area = base.ceiling_area;
   return base;

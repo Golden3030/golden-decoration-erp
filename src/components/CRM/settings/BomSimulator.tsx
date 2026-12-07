@@ -26,7 +26,7 @@ import { buildQuickRooms } from "@/lib/takeoffEngine";
 type AreaKey = keyof DerivedAreas;
 // المساحات المستنتجة التي يمكن تعديلها يدوياً
 const EDITABLE_AREAS: AreaKey[] = [
-  "wall_area", "plaster_area", "ceiling_area", "perimeter_ml", "baseboard_ml", "floor_area", "wall_tile_area", "waterproof_area", "insulation_area", "masonry_area"
+  "wall_area", "plaster_area", "ceiling_area", "perimeter_ml", "baseboard_ml", "floor_area", "wall_tile_area", "waterproof_area", "insulation_area", "paint_area", "masonry_area"
 ];
 
 const inputClass =
@@ -161,7 +161,7 @@ export default function BomSimulator() {
       md +=
         `## المساحات الهندسية المستنتجة\n| البيان | القيمة |\n|---|---|\n` +
         (Object.keys(a) as AreaKey[])
-          .filter((k) => k !== "paint_area" && (a[k] > 0))
+          .filter((k) => a[k] > 0)
           .map((k) => `| ${AREA_LABELS[k]} | ${fmt(a[k])} |`).join("\n") + "\n\n";
     }
     const priced = result.groups.some((g) => g.lines.some((l) => isIncluded(l.materialId) && l.unitPrice > 0)) || result.groups.some((g) => g.laborCost > 0);

@@ -8,6 +8,7 @@ import { computeInsulation } from "../src/lib/insulation";
 import { computeElectrical, DEFAULT_ELECTRICAL } from "../src/lib/electrical";
 import { computePlumbing } from "../src/lib/plumbing";
 import { computeMasonryMods, DEFAULT_MASONRY_PARAMS } from "../src/lib/masonryMods";
+import { computePaint, DEFAULT_PAINT } from "../src/lib/paintCalc";
 import { computeAc, DEFAULT_AC_OPTIONS } from "../src/lib/acPiping";
 
 let fails = 0;
@@ -570,6 +571,35 @@ truthy("ac project: model apartment is stated when the tab has no data", d.assum
   eq("same as computeMasonryMods: total bricks", calc.totalBricks, gm.lines.find((l) => l.name === "طوب - نص طوبة")!.rawQuantity);
   eq("same as computeMasonryMods: cement bags", calc.cementBags, gm.lines.find((l) => l.name === "أسمنت - نص طوبة")!.quantity);
   eq("same as computeMasonryMods: sand m3", calc.sandM3, gm.lines.find((l) => l.name === "رمل - نص طوبة")!.rawQuantity, 0.001);
+}
+
+// ربط الدهانات بالحاسبة: كل صفوف الدهان على paint_area (حوائط غير مكسية + أسقف) بتغطية الحاسبة. القيم اتحسبت بالإيد قبل التشغيل
+{
+  const pnt = (name: string, pack: number): BomMaterial => ({
+    id: "pt" + ++mid, item_key: "paint", set_name: "A", name_ar: name, basis: "paint_area", coefficient: 1, coeff_unit: null,
+    purchase_unit: "x", pack_size: pack, rounding: "ceil", variant_group: null, variant_label: null, extra_factor_key: null,
+    is_active: true, sort_order: 1, notes: null, unit_price: 0
+  });
+  const pItem: BomItem = mk("paint", "الدهانات", 2, "paint");
+  const pRows = [pnt("سيلر", 105), pnt("معجون", 22), pnt("بطانة", 80), pnt("نهائي", 50)];
+  const pq = (r: ReturnType<typeof computeBom>, n: string) => r.groups.find((x) => x.item.key === "paint")!.lines.find((l) => l.name === n)!.quantity;
+  const q = { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 };
+  // 100 م²: مساحة الدهان 3.3 x 100 = 330: سيلر 330 ÷ 105 = 3.14 -> 4، معجون 330 ÷ 22 = 15، بطانة 330 ÷ 80 = 4.125 -> 5، نهائي 330 ÷ 50 = 6.6 -> 7
+  const p100 = computeBom([pItem], pRows, [], q, { rates: [], plumbing: [] });
+  eq("paint sim 100 m2: paint area 330", p100.areas.paint_area, 330);
+  eq("paint sim 100 m2: sealer 4, putty 15, primer 5, final 7", pq(p100, "سيلر") * 1000 + pq(p100, "معجون") * 100 + pq(p100, "بطانة") * 10 + pq(p100, "نهائي"), 4 * 1000 + 15 * 100 + 5 * 10 + 7 + 0);
+  // 200 م²: 660: سيلر 6.29 -> 7، معجون 30، بطانة 8.25 -> 9، نهائي 13.2 -> 14
+  const p200 = computeBom([pItem], pRows, [], { ...q, totalArea: 200 }, { rates: [], plumbing: [] });
+  eq("paint sim 200 m2: sealer 7, putty 30, primer 9, final 14", pq(p200, "سيلر") * 10000 + pq(p200, "معجون") * 100 + pq(p200, "بطانة") * 10 + pq(p200, "نهائي") * 0 + pq(p200, "نهائي") / 100, 7 * 10000 + 30 * 100 + 9 * 10 + 14 / 100);
+  const calc = computePaint({ ...DEFAULT_PAINT, areaM2: 330, puttyCoats: 3, gallonForRemainder: false });
+  eq("same as paintCalc: putty bags", pq(p100, "معجون"), calc.puttyBags);
+  eq("same as paintCalc: primer buckets", pq(p100, "بطانة"), calc.primer!.buckets);
+  eq("same as paintCalc: final buckets", pq(p100, "نهائي"), calc.finalBuckets);
+  eq("same as paintCalc: sealer buckets", pq(p100, "سيلر"), calc.sealer!.buckets);
+  // تعديل يدوي لمساحة الدهان 105 م²: سيلر لفة بالظبط
+  eq("paint override 105 m2 -> sealer exactly 1 bucket", pq(computeBom([pItem], pRows, [], { ...q, overrides: { paint_area: 105 } }, { rates: [], plumbing: [] }), "سيلر"), 1);
+  // المشروع المسجل: مساحة الدهان من حوائط غير مكسية + أسقف (مش مساحة المحارة)، فتحديد غرف المحارة ما بيأثرش
+  eq("paint project: area excludes tiled walls, not tied to plaster scope", computeProjectBom([pItem], pRows, [], { rates: [], plumbing: [] }, { ...input, plasterRoomNames: ["غرفة نوم 1"] }).bom!.areas.paint_area, A.paint_area);
 }
 
 console.log(fails === 0 ? "\nALL TESTS PASSED" : `\n${fails} TEST(S) FAILED`);
