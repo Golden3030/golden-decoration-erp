@@ -20,10 +20,80 @@ import {
   CalendarDays,
   Notebook,
   Coins,
+  Factory,
+  Warehouse,
+  Boxes,
+  ShieldCheck,
   ChevronDown, // 👈 أيقونة السهم لتوجيه الأكورديون تفاعلياً
   Menu as MenuIcon,
   X as CloseIcon
 } from "lucide-react";
+
+type Workspace = "finishing" | "manufacturing";
+
+// مسارات تخص قسم الديكور والتشطيبات فقط (باقي المسارات مشتركة وتتبع القسم المحفوظ)
+const FINISHING_ONLY_PATHS = [
+  "/dashboard", "/CRM", "/customer-requests", "/projects", "/estimates",
+  "/maintenance", "/subcontractors", "/snags", "/schedule", "/gallery",
+  "/project-materials", "/settings"
+];
+
+function pathToWorkspace(path: string): Workspace | null {
+  if (path === "/factory" || path.startsWith("/factory/")) return "manufacturing";
+  if (FINISHING_ONLY_PATHS.some((p) => path === p || path.startsWith(p + "/"))) return "finishing";
+  return null;
+}
+
+function saveWorkspace(ws: Workspace) {
+  try {
+    localStorage.setItem("gd_active_workspace", ws);
+    document.cookie = `gd_active_workspace=${ws}; path=/; max-age=604800; SameSite=Lax`;
+  } catch {
+    // تجاهل أخطاء التخزين المحلي
+  }
+}
+
+// توحيد أسماء الأدوار المتشابهة مع الأدوار القديمة في النظام
+function normalizeRole(r: string): string {
+  const v = String(r || "").toLowerCase();
+  if (v === "accounts") return "accountant";
+  if (v === "purchasing_officer") return "procurement";
+  if (v === "executive_management") return "manager";
+  return v;
+}
+
+// احتياطي لو تعذّرت قراءة جدول erp_roles (المصدر الأساسي هو عمود portal_access)
+const PORTAL_FALLBACK: Record<string, string> = {
+  admin: "both", owner: "both", executive_management: "both", manager: "both",
+  purchasing_officer: "both", procurement: "both", accountant: "both", accounts: "both",
+  factory_manager: "manufacturing", production_manager: "manufacturing",
+  warehouse_keeper: "manufacturing", quality_officer: "manufacturing",
+  installation_officer: "manufacturing",
+  sales_manager: "finishing", sales: "finishing", engineer: "finishing",
+  client: "client"
+};
+function fallbackPortalAccess(roleCode: string): string {
+  return PORTAL_FALLBACK[roleCode] || "finishing";
+}
+
+// قائمة المصنع: ما يراه كل دور (مؤقتاً بجدول ثابت، وتنتقل لاحقاً إلى erp_permissions)
+const FACTORY_ACCESS: Record<string, string[] | "all"> = {
+  admin: "all",
+  owner: "all",
+  manager: "all",
+  factory_manager: ["/factory", "/factory/warehouses", "/factory/items", "/factory/balances", "/factory/permissions", "/purchase-orders", "/appointments", "/collaboration", "/notes", "/ai-assistant"],
+  production_manager: ["/factory", "/factory/items", "/factory/balances", "/appointments", "/collaboration", "/notes", "/ai-assistant"],
+  warehouse_keeper: ["/factory", "/factory/warehouses", "/factory/items", "/factory/balances", "/collaboration", "/notes"],
+  quality_officer: ["/factory", "/appointments", "/collaboration", "/notes"],
+  installation_officer: ["/factory", "/appointments", "/collaboration", "/notes"],
+  procurement: ["/factory", "/factory/items", "/factory/balances", "/purchase-orders", "/collaboration", "/notes"],
+  accountant: ["/factory", "/factory/balances", "/treasury", "/payroll", "/collaboration", "/notes"]
+};
+function canSeeFactoryItem(role: string, path: string): boolean {
+  const a = FACTORY_ACCESS[role];
+  if (!a) return false;
+  return a === "all" || a.includes(path);
+}
 
 export default function Sidebar() {
   const router = useRouter();
@@ -32,11 +102,24 @@ export default function Sidebar() {
   const [role, setRole] = useState<string>("sales");
   const [loading, setLoading] = useState(true);
   const [mounted, setMounted] = useState(false);
+  const [portalAccess, setPortalAccess] = useState<string>("");
+  const [storedWorkspace, setStoredWorkspace] = useState<Workspace>("finishing");
 
   // القائمة الجانبية: شريط أيقونات رفيع على الكمبيوتر يتوسع بالماوس، وقائمة منزلقة على الموبايل
   const [hovered, setHovered] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const asideRef = useRef<HTMLElement | null>(null);
+  const hoverTimer = useRef<number | null>(null);
+
+  // فتح/طي القائمة بالماوس (تأخير بسيط عند الطي حتى لا تومض عند الانتقال بين اللوجو والقائمة)
+  const openHover = () => {
+    if (hoverTimer.current) { window.clearTimeout(hoverTimer.current); hoverTimer.current = null; }
+    setHovered(true);
+  };
+  const closeHover = () => {
+    if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = window.setTimeout(() => setHovered(false), 80);
+  };
 
   // حالات التحكم المستقلة في فتح وإغلاق المجموعات الأربعة المنسدلة
   const [isSalesOpen, setIsSalesOpen] = useState(false);
@@ -46,7 +129,23 @@ export default function Sidebar() {
 
   useEffect(() => {
     setMounted(true);
+    try {
+      const saved = localStorage.getItem("gd_active_workspace");
+      if (saved === "finishing" || saved === "manufacturing") setStoredWorkspace(saved);
+    } catch {
+      // تجاهل أخطاء التخزين المحلي
+    }
   }, []);
+
+  // المستخدم صاحب الصلاحية على القسمين: نحفظ آخر قسم دخل عليه حسب المسار
+  useEffect(() => {
+    if (portalAccess !== "both") return;
+    const ws = pathToWorkspace(pathname);
+    if (ws) {
+      setStoredWorkspace(ws);
+      saveWorkspace(ws);
+    }
+  }, [pathname, portalAccess]);
 
   // إغلاق القائمة عند التنقل بين الصفحات
   useEffect(() => {
@@ -96,6 +195,13 @@ export default function Sidebar() {
 
         if (profile && profile.role) {
           setRole(profile.role);
+          const roleCode = String(profile.role).toLowerCase();
+          const { data: roleRow } = await supabase
+            .from("erp_roles")
+            .select("portal_access")
+            .eq("code", roleCode)
+            .maybeSingle();
+          setPortalAccess(roleRow?.portal_access || fallbackPortalAccess(roleCode));
         }
       } catch (err) {
         console.warn("Could not fetch user role, falling back securely:", err);
@@ -159,7 +265,7 @@ export default function Sidebar() {
   ];
 
   const filteredMenuItems = menuItems.filter((item) => {
-    const userRole = String(role || "").toLowerCase();
+    const userRole = normalizeRole(role);
     if (userRole === "admin" || userRole === "owner" || userRole === "manager") return true;
     
     if (userRole === "sales") {
@@ -190,21 +296,80 @@ export default function Sidebar() {
     return false;
   });
 
+  // ===== القسم النشط وقائمة المصنع =====
+  const userRoleNorm = normalizeRole(role);
+  const isBoth = portalAccess === "both";
+  const activeWorkspace: Workspace =
+    portalAccess === "manufacturing"
+      ? "manufacturing"
+      : isBoth
+        ? (pathToWorkspace(pathname) || storedWorkspace)
+        : "finishing";
+
+  function switchWorkspace(ws: Workspace) {
+    setStoredWorkspace(ws);
+    saveWorkspace(ws);
+    router.push(ws === "manufacturing" ? "/factory" : "/dashboard");
+  }
+
+  const factoryMenuItems = [
+    { name: "لوحة المصنع", path: "/factory", icon: Factory, hint: "مؤشرات المصنع والمخازن وتنبيهات نقص الخامات." },
+    { name: "المخازن ومواقع التخزين", path: "/factory/warehouses", icon: Warehouse, hint: "إدارة المخازن الرئيسية والفرعية ومواقع التخزين." },
+    { name: "دليل الأصناف والخامات", path: "/factory/items", icon: Package, hint: "بطاقات الأصناف والمواصفات ووحدات القياس والموردين." },
+    { name: "أرصدة المخزون", path: "/factory/balances", icon: Boxes, hint: "الرصيد الفعلي والمحجوز والمتاح وتنبيهات الحد الأدنى." },
+    { name: "أوامر الشراء", path: "/purchase-orders", icon: Package, hint: "أوامر الشراء من الموردين واستلام الخامات." },
+    { name: "المالية والحسابات", path: "/treasury", icon: Wallet, hint: "حساب الخزينة وتتبع الإيرادات والمصروفات." },
+    { name: "الرواتب والمسيرات", path: "/payroll", icon: Coins, hint: "كشوف مسيرات رواتب الموظفين." },
+    { name: "جدول المواعيد", path: "/appointments", icon: CalendarDays, hint: "جدولة اللقاءات والمعاينات ومواعيد التركيب." },
+    { name: "التواصل الداخلي", path: "/collaboration", icon: MessageSquare, hint: "تبادل الرسائل والمرفقات بين الموظفين." },
+    { name: "المهام اليومية", path: "/notes", icon: Notebook, hint: "كتابة مهام سريعة وتصفح الملاحظات اليومية." },
+    { name: "المساعد الذكي", path: "/ai-assistant", icon: Bot, hint: "استشارة المساعدين الأذكياء لتخطيط الأعمال." },
+    { name: "الصلاحيات وسجل التدقيق", path: "/factory/permissions", icon: ShieldCheck, hint: "صلاحيات أدوار المصنع وسجل العمليات الحساسة." },
+    { name: "المستخدمين", path: "/users", icon: Key, hint: "حسابات الموظفين وصلاحياتهم." }
+  ];
+
+  const factoryMenuNodes = factoryMenuItems
+    .filter((item) => canSeeFactoryItem(userRoleNorm, item.path))
+    .map((item) => {
+      const Icon = item.icon;
+      const isActive = pathname === item.path;
+      return (
+        <li key={item.path}>
+          <button
+            type="button"
+            onClick={() => router.push(item.path)}
+            data-hint={item.hint}
+            className={`w-full px-4 py-2.5 rounded-xl font-bold text-xs flex items-center justify-start gap-3 transition-all duration-300 cursor-pointer border relative overflow-hidden ${
+              isActive
+                ? "royal-active-btn"
+                : "text-[#F0E6D2]/80 border-transparent hover:bg-[#07132a] hover:border-[#D4AF37]/35 hover:text-[#D4AF37] hover:translate-x-0.75"
+            }`}
+          >
+            {isActive && (
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37] shadow-[0_0_6px_#D4AF37] animate-pulse shrink-0" />
+            )}
+            <Icon size={15} className={`shrink-0 transition-colors duration-300 ${isActive ? "text-[#D4AF37]" : "text-[#F0E6D2]/40"}`} />
+            <span className="sb-label truncate">{item.name}</span>
+            {isActive && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 royal-laser-line animate-pulse pointer-events-none" />
+            )}
+          </button>
+        </li>
+      );
+    });
+
   if (!mounted || loading) {
     return (
-      <aside dir="rtl" className="max-lg:hidden lg:w-18 w-56 h-screen fixed right-0 top-0 bg-[#020B1C] border-l border-[#1f2d4d] flex flex-col justify-between text-white shrink-0 select-none print:hidden z-40" suppressHydrationWarning>
-        <div className="pt-2 pb-2 px-4 border-b border-[#1f2d4d] shrink-0">
-          <div className="w-27.5 h-11.25 mx-auto bg-[#020B1C] rounded-lg animate-pulse" />
-        </div>
-        <div className="flex-1 px-3 pt-4 space-y-3">
-          {[...Array(9)].map((_, i) => (
-            <div key={i} className="h-10 w-full bg-[#020B1C]/60 rounded-xl animate-pulse" />
-          ))}
-        </div>
-        <div className="p-3 border-t border-[#1f2d4d] mt-auto">
-          <div className="h-10 w-full bg-[#020B1C] rounded-full animate-pulse" />
-        </div>
-      </aside>
+      <>
+        <div className="max-lg:hidden lg:w-18 h-20 fixed right-0 top-0 bg-[#07132a] border-b border-b-[#D4AF37] border-l border-l-[#1f2d4d] z-40 print:hidden" />
+        <aside dir="rtl" className="max-lg:hidden lg:w-18 lg:top-20 lg:h-[calc(100vh-5rem)] fixed right-0 bg-[#020B1C] border-l border-[#1f2d4d] flex flex-col text-white shrink-0 select-none print:hidden z-40" suppressHydrationWarning>
+          <div className="flex-1 px-3 pt-4 space-y-3">
+            {[...Array(9)].map((_, i) => (
+              <div key={i} className="h-10 w-full bg-[#020B1C]/60 rounded-xl animate-pulse" />
+            ))}
+          </div>
+        </aside>
+      </>
     );
   }
 
@@ -321,9 +486,6 @@ export default function Sidebar() {
             gap: 0 !important;
           }
           .sb-collapsed nav button > span:not(.sb-label):not(.royal-laser-line) { display: none !important; }
-          .sb-collapsed .sb-logo-card { padding: 0.5rem 0.25rem !important; }
-          .sb-collapsed .sb-logo-card > div { padding: 0.25rem !important; }
-          .sb-collapsed .sb-logo-card img { height: auto !important; width: 100% !important; max-width: 40px; }
         }
       `}</style>
 
@@ -340,18 +502,40 @@ export default function Sidebar() {
         <div onClick={() => setMobileOpen(false)} className="lg:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm print:hidden" />
       )}
 
+      {/* اللوجو الثابت بجانب الهيدر (خارج القائمة الجانبية) — القائمة تبدأ من أسفله */}
+      <div
+        dir="rtl"
+        onPointerEnter={(e) => { if (e.pointerType === "mouse") openHover(); }}
+        onPointerLeave={(e) => { if (e.pointerType === "mouse") closeHover(); }}
+        className={`hidden lg:flex fixed top-0 right-0 h-20 z-50 items-center justify-center bg-[#07132a] border-b border-b-[#D4AF37] border-l border-l-[#1f2d4d] transition-[width] duration-300 ease-in-out select-none print:hidden ${
+          hovered ? "w-56 shadow-[-8px_0_30px_rgba(0,0,0,0.5)]" : "w-18"
+        }`}
+      >
+        <div
+          onClick={() => router.push("/about")}
+          className="luxury-breath-btn rounded-xl p-1.5 cursor-pointer flex items-center justify-center border border-[#D4AF37]/50 bg-[#020B1C]"
+          title="الانتقال الى التعريف بالنظام والمزايا الأساسية"
+        >
+          <img
+            src="/logo.png"
+            alt="Golden Decoration Logo"
+            className={`object-contain transition-all duration-300 ${hovered ? "h-12 w-auto" : "h-auto w-full max-w-10"}`}
+          />
+        </div>
+      </div>
+
       <aside
         ref={asideRef}
         dir="rtl"
         suppressHydrationWarning
-        onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovered(true); }}
-        onPointerLeave={(e) => { if (e.pointerType === "mouse") setHovered(false); }}
+        onPointerEnter={(e) => { if (e.pointerType === "mouse") openHover(); }}
+        onPointerLeave={(e) => { if (e.pointerType === "mouse") closeHover(); }}
         onClick={() => { if (!hovered) setHovered(true); }}
-        className={`h-screen fixed right-0 top-0 z-50 overflow-hidden transition-[width,transform] duration-300 ease-in-out max-lg:w-64 ${
+        className={`max-lg:h-screen max-lg:top-0 lg:top-20 lg:h-[calc(100vh-5rem)] fixed right-0 z-50 overflow-hidden transition-[width,transform] duration-300 ease-in-out max-lg:w-64 ${
           mobileOpen ? "max-lg:translate-x-0" : "max-lg:translate-x-full"
         } ${
           hovered ? "lg:w-56 lg:shadow-[-8px_0_30px_rgba(0,0,0,0.5)] sb-expanded" : "lg:w-18 sb-collapsed"
-        } bg-[#020B1C] border-l border-[#1f2d4d] flex flex-col justify-between text-white text-right shrink-0 select-none print:hidden z-40`}
+        } bg-[#020B1C] border-l border-[#1f2d4d] flex flex-col text-white text-right shrink-0 select-none print:hidden z-40`}
       >
         {/* زرار إغلاق القائمة على الموبايل */}
         <button
@@ -362,21 +546,46 @@ export default function Sidebar() {
         >
           <CloseIcon size={18} />
         </button>
-        {/* كارت اللوجو العلوي المطور */}
-        <div className="sb-logo-card pt-3 px-3 pb-5 border-b border-[#D4AF37] shrink-0 select-none bg-[#07132a]">
-          <div 
-            onClick={() => router.push("/about")}
-            className="luxury-breath-btn rounded-xl py-1 px-2.5 cursor-pointer transition-all duration-300 flex items-center justify-center border border-[#D4AF37]/50 bg-[#020B1C]"
-            title="الانتقال الى التعريف بالنظام والمزايا الأساسية"
-          >
-            <img src="/logo.png" alt="Golden Decoration Logo" className="h-16 md:h-18 w-auto object-contain mx-auto transition-transform duration-300 hover:scale-105" />
-          </div>
+        {/* لوجو القائمة على الموبايل فقط (على الكمبيوتر اللوجو ثابت بجانب الهيدر) */}
+        <div className="lg:hidden shrink-0 h-16 flex items-center justify-center border-b border-[#D4AF37] bg-[#07132a]">
+          <img src="/logo.png" alt="Golden Decoration Logo" className="h-11 w-auto object-contain" />
         </div>
 
         {/* قائمة روابط السايدبار التفاعلية المدمجة بالأكورديونات الأربعة الهرمية الفاخرة للشركة */}
-        <nav className="sidebar-scroll flex-1 px-3 pt-3 pb-2 text-right overflow-y-auto max-h-[calc(100vh-230px)]">
+        <nav className="sidebar-scroll flex-1 min-h-0 px-3 pt-3 pb-2 text-right overflow-y-auto">
+          {/* مبدّل القسم: يظهر فقط لمن له صلاحية على القسمين */}
+          {isBoth && (
+            <div className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-xl bg-[#07132a] border border-[#D4AF37]/30">
+              <button
+                type="button"
+                onClick={() => switchWorkspace("finishing")}
+                title="إدارة الديكور والتشطيبات"
+                className={`py-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-200 ${
+                  activeWorkspace === "finishing"
+                    ? "bg-black border border-[#D4AF37] text-[#D4AF37]"
+                    : "border border-transparent text-[#F0E6D2]/60 hover:text-[#D4AF37]"
+                }`}
+              >
+                <LayoutDashboard size={14} className="shrink-0" />
+                <span className="sb-label">الديكور</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => switchWorkspace("manufacturing")}
+                title="إدارة المصنع"
+                className={`py-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-200 ${
+                  activeWorkspace === "manufacturing"
+                    ? "bg-black border border-[#D4AF37] text-[#D4AF37]"
+                    : "border border-transparent text-[#F0E6D2]/60 hover:text-[#D4AF37]"
+                }`}
+              >
+                <Factory size={14} className="shrink-0" />
+                <span className="sb-label">المصنع</span>
+              </button>
+            </div>
+          )}
           <ul className="space-y-1.5">
-            {filteredMenuItems.map((item) => {
+            {activeWorkspace === "manufacturing" ? factoryMenuNodes : filteredMenuItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.path;
 

@@ -1,12 +1,27 @@
 import { withGeminiFallback } from "@/lib/aiConfig";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextResponse } from "next/server";
+import { createClient as createServerClient } from "@/lib/supabase/server";
 
 // يرفع الحد الأقصى لزمن تنفيذ الدالة على Vercel (الافتراضي قصير ويسبب انقطاع التحليل)
 export const maxDuration = 60;
 
+// أقصى حجم مقبول للصورة (نص base64) لحماية رصيد Gemini
+const MAX_IMAGE_BASE64_LENGTH = 10 * 1024 * 1024;
+
 export async function POST(req: Request) {
   try {
+    // هذا API داخلي لفريق العمل فقط (كان مفتوحاً لأي شخص)
+    const supabaseAuth = await createServerClient();
+    const { data: { user }, error: authCheckError } = await supabaseAuth.auth.getUser();
+    if (authCheckError || !user) {
+      return NextResponse.json({ error: "يرجى تسجيل الدخول أولاً." }, { status: 401 });
+    }
+    const { data: requesterProfile } = await supabaseAuth.from("users").select("role").eq("id", user.id).single();
+    if (!requesterProfile || requesterProfile.role === "client") {
+      return NextResponse.json({ error: "غير مصرح لك بهذا الإجراء." }, { status: 403 });
+    }
+
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
@@ -17,8 +32,11 @@ export async function POST(req: Request) {
 
     const { imageBase64 } = await req.json();
 
-    if (!imageBase64) {
+    if (!imageBase64 || typeof imageBase64 !== "string") {
       return NextResponse.json({ error: "يرجى إرفاق صورة التصميم لتحليلها." }, { status: 400 });
+    }
+    if (imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
+      return NextResponse.json({ error: "حجم الصورة كبير جداً، يرجى استخدام صورة أصغر." }, { status: 413 });
     }
 
     const base64Data = imageBase64.split(",")[1] || imageBase64;
