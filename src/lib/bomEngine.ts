@@ -4,6 +4,8 @@
 
 import { masisAreaFromApartment, DEFAULT_MASIS, type MasisKind } from "./masisCalc";
 import { PAINT_QUICK_FACTOR } from "./paintCalc";
+import { simulateTiling, type TileSpec } from "./cuttingEngine";
+import { buildQuickRooms } from "./takeoffEngine";
 import { computeFlatGypsumCeiling, type FlatCeilingInput } from "./gypsumCeiling";
 import { computeLightPocketCeiling } from "./gypsumPocket";
 import { computePlumbing, type PlumbingSystem } from "./plumbing";
@@ -15,6 +17,7 @@ export type Basis =
   | "waterproof_area" | "apartment_area" | "paint_area" | "masonry_area" | "per_unit"
   | "flat_ceiling_area" | "light_pocket_ml" // جبس فلات بالمتر المربع، وبيت نور بالمتر الطولي
   | "baseboard_ml" // طول الوزرة (م.ط): أساس مستقل عن perimeter_ml (محيط الشادو جاب)
+  | "tile_floor_m2" | "tile_wall_m2" // السيراميك: مساحة البلاط المشترى (أرضيات وحوائط) بعد قص حقيقي، بدل هالك ثابت 10%
   | "gyp_boards" | "gyp_omega_bars" | "gyp_c_bars" | "gyp_hangers" | "gyp_clips" | "gyp_connectors" // الجبس بورد من حاسبة الأسقف (ألواح، أعواد أوميجا وسي بالعدد، تيش، كليبسات، وصلات)
   | "plumb_pipes_normal" | "plumb_pipes_fiber" | "plumb_fittings" | "plumb_elbows_threaded" | "plumb_elbows_ear" | "plumb_sleeves" | "plumb_valves" | "plumb_drain2" | "plumb_drain4" | "plumb_floor_drains" // السباكة (أعداد من حاسبة السباكة)
   | "ac_cu_1_4_m" | "ac_cu_3_8_m" | "ac_cu_1_2_m" | "ac_cu_5_8_m" | "ac_cu_3_4_m" | "ac_ins_1_4_m" | "ac_ins_3_8_m" | "ac_ins_1_2_m" | "ac_ins_5_8_m" | "ac_ins_3_4_m" // التكييف: نحاس وعزل بالقطر (م)
@@ -123,6 +126,8 @@ export type DerivedAreas = Record<Exclude<Basis, "per_unit">, number>;
 export const AREA_LABELS: Record<Basis, string> = {
   wall_area: "مساحة الحوائط (م²)",
   plaster_area: "مساحة المحارة (م²)",
+  tile_floor_m2: "بلاط أرضيات مشترى بعد القص (م²)",
+  tile_wall_m2: "بلاط حوائط مشترى بعد القص (م²)",
   gyp_boards: "ألواح جبس بورد (لوح)",
   gyp_omega_bars: "أعواد أوميجا (عود)",
   gyp_c_bars: "أعواد سي (عود)",
@@ -228,6 +233,30 @@ export function electricalAreasFor(apartmentArea: number, counts?: SimInput["ele
   };
 }
 
+// السيراميك من محاكي القص: نسبة المشترى ÷ صافي المساحة لأرضيات الغرف (بلاط أرضيات) ولحوائط الحمامات والمطابخ (بلاط حوائط).
+// المساحة × النسبة = البلاط المشترى بدل هالك ثابت 10%. المقاسات افتراضية (أرضيات 60×60، حوائط 30×60، فوغة 3 مم، إعادة استخدام القصاصات زي المحاكي) وتتعدّل من هنا.
+export const TILE_DEFAULTS: { floor: TileSpec; wall: TileSpec } = {
+  floor: { widthCm: 60, lengthCm: 60, groutMm: 3, minOffcutCm: 10, reuseOffcuts: true, allowRotate: true },
+  wall: { widthCm: 30, lengthCm: 60, groutMm: 3, minOffcutCm: 10, reuseOffcuts: true, allowRotate: true }
+};
+export function tileRatiosFor(
+  floorRooms: { widthM: number; lengthM: number }[], tiledRooms: { widthM: number; lengthM: number }[], heightM: number, tiles: { floor: TileSpec; wall: TileSpec } = TILE_DEFAULTS
+): { floor: number; wall: number } {
+  const ratio = (tile: TileSpec, surfaces: { name: string; widthM: number; lengthM: number }[]) => {
+    const list = surfaces.filter((x) => x.widthM > 0 && x.lengthM > 0);
+    if (list.length === 0) return 1;
+    const t = simulateTiling(tile, list, "auto").totals;
+    return t.netAreaM2 > 0 ? t.purchasedM2 / t.netAreaM2 : 1;
+  };
+  const floor = ratio(tiles.floor, floorRooms.map((r, i) => ({ name: `أرضية ${i + 1}`, widthM: r.widthM, lengthM: r.lengthM })));
+  const walls: { name: string; widthM: number; lengthM: number }[] = [];
+  tiledRooms.forEach((r, i) => {
+    walls.push({ name: `حيطة ${i + 1}أ`, widthM: r.widthM, lengthM: heightM }, { name: `حيطة ${i + 1}ب`, widthM: r.widthM, lengthM: heightM });
+    walls.push({ name: `حيطة ${i + 1}ج`, widthM: r.lengthM, lengthM: heightM }, { name: `حيطة ${i + 1}د`, widthM: r.lengthM, lengthM: heightM });
+  });
+  return { floor, wall: ratio(tiles.wall, walls) };
+}
+
 // الجبس بورد من حاسبة الأسقف (فلات وبيت نور) لكل سقف بأبعاده: ألواح بالقص الحقيقي، وأعواد أوميجا وسي، تيش وكليبسات ووصلات.
 // زاوية الحيطان وشادو جاب والشريط والمعجون بتفضل بمعاملات المحيط والمساحة.
 export interface GypsumSpaceDims { widthM: number; lengthM: number; pocket: boolean }
@@ -303,6 +332,7 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
     plaster_area: A * DEFAULT_RATIOS.plasterWall,
     insulation_area: 0,
     insulation_ml: 0,
+    tile_floor_m2: 0, tile_wall_m2: 0,
     gyp_boards: 0, gyp_omega_bars: 0, gyp_c_bars: 0, gyp_hangers: 0, gyp_clips: 0, gyp_connectors: 0,
     plumb_pipes_normal: 0, plumb_pipes_fiber: 0, plumb_fittings: 0, plumb_elbows_threaded: 0, plumb_elbows_ear: 0, plumb_sleeves: 0, plumb_valves: 0, plumb_drain2: 0, plumb_drain4: 0, plumb_floor_drains: 0,
     ac_cu_1_4_m: 0, ac_cu_3_8_m: 0, ac_cu_1_2_m: 0, ac_cu_5_8_m: 0, ac_cu_3_4_m: 0, ac_ins_1_4_m: 0, ac_ins_3_8_m: 0, ac_ins_1_2_m: 0, ac_ins_5_8_m: 0, ac_ins_3_4_m: 0,
@@ -333,6 +363,14 @@ export function deriveAreas(inp: SimInput): DerivedAreas {
   {
     const e = electricalAreasFor(A, inp.electricalCounts);
     for (const key of Object.keys(e) as (keyof ElectricalAreas)[]) if (ov[key] === undefined) base[key] = e[key];
+  }
+  // السيراميك: غرف التقدير السريع (بأوزانها وطرقة واحدة) بأبعاد مقدّرة، وحوائط الحمامات والمطابخ بارتفاع 3 م. بلاط الأرضيات = floor_area × نسبة القص، وبلاط الحوائط = wall_tile_area × نسبة القص
+  {
+    const rooms = buildQuickRooms({ totalArea: A, bedrooms: Math.round(inp.bedrooms), bathrooms: Math.round(inp.bathrooms), receptions: Math.round(inp.receptions), kitchens: Math.round(inp.kitchens), corridors: 1 });
+    const dims = (r: { area: number }) => dimsFromArea(r.area);
+    const tr = tileRatiosFor(rooms.map(dims), rooms.filter((r) => r.kind === "bathroom" || r.kind === "kitchen").map(dims), 3);
+    if (ov.tile_floor_m2 === undefined) base.tile_floor_m2 = base.floor_area * tr.floor;
+    if (ov.tile_wall_m2 === undefined) base.tile_wall_m2 = base.wall_tile_area * tr.wall;
   }
   // الجبس: مساحة الأسقف المعلقة (ceiling_area بعد أي تعديل يدوي) موزعة على غرف النوم والريسبشن بالتساوي، كل سقف بأبعاد مقدّرة
   {

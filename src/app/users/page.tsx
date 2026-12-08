@@ -46,6 +46,17 @@ const roleLabels: { [key: string]: string } = {
   client: "العميل النهائي صاحب الوحدة 👤"
 };
 
+// الأدوار الاحتياطية تُستخدم فقط لو تعذّر تحميل جدول erp_roles
+type RoleOption = { code: string; name_ar: string; portal_access?: string };
+const FALLBACK_ROLES: RoleOption[] = [
+  { code: "admin", name_ar: "مدير النظام" },
+  { code: "manager", name_ar: "مدير الحسابات والتشغيل" },
+  { code: "sales_manager", name_ar: "مدير مبيعات (CRM)" },
+  { code: "sales", name_ar: "موظف مبيعات" },
+  { code: "procurement", name_ar: "مشتريات ومخازن" },
+  { code: "engineer", name_ar: "مهندس الموقع" }
+];
+
 export default function UsersPermissionsPage() {
   const [usersList, setUsersList] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,6 +78,14 @@ export default function UsersPermissionsPage() {
   const [showPassword, setShowPassword] = useState<boolean>(false); 
   const [newMobile, setNewMobile] = useState("");
   const [newRole, setNewRole] = useState("sales");
+
+  // قائمة الأدوار من جدول erp_roles (بدل قائمة مكتوبة يدوياً)
+  const [roleOptions, setRoleOptions] = useState<RoleOption[]>(FALLBACK_ROLES);
+  // العميل يُنشأ من سجل العميل لاحقاً، و accounts دور قديم بنفس صلاحيات accountant
+  const creatableRoles = roleOptions.filter((r) => r.code !== "client" && r.code !== "accounts");
+  const roleNameMap: { [key: string]: string } = Object.fromEntries(roleOptions.map((r) => [r.code, r.name_ar]));
+  // في شاشة تعديل الرتبة نُبقي رتبة الموظف الحالية ظاهرة حتى لو كانت client أو accounts
+  const editableRoles = [...creatableRoles, ...roleOptions.filter((r) => r.code === selectedRole && !creatableRoles.some((c) => c.code === r.code))];
 
   useEffect(() => {
     document.title = "صلاحيات المستخدمين والموظفين | Golden Decoration";
@@ -108,6 +127,14 @@ export default function UsersPermissionsPage() {
           created_at: u.created_at
         };
       });
+
+      const { data: rolesData } = await supabase
+        .from("erp_roles")
+        .select("code, name_ar, portal_access")
+        .order("name_ar", { ascending: true });
+      if (rolesData && rolesData.length > 0) {
+        setRoleOptions(rolesData as RoleOption[]);
+      }
 
       setUsersList(formatted);
     } catch (err: any) {
@@ -392,7 +419,7 @@ export default function UsersPermissionsPage() {
                         <td className="font-black text-slate-100">{u.name}</td>
                         <td className="font-mono text-slate-400 text-xs">{u.email}</td>
                         <td className="p-4 text-[#D4AF37] font-bold">
-                          {roleLabels[u.role] || u.role}
+                          {roleNameMap[u.role] || roleLabels[u.role] || u.role}
                         </td>
                         <td className="text-center">
                           {u.permissions?.can_view_reports ? (
@@ -444,12 +471,9 @@ export default function UsersPermissionsPage() {
                       onChange={(e) => setSelectedRole(e.target.value)}
                       className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/20 text-[#D4AF37] font-black px-3 outline-none cursor-pointer focus:border-[#D4AF37]"
                     >
-                      <option value="admin">مدير النظام 👑</option>
-                      <option value="manager">مدير الحسابات والتشغيل 💵</option>
-                      <option value="sales_manager">مدير مبيعات (CRM) 📊</option>
-                      <option value="sales">موظف مبيعات (سيلز) 📈</option>
-                      <option value="procurement">موظف مشتريات ومخازن 📦</option>
-                      <option value="engineer">مهندس الموقع الميداني 🏗️</option>
+                      {editableRoles.map((r) => (
+                        <option key={r.code} value={r.code}>{r.name_ar}</option>
+                      ))}
                     </select>
                   </div>
 
@@ -624,12 +648,9 @@ export default function UsersPermissionsPage() {
                     onChange={(e) => setNewRole(e.target.value)}
                     className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#1f2d4d] text-[#D4AF37] font-black px-3 outline-none cursor-pointer focus:border-[#D4AF37] text-xs"
                   >
-                    <option value="admin">مدير النظام 👑</option>
-                    <option value="manager">مدير الحسابات والتشغيل 💵</option>
-                    <option value="sales_manager">مدير مبيعات (CRM) 📊</option>
-                    <option value="sales">موظف مبيعات (سيلز) 📈</option>
-                    <option value="procurement">موظف مشتريات ومخازن 📦</option>
-                    <option value="engineer">مهندس الموقع الميداني 🏗️</option>
+                    {creatableRoles.map((r) => (
+                      <option key={r.code} value={r.code}>{r.name_ar}</option>
+                    ))}
                   </select>
                 </div>
               </div>

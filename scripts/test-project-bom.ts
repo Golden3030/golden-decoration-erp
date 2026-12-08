@@ -1,6 +1,6 @@
 // اختبار حسابات حصر المشروع المسجل (بدون قاعدة بيانات). التشغيل: npx tsx scripts/test-project-bom.ts
 import { computeProjectBom, deriveProjectAreas, perimeterFromArea, type ProjectBomInput } from "../src/lib/projectBom";
-import { computeBom, computeQuickBom, deriveAreas, gypsumAreasFor, bomToEstimateLines, materialPurchaseQty, type BomItem, type BomMaterial, type LaborConfig } from "../src/lib/bomEngine";
+import { computeBom, computeQuickBom, deriveAreas, gypsumAreasFor, tileRatiosFor, TILE_DEFAULTS, bomToEstimateLines, materialPurchaseQty, type BomItem, type BomMaterial, type LaborConfig } from "../src/lib/bomEngine";
 import { classifyRoom } from "../src/lib/takeoffEngine";
 import { computeMasis, DEFAULT_MASIS } from "../src/lib/masisCalc";
 import { computePlaster, DEFAULT_PLASTER } from "../src/lib/plasterCalc";
@@ -10,6 +10,8 @@ import { computePlumbing } from "../src/lib/plumbing";
 import { computeMasonryMods, DEFAULT_MASONRY_PARAMS } from "../src/lib/masonryMods";
 import { computePaint, DEFAULT_PAINT } from "../src/lib/paintCalc";
 import { computeFlatGypsumCeiling } from "../src/lib/gypsumCeiling";
+import { simulateTiling } from "../src/lib/cuttingEngine";
+import { buildQuickRooms } from "../src/lib/takeoffEngine";
 import { computeLightPocketCeiling } from "../src/lib/gypsumPocket";
 import { computeAc, DEFAULT_AC_OPTIONS } from "../src/lib/acPiping";
 
@@ -644,6 +646,47 @@ truthy("ac project: model apartment is stated when the tab has no data", d.assum
   eq("gypsum project: C bars (with pocket studs)", gq(proj, "سي"), rf.c.result.totals.barsCount + rp.flat.c.result.totals.barsCount + rp.studs.totals.barsCount);
   eq("gypsum project: hangers + clips + connectors", gq(proj, "تيش") + gq(proj, "كليبسات") + gq(proj, "وصلات"), rf.hangers + rf.clips + rf.connectors + rp.flat.hangers + rp.flat.clips + rp.flat.connectors);
   eq("gypsum project without ceiling spaces: zero", computeProjectBom([gItem], gRows, [], { rates: [], plumbing: [] }, { ...input, ceilingSpaces: [] }).bom!.groups.find((x) => x.item.key === "gypsum")?.lines.reduce((a, l) => a + l.quantity, 0) ?? 0, 0);
+}
+
+// ربط السيراميك بمحاكي القص: بلاط مشترى = المساحة × (مشترى ÷ صافي) من قص حقيقي بدل هالك ثابت. القيم اتحسبت بالإيد قبل التشغيل
+{
+  const exact = { floor: { widthCm: 60, lengthCm: 60, groutMm: 0, minOffcutCm: 10, reuseOffcuts: true, allowRotate: true }, wall: { widthCm: 30, lengthCm: 60, groutMm: 0, minOffcutCm: 10, reuseOffcuts: true, allowRotate: true } };
+  // أرضية 3.6 × 3.6 بلاط 60 من غير فوغة = 36 بلاطة بالظبط، وحيطة 3.6 × 2.4 ببلاط 30×60 = 48 بلاطة بالظبط: النسبة 1
+  const r1 = tileRatiosFor([{ widthM: 3.6, lengthM: 3.6 }], [{ widthM: 3.6, lengthM: 3.6 }], 2.4, exact);
+  eq("tile ratio floor exact fit = 1", r1.floor, 1, 1e-9);
+  eq("tile ratio wall exact fit = 1", r1.wall, 1, 1e-9);
+  // أرضية 4 × 5 بلاط 60 وفوغة 3 مم: 7 أعمدة × 9 صفوف = 63 بلاطة (22.68 م²) من غير إعادة استخدام، فالنسبة بين 1 و 1.134
+  const r2 = tileRatiosFor([{ widthM: 4, lengthM: 5 }], [], 3);
+  truthy("tile ratio 4x5: between 1 and 22.68 / 20 = 1.134", r2.floor >= 1 && r2.floor <= 1.134 + 1e-9);
+  const ref2 = simulateTiling(TILE_DEFAULTS.floor, [{ name: "f", widthM: 4, lengthM: 5 }], "auto").totals;
+  eq("tile ratio 4x5 = simulateTiling purchased / net", r2.floor, ref2.purchasedM2 / ref2.netAreaM2, 1e-9);
+  eq("tile ratio with no tiled rooms (walls) = 1", r2.wall, 1);
+  const tm = (name: string, basis: any): BomMaterial => ({
+    id: "tl" + ++mid, item_key: "ceramic", set_name: "A", name_ar: name, basis, coefficient: 1, coeff_unit: null,
+    purchase_unit: "م²", pack_size: 1, rounding: "ceil", variant_group: null, variant_label: null, extra_factor_key: null,
+    is_active: true, sort_order: 1, notes: null, unit_price: 0
+  });
+  const cItem: BomItem = mk("ceramic", "السيراميك", 1, "flooring");
+  const cRows = [tm("أرضيات", "tile_floor_m2"), tm("حوائط", "tile_wall_m2")];
+  const q = { totalArea: 100, bedrooms: 3, bathrooms: 2, kitchens: 1, receptions: 1 };
+  // الحصر الفوري: نفس الغرف (توزيع التقدير السريع + طرقة) بنفس الأبعاد المقدّرة، البلاط = المساحة × نسبة القص
+  const qr = buildQuickRooms({ totalArea: 100, bedrooms: 3, bathrooms: 2, receptions: 1, kitchens: 1, corridors: 1 });
+  const dm = (r: { area: number }) => { const w = Math.sqrt(r.area / 1.3); return { widthM: w, lengthM: 1.3 * w }; };
+  const tr = tileRatiosFor(qr.map(dm), qr.filter((r) => r.kind === "bathroom" || r.kind === "kitchen").map(dm), 3);
+  const cs = computeBom([cItem], cRows, [], q, { rates: [], plumbing: [] });
+  eq("ceramic sim: floor tile area = floor area (100) x cut ratio", cs.areas.tile_floor_m2, 100 * tr.floor, 1e-6);
+  truthy("ceramic sim: floor tile ratio is a real cut (between 1 and 1.2), not a flat 10%", tr.floor >= 1 && tr.floor <= 1.2 && Math.abs(tr.floor - 1.1) > 1e-6);
+  eq("ceramic sim: wall tile area = wall tile area x wall cut ratio", cs.areas.tile_wall_m2, cs.areas.wall_tile_area * tr.wall, 1e-6);
+  eq("ceramic sim: floor tiles line = ceil(area)", cs.groups.find((x) => x.item.key === "ceramic")!.lines.find((l) => l.name === "أرضيات")!.quantity, Math.ceil(100 * tr.floor - 1e-9));
+  // تعديل يدوي لمساحة الأرضيات 50 م²: النسبة نفسها
+  const cs50 = computeBom([cItem], cRows, [], { ...q, overrides: { floor_area: 50 } }, { rates: [], plumbing: [] });
+  eq("ceramic sim: floor_area override 50 keeps the ratio", cs50.areas.tile_floor_m2, 50 * tr.floor, 1e-6);
+  eq("ceramic sim: tile_floor_m2 manual override = 80", computeBom([cItem], cRows, [], { ...q, overrides: { tile_floor_m2: 80 } }, { rates: [], plumbing: [] }).areas.tile_floor_m2, 80);
+  // المشروع المسجل: كل الغرف (ما عدا الحديقة) للأرضيات، وحوائط الحمام والمطبخ (ارتفاع 3 م) للحوائط
+  const pd = (a: number) => { const w = Math.sqrt(a / 1.3); return { widthM: w, lengthM: 1.3 * w }; };
+  const prj = tileRatiosFor(rooms.map((r) => pd(r.area)), rooms.filter((r) => r.kind === "bathroom" || r.kind === "kitchen").map((r) => pd(r.area)), 3);
+  eq("ceramic project: floor tile area = 84 x cut ratio", A.tile_floor_m2, 84 * prj.floor, 0.02);
+  eq("ceramic project: wall tile area = wall tile area x cut ratio", A.tile_wall_m2, A.wall_tile_area * prj.wall, 0.02);
 }
 
 console.log(fails === 0 ? "\nALL TESTS PASSED" : `\n${fails} TEST(S) FAILED`);

@@ -8,6 +8,7 @@ import {
   electricalAreasFor,
   gypsumAreasFor,
   dimsFromArea,
+  tileRatiosFor,
   plumbingAreasFor,
   acAreasFor,
   modelAcUnits,
@@ -210,6 +211,9 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
     })
   );
 
+  // السيراميك: غرف الأرضيات وحوائط الحمامات والمطابخ بأبعاد مقدّرة، بقص حقيقي
+  const tileRatios = tileRatiosFor(floorRooms.map((r) => dimsFromArea(r.area)), tiled.map((r) => dimsFromArea(r.area)), h);
+
   const areas: DerivedAreas = {
     wall_area: round2(wallArea),
     insulation_area: round2(insulationArea),
@@ -219,7 +223,9 @@ export function deriveProjectAreas(input: ProjectBomInput): ProjectAreasResult {
     perimeter_ml: round2(gypsumPerimeter),
     baseboard_ml: round2(baseboard),
     floor_area: round2(floorArea),
+    tile_floor_m2: round2(floorArea * tileRatios.floor),
     wall_tile_area: round2(wallTileArea),
+    tile_wall_m2: round2(wallTileArea * tileRatios.wall),
     waterproof_area: round2(waterproofArea),
     apartment_area: round2(apartmentArea),
     ...electricalAreas,
@@ -354,7 +360,7 @@ export function computeProjectBom(
         ac_ins_1_4_m: a.ac_ins_1_4_m, ac_ins_3_8_m: a.ac_ins_3_8_m, ac_ins_1_2_m: a.ac_ins_1_2_m, ac_ins_5_8_m: a.ac_ins_5_8_m, ac_ins_3_4_m: a.ac_ins_3_4_m,
         ac_bandage_rolls: a.ac_bandage_rolls, ac_control_m: a.ac_control_m, ac_sleeve_m: a.ac_sleeve_m, ac_drain_pipes: a.ac_drain_pipes,
         ceiling_area: a.ceiling_area, perimeter_ml: a.perimeter_ml, baseboard_ml: a.baseboard_ml, floor_area: a.floor_area,
-        wall_tile_area: a.wall_tile_area, waterproof_area: a.waterproof_area, paint_area: a.paint_area, masonry_area: 0,
+        wall_tile_area: a.wall_tile_area, tile_floor_m2: a.tile_floor_m2, tile_wall_m2: a.tile_wall_m2, waterproof_area: a.waterproof_area, paint_area: a.paint_area, masonry_area: 0,
         flat_ceiling_area: derived.gypsum.flatArea, light_pocket_ml: derived.gypsum.pocketMl
       }
     },
