@@ -6,13 +6,30 @@ import Image from "next/image";
 import { supabase } from "@/lib/supabaseClient";
 import { Eye, EyeOff, Loader2, LogOut, Sparkles, Factory } from "lucide-react";
 
-const MANUFACTURING_ONLY_ROLES = [
-  "factory_manager",
-  "production_manager",
-  "warehouse_keeper",
-  "quality_officer",
-  "installation_officer"
-];
+// احتياطي لو تعذّرت قراءة جدول erp_roles (المصدر الأساسي هو عمود portal_access)
+const PORTAL_FALLBACK: Record<string, string> = {
+  admin: "both", owner: "both", executive_management: "both", manager: "both",
+  purchasing_officer: "both", procurement: "both", accountant: "both", accounts: "both",
+  factory_manager: "manufacturing", production_manager: "manufacturing",
+  warehouse_keeper: "manufacturing", quality_officer: "manufacturing",
+  installation_officer: "manufacturing",
+  sales_manager: "finishing", sales: "finishing", engineer: "finishing",
+  client: "client"
+};
+
+async function resolvePortalAccess(role: string): Promise<string> {
+  try {
+    const { data } = await supabase
+      .from("erp_roles")
+      .select("portal_access")
+      .eq("code", role)
+      .maybeSingle();
+    if (data?.portal_access) return String(data.portal_access);
+  } catch {
+    // نستخدم الاحتياطي
+  }
+  return PORTAL_FALLBACK[role] || "finishing";
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -30,6 +47,7 @@ export default function LoginPage() {
   const [resetLoading, setResetLoading] = useState(false);
 
   const [loggedUser, setLoggedUser] = useState<{ name: string; role: string } | null>(null);
+  const [portalAccess, setPortalAccess] = useState<string>("both");
 
   function enterPortal(portal: "finishing" | "manufacturing") {
     try {
@@ -43,6 +61,35 @@ export default function LoginPage() {
     } else {
       router.push("/dashboard");
     }
+  }
+
+  // توجيه الموظف حسب صلاحية القسم (portal_access):
+  // قسم واحد = دخول مباشر، والقسمان = آخر قسم استخدمه، وأول مرة = شاشة الاختيار
+  async function routeStaff(name: string, role: string) {
+    const portal = await resolvePortalAccess(role);
+    setLoggedUser({ name, role });
+    setPortalAccess(portal);
+
+    if (portal === "manufacturing") {
+      enterPortal("manufacturing");
+      return;
+    }
+    if (portal === "finishing") {
+      enterPortal("finishing");
+      return;
+    }
+
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem("gd_active_workspace");
+    } catch {
+      // تجاهل أخطاء التخزين المحلي
+    }
+    if (saved === "finishing" || saved === "manufacturing") {
+      enterPortal(saved);
+      return;
+    }
+    setView("portal_select");
   }
 
   // فحص الجلسة الاستباقي الآمن
@@ -62,8 +109,7 @@ export default function LoginPage() {
             if (userRole === "client") {
               router.push("/client");
             } else {
-              setLoggedUser({ name: userProfile.name || "موظف النظام", role: userRole });
-              setView("portal_select");
+              await routeStaff(userProfile.name || "موظف النظام", userRole);
             }
           }
         }
@@ -113,8 +159,7 @@ export default function LoginPage() {
       if (userRole === "client") {
         router.push("/client");
       } else {
-        setLoggedUser({ name: userProfile.name || "موظف النظام", role: userRole });
-        setView("portal_select");
+        await routeStaff(userProfile.name || "موظف النظام", userRole);
       }
     } catch (err: any) {
       alert("فشل تسجيل الدخول: " + err.message);
@@ -162,7 +207,8 @@ export default function LoginPage() {
     setView("login");
   }
 
-  const canEnterFinishing = !MANUFACTURING_ONLY_ROLES.includes(loggedUser?.role || "");
+  const canEnterFinishing = portalAccess === "both" || portalAccess === "finishing";
+  const canEnterManufacturing = portalAccess === "both" || portalAccess === "manufacturing";
 
   return (
     <main className="min-h-screen w-full flex items-center justify-center bg-[#020B1C] px-4 relative overflow-hidden" dir="rtl">
@@ -295,9 +341,9 @@ export default function LoginPage() {
             </div>
 
             {/* الزر الأول: التشطيبات والديكور */}
+            {canEnterFinishing && (
             <button
               type="button"
-              disabled={!canEnterFinishing}
               onClick={() => enterPortal("finishing")}
               className="w-full h-14 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.02] active:scale-95 transition-all duration-300 cursor-pointer text-sm font-black flex items-center justify-center gap-2.5 select-none relative overflow-hidden disabled:opacity-40"
             >
@@ -305,8 +351,10 @@ export default function LoginPage() {
               <span>التشطيبات والديكور</span>
               <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
             </button>
+            )}
 
             {/* الزر الثاني: المطابخ والدريسنج */}
+            {canEnterManufacturing && (
             <button
               type="button"
               onClick={() => enterPortal("manufacturing")}
@@ -316,12 +364,20 @@ export default function LoginPage() {
               <span>المطابخ والدريسنج</span>
               <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
             </button>
-
-            {!canEnterFinishing && (
-              <p className="text-[11px] text-amber-300 text-center font-bold">
-                حسابك مخصص لوحدات المصنع والإنتاج والمخازن فقط.
-              </p>
             )}
+
+            {/* الأنظمة المشتركة بين القسمين */}
+            <div className="bg-[#07132a] border border-[#D4AF37]/20 rounded-2xl p-3">
+              <p className="text-[#D4AF37] text-[11px] font-black mb-2">أنظمة مشتركة</p>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-[#F0E6D2]/80 font-bold">
+                <span>✓ المخازن وأذون الصرف</span>
+                <span>✓ المشتريات والموردون</span>
+                <span>✓ الحسابات والخزينة</span>
+                <span>✓ الموظفون والصلاحيات</span>
+                <span>✓ التكاليف والتقارير</span>
+                <span>✓ إدارة العملاء</span>
+              </div>
+            </div>
 
             <div className="pt-2 border-t border-[#243556] flex justify-center">
               <button
