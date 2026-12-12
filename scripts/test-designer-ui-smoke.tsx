@@ -18,12 +18,13 @@ const has = (name: string, html: string, ...needles: string[]) => {
 
 const form = { ...emptyForm(), title: "شقة التجمع", anchorHex: "#D8C8B0", unwantedColors: "#8B4513", needsSpaciousFeel: true };
 const dataHtml = renderToString(
-  <ProjectDataTab form={form} errors={{ areaM2: "المساحة غلط" }} customers={[{ id: "c1", name: "أحمد", mobile: "0100" }]} customersError={null} onChange={() => {}} />
+  <ProjectDataTab form={form} errors={{ areaM2: "المساحة غلط" }} customers={[{ id: "c1", name: "أحمد", mobile: "0100" }]} customersError={null} projectId={null} onChange={() => {}} />
 );
 has("data tab: sections", dataHtml, "بيانات المشروع", "لون الأرضية (نقطة البداية)", "الإضاءة", "تفضيلات العميل");
 has("data tab: values and errors", dataHtml, "شقة التجمع", "#D8C8B0", "المساحة غلط", "أحمد", "0100", "شقة", "فيلا", "دوبلكس", "طوب أحمر");
 
 const styleHtml = renderToString(<StyleTab styleKey="scandinavian" onChange={() => {}} />);
+has("data tab: AI preferences card is present", dataHtml, "فهم تفضيلات العميل بالذكاء الاصطناعي", "حلّل الملاحظات", "0 / 2000");
 has("style tab: all 8 styles", styleHtml, ...DESIGN_STYLES.map((s) => s.nameAr));
 has("style tab: selected style details", styleHtml, "اسكندنافي (Scandinavian)", "الخامات المناسبة", "الأثاث المناسب");
 

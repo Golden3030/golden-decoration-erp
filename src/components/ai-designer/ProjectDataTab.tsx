@@ -2,6 +2,7 @@
 
 // تبويب «بيانات المشروع»: بيانات الوحدة، لون الأرضية (نقطة البداية)، الإضاءة، وتفضيلات العميل.
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
+import AiPreferencesCard from "./AiPreferencesCard";
 import { Card, ColorField, Field, SelectInput, SwatchRow, TextInput, INPUT_CLASS } from "./fields";
 import { parseColorList, type DesignProjectForm, type FormErrors } from "@/lib/designProjectsLogic";
 import type { CustomerOption } from "@/lib/designProjectsApi";
@@ -17,10 +18,11 @@ interface Props {
   errors: FormErrors;
   customers: CustomerOption[];
   customersError: string | null;
+  projectId: string | null;
   onChange: (patch: Partial<DesignProjectForm>) => void;
 }
 
-export default function ProjectDataTab({ form, errors, customers, customersError, onChange }: Props) {
+export default function ProjectDataTab({ form, errors, customers, customersError, projectId, onChange }: Props) {
   function pickCustomer(id: string) {
     const c = customers.find((x) => x.id === id);
     const patch: Partial<DesignProjectForm> = { customerId: id };
@@ -143,6 +145,8 @@ export default function ProjectDataTab({ form, errors, customers, customersError
           )}
         </div>
       </Card>
+
+      <AiPreferencesCard form={form} projectId={projectId} onApply={onChange} />
     </div>
   );
 }

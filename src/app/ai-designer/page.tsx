@@ -260,7 +260,14 @@ export default function AiDesignerPage() {
       <SegmentedTabs ariaLabel="أقسام مشروع التصميم" options={TABS} value={tab} onChange={setTab} />
 
       {tab === "data" && (
-        <ProjectDataTab form={form} errors={errors} customers={customers} customersError={customersError} onChange={patchForm} />
+        <ProjectDataTab
+          form={form}
+          errors={errors}
+          customers={customers}
+          customersError={customersError}
+          projectId={saved?.id ?? null}
+          onChange={patchForm}
+        />
       )}
       {tab === "style" && <StyleTab styleKey={form.styleKey} onChange={(k) => patchForm({ styleKey: k })} />}
       {tab === "colors" &&

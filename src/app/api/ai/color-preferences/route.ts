@@ -1,0 +1,126 @@
+import { withGeminiFallback } from "@/lib/aiConfig";
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import { createClient as createServerClient } from "@/lib/supabase/server";
+import { getServiceSupabase, writeAuditLog } from "@/lib/serverAuth";
+import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  COLOR_PREFS_ACTION, COLOR_PREFS_DAILY_LIMIT, COLOR_PREFS_MAX_NOTES,
+  buildColorPreferencesPrompt, parseJsonLoose, sanitizeColorPreferences,
+} from "@/lib/colorPreferences";
+import { canUseDesigner } from "@/lib/designProjectsLogic";
+
+// فهم تفضيلات العميل من ملاحظات حرة (Golden AI Designer). الـ AI بيقترح بس، والتنقية والاعتماد بالكود وبمراجعة المستخدم.
+// بيتنادى بطلب صريح من المستخدم فقط (مش مع كل تغيير لون)، وله حد يومي، وكل طلب بيتسجل في audit_logs (النموذج والتوكنز).
+export const maxDuration = 60;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function POST(req: Request) {
+  try {
+    // 1) المستخدم لازم يكون موظف بدور مسموح له بوحدة التصميم (الـ API بيستهلك رصيد الذكاء الاصطناعي)
+    const supabaseAuth = await createServerClient();
+    const { data: { user }, error: authError } = await supabaseAuth.auth.getUser();
+    if (authError || !user) {
+      return NextResponse.json({ error: "يرجى تسجيل الدخول أولاً." }, { status: 401 });
+    }
+    const { data: profile } = await supabaseAuth.from("users").select("name, role").eq("id", user.id).single();
+    const role = String(profile?.role || "").toLowerCase();
+    if (!canUseDesigner(role)) {
+      return NextResponse.json({ error: "غير مصرح لك بهذا الإجراء." }, { status: 403 });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json({ error: "مفتاح الأمان GEMINI_API_KEY غير معرّف أو مفقود." }, { status: 500 });
+    }
+
+    // 2) التحقق من المدخلات
+    let body: { notes?: unknown; projectId?: unknown } | null;
+    try { body = await req.json(); } catch { body = null; }
+    const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
+    if (!notes) {
+      return NextResponse.json({ error: "اكتب ملاحظات العميل الأول." }, { status: 400 });
+    }
+    if (notes.length > COLOR_PREFS_MAX_NOTES) {
+      return NextResponse.json({ error: `الملاحظات طويلة (الحد الأقصى ${COLOR_PREFS_MAX_NOTES} حرف).` }, { status: 400 });
+    }
+    const projectId = typeof body?.projectId === "string" && UUID.test(body.projectId) ? body.projectId : null;
+
+    // 3) الحد اليومي (آخر 24 ساعة) من سجل التدقيق. لو السجل مش متاح بنكمل بدون حد بدل ما نوقف الخدمة
+    let admin: SupabaseClient | null = null;
+    try { admin = getServiceSupabase(); } catch { admin = null; }
+    let usedToday: number | null = null;
+    if (admin) {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { count, error: countError } = await admin
+        .from("audit_logs").select("id", { count: "exact", head: true })
+        .eq("actor_id", user.id).eq("action", COLOR_PREFS_ACTION).gte("created_at", since);
+      if (!countError) usedToday = count ?? 0;
+    }
+    if (usedToday !== null && usedToday >= COLOR_PREFS_DAILY_LIMIT) {
+      return NextResponse.json({ error: `وصلت للحد اليومي (${COLOR_PREFS_DAILY_LIMIT} طلب). جرّب بعد 24 ساعة من أول طلب.` }, { status: 429 });
+    }
+
+    // 4) النموذج: بيرجّع JSON فقط، وبنطبّق عليه التنقية
+    const genAI = new GoogleGenerativeAI(apiKey);
+    let text = "";
+    let modelUsed = "";
+    let promptTokens: number | null = null;
+    let outputTokens: number | null = null;
+    try {
+      const result = await withGeminiFallback(async (modelName) => {
+        const model = genAI.getGenerativeModel({
+          model: modelName,
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+        });
+        const r = await model.generateContent(buildColorPreferencesPrompt(notes));
+        return { response: r.response, modelName };
+      });
+      text = result.response.text();
+      modelUsed = result.modelName;
+      promptTokens = result.response.usageMetadata?.promptTokenCount ?? null;
+      outputTokens = result.response.usageMetadata?.candidatesTokenCount ?? null;
+    } catch (geminiError: unknown) {
+      console.error("Gemini color-preferences error:", geminiError);
+      const msg = geminiError instanceof Error ? geminiError.message : "";
+      if (msg.startsWith("خوادم الذكاء الاصطناعي")) {
+        return NextResponse.json({ error: msg }, { status: 503 });
+      }
+      return NextResponse.json({ error: "تعذّر الاتصال بخدمة الذكاء الاصطناعي. حاول مرة أخرى بعد لحظات." }, { status: 502 });
+    }
+
+    const suggestion = sanitizeColorPreferences(parseJsonLoose(text));
+    if (!suggestion) {
+      return NextResponse.json({ error: "تعذّر قراءة الرد، حاول إعادة صياغة الملاحظات." }, { status: 422 });
+    }
+
+    // 5) تسجيل الاستخدام (best-effort: فشله ما بيعطّل الرد)
+    if (admin) {
+      await writeAuditLog(admin, {
+        actorId: user.id,
+        actorName: profile?.name || "موظف",
+        actorRole: role,
+        module: "ai_designer",
+        action: COLOR_PREFS_ACTION,
+        entityType: "design_project",
+        entityId: projectId,
+        summary: "تحليل تفضيلات العميل بالذكاء الاصطناعي",
+        metadata: { model: modelUsed, notes_chars: notes.length, prompt_tokens: promptTokens, output_tokens: outputTokens },
+      });
+    }
+
+    return NextResponse.json({
+      suggestion,
+      usage: {
+        model: modelUsed,
+        promptTokens,
+        outputTokens,
+        remainingToday: usedToday === null ? null : Math.max(0, COLOR_PREFS_DAILY_LIMIT - usedToday - 1),
+      },
+    });
+  } catch (error: unknown) {
+    console.error("color-preferences route error:", error);
+    return NextResponse.json({ error: "حصل خطأ غير متوقع، حاول مرة تانية." }, { status: 500 });
+  }
+}
