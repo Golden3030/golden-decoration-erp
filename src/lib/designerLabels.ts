@@ -1,0 +1,75 @@
+// كل نصوص وحدة Golden AI Designer القابلة للترجمة مستقبلاً في مكان واحد.
+import type { ElementId, RoleId, TierId, HarmonyId, RuleCode, LightLevel, Undertone, AnchorLightness } from "./colorAdvisor";
+
+export const UNIT_TYPE_LABELS = { apartment: "شقة", villa: "فيلا", duplex: "دوبلكس" } as const;
+export const UNIT_CONDITION_LABELS = {
+  red_brick: "طوب أحمر",
+  plastered: "محارة",
+  half_finished: "نصف تشطيب",
+  finished: "تشطيب قائم",
+  full_renovation: "تجديد كامل",
+} as const;
+export const LIGHT_LEVEL_LABELS: Record<LightLevel, string> = { bright: "مضيئة", normal: "عادية", dim: "خافتة" };
+export const WINDOW_SIZE_LABELS = { small: "صغيرة", medium: "متوسطة", large: "كبيرة" } as const;
+export const LUXURY_LEVEL_LABELS = { economic: "اقتصادي", balanced: "متوازن", luxury: "فاخر" } as const;
+export const ORIENTATION_OPTIONS = ["شمالي", "جنوبي", "شرقي", "غربي", "بحري", "قبلي", "شمال شرقي", "شمال غربي", "جنوب شرقي", "جنوب غربي"] as const;
+
+export const STATUS_LABELS = {
+  draft: "مسودة",
+  proposals_ready: "المقترحات جاهزة",
+  approved: "معتمد",
+  archived: "مؤرشف",
+} as const;
+
+export const ELEMENT_LABELS: Record<ElementId, string> = {
+  walls: "الحوائط",
+  feature: "حايط التميّز",
+  doors: "الأبواب والحلق",
+  ceiling: "السقف",
+  accents: "التفاصيل والإكسسوارات",
+};
+export const ROLE_LABELS: Record<RoleId, string> = {
+  primary: "اللون الأساسي",
+  secondary: "اللون الثانوي",
+  auxiliary: "اللون المساعد",
+  detail: "لون التفاصيل",
+};
+
+export const TIER_LABELS: Record<TierId, { name: string; en: string; summary: string }> = {
+  economic_elegant: { name: "اقتصادي أنيق", en: "Economic Elegant", summary: "درجات هادئة من نفس لون الأرضية، تكلفة أقل وإحساس نظيف." },
+  modern_balanced: { name: "مودرن متوازن", en: "Modern Balanced", summary: "ألوان متجاورة مع حايط تميّز، توازن بين الدفء والحداثة." },
+  luxury_premium: { name: "فاخر", en: "Luxury Premium", summary: "حوائط هادية مع أبواب غامقة بلون مكمّل وتفاصيل ذهبية." },
+};
+export const HARMONY_LABELS: Record<HarmonyId, string> = {
+  monochromatic: "تناسق أحادي (درجات من لون واحد)",
+  analogous: "تناسق متجاور (ألوان متقاربة)",
+  complementary_accent: "تناسق مكمّل (لون مقابل في التفاصيل)",
+};
+
+export const RULE_MESSAGES: Record<RuleCode, string> = {
+  wall_floor_separation: "لون قريب جداً من الأرضية في الإضاءة، فهيختفي عنها بصرياً.",
+  ceiling_lighter: "السقف لازم يكون أفتح من الحوائط بفرق واضح.",
+  door_contrast: "الباب قريب جداً من الحايط في الإضاءة، فالتباين ضعيف.",
+  hue_harmony: "درجة اللون بعيدة عن درجة الأرضية ومش متناسقة معاها.",
+  saturation_cap: "اللون مشبّع أكتر من اللازم للعنصر ده.",
+  unwanted_color: "اللون قريب من لون العميل مش عايزه.",
+};
+export const ADJUSTMENT_MESSAGES: Record<RuleCode, string> = {
+  wall_floor_separation: "اتعدّلت الإضاءة عشان العنصر يتميّز عن الأرضية.",
+  ceiling_lighter: "اتعدّل السقف ليكون أفتح من الحوائط.",
+  door_contrast: "اتعدّلت إضاءة الباب لتباين أوضح مع الحايط.",
+  hue_harmony: "اتعدّلت الدرجة لتناسق أفضل.",
+  saturation_cap: "اتخفّض التشبّع.",
+  unwanted_color: "اتحرّكت الدرجة بعيد عن لون العميل مش عايزه.",
+};
+
+export const UNDERTONE_LABELS: Record<Undertone, string> = { warm: "دافئ", cool: "بارد", neutral: "محايد" };
+export const ANCHOR_LIGHTNESS_LABELS: Record<AnchorLightness, string> = { light: "فاتح", medium: "متوسط", dark: "غامق" };
+
+export const ERRORS = {
+  tablesMissing: "جداول مستشار التصميم لسه ماتنشأتش في قاعدة البيانات. نفّذ ملف SQL الدفعة 45 الأول.",
+  forbidden: "مفيش صلاحية للعملية دي.",
+  invalidValue: "قيمة غير صالحة في البيانات المدخلة.",
+  duplicate: "العنصر ده موجود بالفعل.",
+  generic: "حصل خطأ غير متوقع، حاول مرة تانية.",
+};

@@ -13,6 +13,7 @@ import {
   Wallet,
   Settings,
   Bot,
+  Palette,
   Package,
   Key,
   BarChart,
@@ -35,7 +36,7 @@ type Workspace = "finishing" | "manufacturing";
 const FINISHING_ONLY_PATHS = [
   "/dashboard", "/CRM", "/customer-requests", "/projects", "/estimates",
   "/maintenance", "/subcontractors", "/snags", "/schedule", "/gallery",
-  "/project-materials", "/settings"
+  "/project-materials", "/settings", "/ai-designer"
 ];
 
 function pathToWorkspace(path: string): Workspace | null {
@@ -260,6 +261,7 @@ export default function Sidebar() {
     { name: "التواصل الداخلي", path: "/collaboration", icon: MessageSquare, hint: "تبادل الرسائل والمرفقات وتنسيق العمل الفني بين الموظفين." },
     { name: "المهام اليومية", path: "/notes", icon: Notebook, hint: "كتابة مهام سريعة وتصفح الملاحظات اليومية وتنبيهاتها حياً." }, // 👈 نقل المهام اليومية للمجموعة الثالثة
     
+    { name: "Golden AI Designer", path: "/ai-designer", icon: Palette, hint: "مستشار ألوان وتصميم داخلي: تنسيق ألوان الأرضيات والحوائط والأبواب والسقف." },
     { name: "المساعد الذكي", path: "/ai-assistant", icon: Bot, hint: "استشارة المساعدين الأذكياء لتخطيط الأعمال والردود." },
     { name: "المستخدمين", path: "/users", icon: Key, hint: "شاشة مراجعة وصيانة حسابات الموظفين وصلاحياتهم." }
   ];
@@ -269,16 +271,16 @@ export default function Sidebar() {
     if (userRole === "admin" || userRole === "owner" || userRole === "manager") return true;
     
     if (userRole === "sales") {
-      const allowed = ["الرئيسية", "CRM", "العملاء", "المقايسات", "جدول المواعيد", "المساعد الذكي", "التواصل الداخلي", "المهام اليومية", "الإعدادات الفنية"];
+      const allowed = ["الرئيسية", "CRM", "العملاء", "المقايسات", "جدول المواعيد", "Golden AI Designer", "المساعد الذكي", "التواصل الداخلي", "المهام اليومية", "الإعدادات الفنية"];
       return allowed.includes(item.name);
     }
     
     if (userRole === "sales_manager") {
-      const allowed = ["الرئيسية", "CRM", "طلبات العملاء", "العملاء", "أرشيف العقود", "المقايسات", "جدول المواعيد", "المساعد الذكي", "التواصل الداخلي", "المهام اليومية", "الإعدادات الفنية"];
+      const allowed = ["الرئيسية", "CRM", "طلبات العملاء", "العملاء", "أرشيف العقود", "المقايسات", "جدول المواعيد", "Golden AI Designer", "المساعد الذكي", "التواصل الداخلي", "المهام اليومية", "الإعدادات الفنية"];
       return allowed.includes(item.name);
     }
     if (userRole === "engineer") {
-      const allowed = ["الرئيسية", "CRM", "المشاريع", "تذاكر الضمان", "أرشيف العقود", "المساعد الذكي", "التواصل الداخلي", "المهام اليومية", "الإعدادات الفنية"];
+      const allowed = ["الرئيسية", "CRM", "المشاريع", "تذاكر الضمان", "أرشيف العقود", "Golden AI Designer", "المساعد الذكي", "التواصل الداخلي", "المهام اليومية", "الإعدادات الفنية"];
       return allowed.includes(item.name);
     }
     if (userRole === "accountant") {

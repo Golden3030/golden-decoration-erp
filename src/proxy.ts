@@ -18,7 +18,7 @@ const PUBLIC_PATHS = ['/', '/login', '/about', '/calculator', '/public-estimate'
 const FINISHING_ONLY_PATHS = [
   '/dashboard', '/CRM', '/customer-requests', '/projects', '/estimates',
   '/maintenance', '/subcontractors', '/snags', '/schedule', '/gallery',
-  '/project-materials', '/settings'
+  '/project-materials', '/settings', '/ai-designer'
 ]
 
 // العميل يرى بوابته فقط (قابلة للتوسعة عند اكتمال بوابة العميل)

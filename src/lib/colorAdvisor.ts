@@ -370,3 +370,51 @@ export function generateProposals(input: AdvisorInput): AdvisorResult {
     proposals: TIER_IDS.map((tier) => buildProposal(tier, input, anchorHex, unwanted)),
   };
 }
+// ---------- بدائل مقترحة بعد تعديل المستخدم ----------
+// لو اللون المعدّل بيخالف قاعدة، بنجرّب شبكة ألوان مرتبطة بالقواعد ونرجّع أقرب بدائل سليمة للون اللي اختاره المستخدم.
+// الشبكة: إضاءة على كل المدى (خطوة 0.01) × درجات حوالين اللون نفسه، وحوالين درجة الأرضية، وحوالين المكمّل.
+// (القواعد نفسها نسبةً للأرضية والحايط، فلازم البدائل ماتتقيّدش بقرب اللون المعدّل بس.)
+// البديل السليم = مفيهوش مخالفة على العنصر نفسه، ومفيهوش مخالفة جديدة على عناصر تانية بسبب التغيير.
+// لو العنصر سليم أصلاً بترجع قائمة فاضية (مفيش داعي لبدائل).
+const ALT_HUE_OWN = [0, 10, -10, 20, -20, 30, -30];
+const ALT_HUE_REF = [0, 15, -15, 30, -30];
+const ALT_HUE_COMPLEMENT = [180, 170, 190];
+const ALT_SAT_MARGIN = 0.02; // هامش أمان من حد التشبّع عشان تقريب 8 بت
+
+export function suggestAlternatives(
+  colors: PaletteHex,
+  element: ElementId,
+  ctx: ValidationContext,
+  max = 3
+): string[] {
+  const key = (v: Violation) => v.code + ":" + v.element;
+  const before = validatePalette(colors, ctx);
+  if (!before.some((v) => v.element === element)) return [];
+  const allowed = new Set(before.filter((v) => v.element !== element).map(key));
+
+  const base = hexToHsl(colors[element]);
+  const ref = refHueOf(hexToHsl(ctx.floorHex));
+  const sat = Math.min(base.s, SAT_CAP[element] - ALT_SAT_MARGIN);
+  const hues = new Set<number>();
+  for (const d of ALT_HUE_OWN) hues.add(Math.round(normHue(base.h + d)));
+  for (const d of ALT_HUE_REF) hues.add(Math.round(normHue(ref + d)));
+  for (const d of ALT_HUE_COMPLEMENT) hues.add(Math.round(normHue(ref + d)));
+
+  const seen = new Set<string>([colors[element].toUpperCase()]);
+  const found: { hex: string; score: number }[] = [];
+  for (let step = 5; step <= 97; step++) {
+    const l = step / 100;
+    for (const h of hues) {
+      const hex = hslToHex(h, sat, l);
+      if (seen.has(hex)) continue;
+      seen.add(hex);
+      const after = validatePalette({ ...colors, [element]: hex }, ctx);
+      if (after.every((v) => v.element !== element && allowed.has(key(v)))) {
+        // البدائل اللي بتخلّي اللوحة كلها سليمة ليها الأولوية، وبعدها الأقرب للون اللي اختاره المستخدم
+        found.push({ hex, score: after.length + Math.abs(l - base.l) + hueDiff(h, base.h) / 200 });
+      }
+    }
+  }
+  found.sort((a, b) => a.score - b.score);
+  return found.slice(0, max).map((f) => f.hex);
+}
