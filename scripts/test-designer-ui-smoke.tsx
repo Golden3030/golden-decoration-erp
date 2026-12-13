@@ -18,13 +18,35 @@ const has = (name: string, html: string, ...needles: string[]) => {
 
 const form = { ...emptyForm(), title: "شقة التجمع", anchorHex: "#D8C8B0", unwantedColors: "#8B4513", needsSpaciousFeel: true };
 const dataHtml = renderToString(
-  <ProjectDataTab form={form} errors={{ areaM2: "المساحة غلط" }} customers={[{ id: "c1", name: "أحمد", mobile: "0100" }]} customersError={null} projectId={null} onChange={() => {}} />
+  <ProjectDataTab form={form} errors={{ areaM2: "المساحة غلط" }} customers={[{ id: "c1", name: "أحمد", mobile: "0100" }]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} />
 );
 has("data tab: sections", dataHtml, "بيانات المشروع", "لون الأرضية (نقطة البداية)", "الإضاءة", "تفضيلات العميل");
 has("data tab: values and errors", dataHtml, "شقة التجمع", "#D8C8B0", "المساحة غلط", "أحمد", "0100", "شقة", "فيلا", "دوبلكس", "طوب أحمر");
 
+const linkedHtml = renderToString(
+  <ProjectDataTab
+    form={{ ...emptyForm(), customerId: "c1", projectId: "pr1", budget: "1500000", areaM2: "1200.5", roomsCount: "3", clientNotes: "عايزين جو هادي" }}
+    errors={{}}
+    customers={[{ id: "c1", name: "أحمد", mobile: "0100" }]}
+    customersError={null}
+    customerProjects={[
+      { id: "pr1", project_name: "شقة التجمع", unit_type: "شقة", area: 120, rooms_count: 3, bathrooms_count: 2, kitchens_count: 1, receptions_count: 1, finishing_level: null, contract_value: 1500000 },
+      { id: "pr2", project_name: "فيلا الشيخ زايد", unit_type: "فيلا", area: 400, rooms_count: 5, bathrooms_count: 4, kitchens_count: 1, receptions_count: 2, finishing_level: null, contract_value: null },
+    ]}
+    projectsError={null}
+    autoFillNote="اتعبّت بيانات الوحدة من مشروع X"
+    designProjectId={null}
+    onCustomerChange={() => {}}
+    onProjectChange={() => {}}
+    onChange={() => {}}
+  />
+);
+has("data tab: customer's projects selector and autofill note", linkedHtml, "مشروع العميل في النظام", "شقة التجمع", "فيلا الشيخ زايد", "اتعبّت بيانات الوحدة من مشروع X");
+has("data tab: numbers grouped, LTR and centered", linkedHtml, 'value="1,500,000"', 'value="1,200.5"', "text-center", 'dir="ltr"');
+has("data tab: saved client notes shown in the textarea", linkedHtml, "عايزين جو هادي", "0 / 2000".replace("0", "14"));
+
 const styleHtml = renderToString(<StyleTab styleKey="scandinavian" onChange={() => {}} />);
-has("data tab: AI preferences card is present", dataHtml, "فهم تفضيلات العميل بالذكاء الاصطناعي", "حلّل الملاحظات", "0 / 2000");
+has("data tab: AI preferences card is present", dataHtml, "ملاحظات العميل وفهم تفضيلاته بالذكاء الاصطناعي", "حلّل الملاحظات", "0 / 2000");
 has("style tab: all 8 styles", styleHtml, ...DESIGN_STYLES.map((s) => s.nameAr));
 has("style tab: selected style details", styleHtml, "اسكندنافي (Scandinavian)", "الخامات المناسبة", "الأثاث المناسب");
 
@@ -33,7 +55,7 @@ const project = {
   area_m2: null, rooms_count: null, bathrooms_count: null, kitchens_count: null, receptions_count: null, ceiling_height_m: null,
   unit_condition: null, unit_orientation: null, windows_direction: null, light_level: null, window_size: null, needs_spacious_feel: false,
   style_key: null, anchor_element: "floor", anchor_hex: null, favorite_colors: null, unwanted_colors: null, luxury_level: null, budget: null,
-  keep_furniture: false, keep_furniture_notes: null, status: "draft", created_at: "", updated_at: "",
+  keep_furniture: false, keep_furniture_notes: null, client_notes: null, status: "draft", created_at: "", updated_at: "",
 } satisfies DesignProjectRow;
 has("colors tab: no anchor → asks for the floor color", renderToString(<ColorsTab project={project} formDirty={false} onProposalsGenerated={() => {}} />), "حدد لون الأرضية");
 has("colors tab: with anchor → loading state first", renderToString(<ColorsTab project={{ ...project, anchor_hex: "#D8C8B0" }} formDirty={false} onProposalsGenerated={() => {}} />), "جاري التحميل");

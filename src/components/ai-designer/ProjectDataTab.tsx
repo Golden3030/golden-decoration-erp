@@ -3,9 +3,10 @@
 // تبويب «بيانات المشروع»: بيانات الوحدة، لون الأرضية (نقطة البداية)، الإضاءة، وتفضيلات العميل.
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import AiPreferencesCard from "./AiPreferencesCard";
-import { Card, ColorField, Field, SelectInput, SwatchRow, TextInput, INPUT_CLASS } from "./fields";
+import { Card, ColorField, Field, NumberInput, SelectInput, SwatchRow, TextInput, INPUT_CLASS } from "./fields";
 import { parseColorList, type DesignProjectForm, type FormErrors } from "@/lib/designProjectsLogic";
 import type { CustomerOption } from "@/lib/designProjectsApi";
+import type { LinkedProject } from "@/lib/designAutofill";
 import {
   LIGHT_LEVEL_LABELS, LUXURY_LEVEL_LABELS, ORIENTATION_OPTIONS, UNIT_CONDITION_LABELS, UNIT_TYPE_LABELS, WINDOW_SIZE_LABELS,
 } from "@/lib/designerLabels";
@@ -18,21 +19,19 @@ interface Props {
   errors: FormErrors;
   customers: CustomerOption[];
   customersError: string | null;
-  projectId: string | null;
+  customerProjects: LinkedProject[]; // مشاريع العميل المختار في النظام
+  projectsError: string | null;
+  autoFillNote: string | null; // رسالة بعد التعبئة التلقائية
+  designProjectId: string | null; // رقم مشروع التصميم المحفوظ (لتسجيل استخدام الذكاء الاصطناعي)
+  onCustomerChange: (customerId: string) => void;
+  onProjectChange: (projectId: string) => void;
   onChange: (patch: Partial<DesignProjectForm>) => void;
 }
 
-export default function ProjectDataTab({ form, errors, customers, customersError, projectId, onChange }: Props) {
-  function pickCustomer(id: string) {
-    const c = customers.find((x) => x.id === id);
-    const patch: Partial<DesignProjectForm> = { customerId: id };
-    if (c) {
-      if (!form.clientName.trim()) patch.clientName = c.name;
-      if (!form.clientPhone.trim()) patch.clientPhone = c.mobile;
-    }
-    onChange(patch);
-  }
-
+export default function ProjectDataTab({
+  form, errors, customers, customersError, customerProjects, projectsError, autoFillNote, designProjectId,
+  onCustomerChange, onProjectChange, onChange,
+}: Props) {
   return (
     <div className="space-y-4">
       <Card title="بيانات المشروع" hint="الاسم مطلوب. باقي الحقول اختيارية ويمكن استكمالها لاحقاً.">
@@ -41,13 +40,28 @@ export default function ProjectDataTab({ form, errors, customers, customersError
             <TextInput value={form.title} onChange={(v) => onChange({ title: v })} placeholder="مثال: شقة التجمع الخامس" />
           </Field>
           <Field label="ربط بعميل مسجل (اختياري)" error={customersError ?? undefined} wide>
-            <select value={form.customerId} onChange={(e) => pickCustomer(e.target.value)} className={INPUT_CLASS + " cursor-pointer"}>
+            <select value={form.customerId} onChange={(e) => onCustomerChange(e.target.value)} className={INPUT_CLASS + " cursor-pointer"}>
               <option value="">بدون ربط (عميل محتمل)</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>{c.name} - {c.mobile}</option>
               ))}
             </select>
           </Field>
+          {form.customerId && (
+            <Field label="مشروع العميل في النظام (لتعبئة بيانات الوحدة تلقائياً)" error={projectsError ?? undefined} wide>
+              {customerProjects.length === 0 ? (
+                <p className="text-[11px] text-gray-400">{projectsError ? "" : "العميل ده مالوش مشاريع مسجلة، اكتب بيانات الوحدة يدوي."}</p>
+              ) : (
+                <select value={form.projectId} onChange={(e) => onProjectChange(e.target.value)} className={INPUT_CLASS + " cursor-pointer"}>
+                  <option value="">بدون ربط بمشروع</option>
+                  {customerProjects.map((p) => (
+                    <option key={p.id} value={p.id}>{p.project_name || "مشروع بدون اسم"}</option>
+                  ))}
+                </select>
+              )}
+              {autoFillNote && <span className="block text-[11px] font-bold text-emerald-400">{autoFillNote}</span>}
+            </Field>
+          )}
           <Field label="اسم العميل" error={errors.clientName}>
             <TextInput value={form.clientName} onChange={(v) => onChange({ clientName: v })} />
           </Field>
@@ -61,22 +75,22 @@ export default function ProjectDataTab({ form, errors, customers, customersError
             <SelectInput value={form.unitCondition} onChange={(v) => onChange({ unitCondition: v })} options={toOptions(UNIT_CONDITION_LABELS)} />
           </Field>
           <Field label="المساحة (م²)" error={errors.areaM2}>
-            <TextInput value={form.areaM2} onChange={(v) => onChange({ areaM2: v })} inputMode="decimal" placeholder="120" />
+            <NumberInput value={form.areaM2} onChange={(v) => onChange({ areaM2: v })} allowDecimals group placeholder="120" />
           </Field>
           <Field label="ارتفاع السقف (م)" error={errors.ceilingHeightM}>
-            <TextInput value={form.ceilingHeightM} onChange={(v) => onChange({ ceilingHeightM: v })} inputMode="decimal" placeholder="3.2" />
+            <NumberInput value={form.ceilingHeightM} onChange={(v) => onChange({ ceilingHeightM: v })} allowDecimals placeholder="3.2" />
           </Field>
           <Field label="عدد الغرف" error={errors.roomsCount}>
-            <TextInput value={form.roomsCount} onChange={(v) => onChange({ roomsCount: v })} inputMode="numeric" />
+            <NumberInput value={form.roomsCount} onChange={(v) => onChange({ roomsCount: v })} />
           </Field>
           <Field label="عدد الحمامات" error={errors.bathroomsCount}>
-            <TextInput value={form.bathroomsCount} onChange={(v) => onChange({ bathroomsCount: v })} inputMode="numeric" />
+            <NumberInput value={form.bathroomsCount} onChange={(v) => onChange({ bathroomsCount: v })} />
           </Field>
           <Field label="عدد المطابخ" error={errors.kitchensCount}>
-            <TextInput value={form.kitchensCount} onChange={(v) => onChange({ kitchensCount: v })} inputMode="numeric" />
+            <NumberInput value={form.kitchensCount} onChange={(v) => onChange({ kitchensCount: v })} />
           </Field>
           <Field label="عدد الريسبشن" error={errors.receptionsCount}>
-            <TextInput value={form.receptionsCount} onChange={(v) => onChange({ receptionsCount: v })} inputMode="numeric" />
+            <NumberInput value={form.receptionsCount} onChange={(v) => onChange({ receptionsCount: v })} />
           </Field>
         </div>
       </Card>
@@ -119,8 +133,8 @@ export default function ProjectDataTab({ form, errors, customers, customersError
           <Field label="مستوى الفخامة">
             <SelectInput value={form.luxuryLevel} onChange={(v) => onChange({ luxuryLevel: v })} options={toOptions(LUXURY_LEVEL_LABELS)} />
           </Field>
-          <Field label="الميزانية المتوقعة (ج.م)" error={errors.budget}>
-            <TextInput value={form.budget} onChange={(v) => onChange({ budget: v })} inputMode="decimal" />
+          <Field label="الميزانية / قيمة التعاقد (ج.م)" error={errors.budget}>
+            <NumberInput value={form.budget} onChange={(v) => onChange({ budget: v })} allowDecimals group placeholder="1,500,000" />
           </Field>
           <Field label="ألوان يفضلها العميل (أكواد مفصولة بمسافة)" error={errors.favoriteColors} wide>
             <TextInput value={form.favoriteColors} onChange={(v) => onChange({ favoriteColors: v })} dir="ltr" placeholder="#C9A24B #2B2B2E" />
@@ -146,7 +160,7 @@ export default function ProjectDataTab({ form, errors, customers, customersError
         </div>
       </Card>
 
-      <AiPreferencesCard form={form} projectId={projectId} onApply={onChange} />
+      <AiPreferencesCard form={form} designProjectId={designProjectId} errorText={errors.clientNotes} onApply={onChange} />
     </div>
   );
 }

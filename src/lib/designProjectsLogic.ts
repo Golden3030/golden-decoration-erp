@@ -7,6 +7,7 @@ import {
 import { DESIGN_STYLES } from "./designStyles";
 
 export const COLOR_ENGINE_VERSION = 1;
+export const CLIENT_NOTES_MAX = 2000; // أقصى طول لملاحظات العميل (نفس قيد القاعدة)
 export const DESIGN_ROLES = ["admin", "owner", "manager", "engineer", "sales", "sales_manager"] as const;
 export const DESIGN_DELETE_ROLES = ["admin", "owner", "manager"] as const;
 
@@ -47,6 +48,7 @@ export interface DesignProjectRow {
   budget: number | null;
   keep_furniture: boolean;
   keep_furniture_notes: string | null;
+  client_notes: string | null;
   status: string;
   created_at: string;
   updated_at: string;
@@ -76,6 +78,7 @@ export interface DesignProjectForm {
   unitOrientation: string; windowsDirection: string; lightLevel: string; windowSize: string; needsSpaciousFeel: boolean;
   styleKey: string; anchorHex: string; favoriteColors: string; unwantedColors: string;
   luxuryLevel: string; budget: string; keepFurniture: boolean; keepFurnitureNotes: string;
+  projectId: string; clientNotes: string;
 }
 
 export function emptyForm(): DesignProjectForm {
@@ -86,6 +89,7 @@ export function emptyForm(): DesignProjectForm {
     unitOrientation: "", windowsDirection: "", lightLevel: "", windowSize: "", needsSpaciousFeel: false,
     styleKey: "", anchorHex: "", favoriteColors: "", unwantedColors: "",
     luxuryLevel: "", budget: "", keepFurniture: false, keepFurnitureNotes: "",
+    projectId: "", clientNotes: "",
   };
 }
 
@@ -157,6 +161,7 @@ export function validateForm(f: DesignProjectForm): FormErrors {
   if (f.unitOrientation.trim().length > 50) e.unitOrientation = "الحقل طويل (الحد الأقصى 50 حرف).";
   if (f.windowsDirection.trim().length > 50) e.windowsDirection = "الحقل طويل (الحد الأقصى 50 حرف).";
   if (f.keepFurnitureNotes.trim().length > 1000) e.keepFurnitureNotes = "الملاحظات طويلة (الحد الأقصى 1000 حرف).";
+  if (f.clientNotes.trim().length > CLIENT_NOTES_MAX) e.clientNotes = `ملاحظات العميل طويلة (الحد الأقصى ${CLIENT_NOTES_MAX} حرف).`;
 
   if (f.anchorHex.trim() && !normalizeHex(f.anchorHex)) e.anchorHex = "كود اللون غير صحيح (مثال: #D8C8B0).";
   for (const [key, label] of [["favoriteColors", "الألوان المفضلة"], ["unwantedColors", "الألوان غير المرغوبة"]] as const) {
@@ -176,6 +181,7 @@ export function formToPayload(f: DesignProjectForm) {
   const num = (s: string) => parseNumberInput(s).value;
   return {
     customer_id: txt(f.customerId),
+    project_id: txt(f.projectId),
     title: f.title.trim(),
     client_name: txt(f.clientName),
     client_phone: txt(f.clientPhone),
@@ -200,6 +206,7 @@ export function formToPayload(f: DesignProjectForm) {
     budget: num(f.budget),
     keep_furniture: f.keepFurniture,
     keep_furniture_notes: txt(f.keepFurnitureNotes),
+    client_notes: txt(f.clientNotes),
   };
 }
 
@@ -217,6 +224,7 @@ export function rowToForm(r: DesignProjectRow): DesignProjectForm {
     styleKey: s(r.style_key), anchorHex: s(r.anchor_hex),
     favoriteColors: (r.favorite_colors ?? []).join(" "), unwantedColors: (r.unwanted_colors ?? []).join(" "),
     luxuryLevel: s(r.luxury_level), budget: n(r.budget), keepFurniture: r.keep_furniture, keepFurnitureNotes: s(r.keep_furniture_notes),
+    projectId: s(r.project_id), clientNotes: s(r.client_notes),
   };
 }
 
@@ -251,10 +259,12 @@ export function proposalsToInsertRows(designProjectId: string, result: AdvisorRe
 
 // ---------- ترجمة أخطاء قاعدة البيانات لرسالة عربي واضحة ----------
 export function mapDbErrorMessage(err: { code?: string; message?: string } | null | undefined, messages: {
-  tablesMissing: string; forbidden: string; invalidValue: string; duplicate: string; generic: string;
+  tablesMissing: string; columnMissing: string; forbidden: string; invalidValue: string; duplicate: string; generic: string;
 }): string {
   const code = err?.code ?? "";
   const msg = (err?.message ?? "").toLowerCase();
+  // عمود ناقص (كود اتنشر قبل SQL الدفعة): لازم يتفحص قبل "جدول ناقص" لأن رسالة Postgres فيها does not exist برضه
+  if (code === "42703" || code === "PGRST204" || (msg.includes("column") && (msg.includes("does not exist") || msg.includes("could not find")))) return messages.columnMissing;
   if (code === "42P01" || code === "PGRST205" || msg.includes("does not exist") || msg.includes("could not find the table")) return messages.tablesMissing;
   if (code === "42501" || msg.includes("row-level security") || msg.includes("permission denied")) return messages.forbidden;
   if (code === "23514" || code === "22P02" || code === "22003" || code === "23502") return messages.invalidValue;

@@ -18,7 +18,8 @@ import { AI_PREFS, ERRORS, LUXURY_LEVEL_LABELS } from "@/lib/designerLabels";
 
 interface Props {
   form: DesignProjectForm;
-  projectId: string | null;
+  designProjectId: string | null;
+  errorText?: string;
   onApply: (patch: Partial<DesignProjectForm>) => void;
 }
 
@@ -30,8 +31,8 @@ function valueText(f: SuggestionField, s: ColorPreferenceSuggestion): string | n
   return null;
 }
 
-export default function AiPreferencesCard({ form, projectId, onApply }: Props) {
-  const [notes, setNotes] = useState("");
+export default function AiPreferencesCard({ form, designProjectId, errorText, onApply }: Props) {
+  const notes = form.clientNotes; // الملاحظات جزء من بيانات المشروع وبتتحفظ معاه
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<ColorPreferenceSuggestion | null>(null);
@@ -44,7 +45,7 @@ export default function AiPreferencesCard({ form, projectId, onApply }: Props) {
     setError(null);
     setApplied(false);
     try {
-      const res = await requestColorPreferences(notes.trim(), projectId);
+      const res = await requestColorPreferences(notes.trim(), designProjectId);
       setSuggestion(res.suggestion);
       setSelected(suggestedFields(res.suggestion));
       setRemaining(res.usage.remainingToday);
@@ -72,12 +73,13 @@ export default function AiPreferencesCard({ form, projectId, onApply }: Props) {
     <Card title={AI_PREFS.title} hint={AI_PREFS.hint}>
       <textarea
         value={notes}
-        onChange={(e) => setNotes(e.target.value.slice(0, COLOR_PREFS_MAX_NOTES))}
+        onChange={(e) => onApply({ clientNotes: e.target.value.slice(0, COLOR_PREFS_MAX_NOTES) })}
         rows={4}
         placeholder={AI_PREFS.placeholder}
         className={INPUT_CLASS.replace("h-11", "min-h-24") + " py-2"}
         aria-label={AI_PREFS.title}
       />
+      {errorText && <p className="text-[11px] font-bold text-rose-400">{errorText}</p>}
       <div className="flex items-center justify-between text-[10px] text-gray-500">
         <span dir="ltr">{AI_PREFS.counter(notes.length, COLOR_PREFS_MAX_NOTES)}</span>
         {remaining !== null && <span>{AI_PREFS.remaining(remaining)}</span>}

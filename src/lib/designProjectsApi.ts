@@ -7,6 +7,7 @@ import {
   type DesignProjectRow, type FavoriteColorRow, type ProposalRow, type formToPayload,
 } from "./designProjectsLogic";
 import { ERRORS } from "./designerLabels";
+import type { LinkedProject } from "./designAutofill";
 
 export class DesignApiError extends Error {}
 
@@ -93,6 +94,18 @@ export async function listCustomersForLink(role: string, userId: string): Promis
   const { data, error } = await q;
   if (error) fail(error);
   return (data ?? []) as CustomerOption[];
+}
+
+// مشاريع العميل المسجلة في النظام (لتعبئة بيانات الوحدة تلقائياً). الصلاحيات بتتحكم فيها قاعدة البيانات
+export async function listCustomerProjects(customerId: string): Promise<LinkedProject[]> {
+  const { data, error } = await supabase
+    .from("projects")
+    .select("id, project_name, unit_type, area, rooms_count, bathrooms_count, kitchens_count, receptions_count, finishing_level, contract_value")
+    .eq("customer_id", customerId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) fail(error);
+  return (data ?? []) as LinkedProject[];
 }
 
 export async function getCurrentUserRole(): Promise<{ id: string; role: string } | null> {

@@ -4,9 +4,9 @@
 // كود بحت بدون اتصال بأي خدمة، فيتاختبر بحسابات يدوية.
 import { normalizeHex } from "./colorAdvisor";
 import { DESIGN_STYLES } from "./designStyles";
-import { parseColorList, type DesignProjectForm } from "./designProjectsLogic";
+import { CLIENT_NOTES_MAX, parseColorList, type DesignProjectForm } from "./designProjectsLogic";
 
-export const COLOR_PREFS_MAX_NOTES = 2000; // أقصى طول لملاحظات العميل (حرف)
+export const COLOR_PREFS_MAX_NOTES = CLIENT_NOTES_MAX; // أقصى طول لملاحظات العميل (حرف): نفس حد القاعدة
 export const COLOR_PREFS_DAILY_LIMIT = 30; // أقصى عدد طلبات لكل مستخدم في 24 ساعة
 export const COLOR_PREFS_MAX_COLORS = 6;
 export const COLOR_PREFS_ACTION = "ai_color_preferences"; // اسم العملية في سجل التدقيق (لحساب الحد اليومي والتكلفة)

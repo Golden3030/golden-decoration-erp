@@ -3,6 +3,7 @@
 // حقول إدخال موحدة لوحدة Golden AI Designer (RTL، كحلي وذهبي، بنفس مقاسات حقول النظام).
 import type { ReactNode } from "react";
 import { normalizeHex } from "@/lib/colorAdvisor";
+import { formatGrouped, normalizeNumberTyping } from "@/lib/numberFormat";
 
 export const INPUT_CLASS =
   "w-full h-11 rounded-xl bg-[#020B1C] border border-[#243556] text-[#F0E6D2] px-3 text-xs font-bold outline-none focus:border-[#D4AF37] transition-all placeholder-gray-600 disabled:opacity-50";
@@ -42,6 +43,24 @@ export function TextInput(props: {
       dir={props.dir}
       maxLength={props.maxLength}
       className={INPUT_CLASS}
+    />
+  );
+}
+
+// حقل رقمي: الرقم في النص وبشكل ثابت من اليسار لليمين، مع فاصل الآلاف (اختياري). القيمة المخزنة رقم خام بدون فواصل
+export function NumberInput(props: {
+  value: string; onChange: (v: string) => void; allowDecimals?: boolean; group?: boolean; placeholder?: string;
+}) {
+  const shown = props.group ? formatGrouped(props.value) : props.value;
+  return (
+    <input
+      type="text"
+      inputMode={props.allowDecimals ? "decimal" : "numeric"}
+      dir="ltr"
+      value={shown}
+      onChange={(e) => props.onChange(normalizeNumberTyping(e.target.value, !!props.allowDecimals).slice(0, 15))}
+      placeholder={props.placeholder}
+      className={INPUT_CLASS + " text-center"}
     />
   );
 }

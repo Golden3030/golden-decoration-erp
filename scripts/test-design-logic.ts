@@ -47,6 +47,7 @@ const bad = { ...emptyForm(), title: "x", areaM2: "0", roomsCount: "3.5", ceilin
 eq("invalid form: error fields", Object.keys(validateForm(bad)).sort(), ["anchorHex", "areaM2", "budget", "ceilingHeightM", "roomsCount", "unwantedColors"]);
 truthy("unwanted error mentions the bad code", (validateForm(bad).unwantedColors ?? "").includes("red"));
 eq("area 5000 ok / 5001 bad", [validateForm({ ...ok, areaM2: "5000" }).areaM2, validateForm({ ...ok, areaM2: "5001" }).areaM2 === undefined], [undefined, false]);
+eq("notes 2000 ok / 2001 rejected", [validateForm({ ...ok, clientNotes: "x".repeat(2000) }).clientNotes, validateForm({ ...ok, clientNotes: "x".repeat(2001) }).clientNotes === undefined], [undefined, false]);
 eq("11 unwanted colors rejected", Object.keys(validateForm({ ...ok, unwantedColors: "#111111 #222222 #333333 #444444 #555555 #666666 #777777 #888888 #999999 #AAAAAA #BBBBBB" })), ["unwantedColors"]);
 
 // ---- فورم → payload → صف → فورم ----
@@ -56,21 +57,23 @@ eq("payload unwanted", payload.unwanted_colors, ["#8B4513", "#FFFFFF"]);
 eq("payload numbers", [payload.area_m2, payload.rooms_count, payload.ceiling_height_m, payload.budget], [120, 3, 3.2, 1500000]);
 eq("payload empties are null", [payload.customer_id, payload.client_name, payload.unit_type, payload.style_key, payload.kitchens_count], [null, null, null, null, null]);
 eq("payload favorite empty array", payload.favorite_colors, []);
+eq("payload project link and notes empty → null", [payload.project_id, payload.client_notes], [null, null]);
+eq("payload notes trimmed", formToPayload({ ...ok, clientNotes: "  عايز بيج  " }).client_notes, "عايز بيج");
 const row: DesignProjectRow = {
-  id: "p1", customer_id: "c1", project_id: null, created_by: "u1", title: "فيلا", client_name: "أحمد", client_phone: "0100",
+  id: "p1", customer_id: "c1", project_id: "pr1", created_by: "u1", title: "فيلا", client_name: "أحمد", client_phone: "0100",
   unit_type: "villa", area_m2: 300.5, rooms_count: 4, bathrooms_count: 3, kitchens_count: 1, receptions_count: 2, ceiling_height_m: 3.4,
   unit_condition: "plastered", unit_orientation: "بحري", windows_direction: null, light_level: "dim", window_size: "small",
   needs_spacious_feel: true, style_key: "scandinavian", anchor_element: "floor", anchor_hex: ANCHOR,
   favorite_colors: ["#C9A24B"], unwanted_colors: ["#8B4513", "#FFFFFF"], luxury_level: "luxury", budget: 2500000,
-  keep_furniture: true, keep_furniture_notes: "الأنتريه", status: "draft", created_at: "2026-12-12", updated_at: "2026-12-12",
+  keep_furniture: true, keep_furniture_notes: "الأنتريه", client_notes: "عايزين جو هادي ومريح", status: "draft", created_at: "2026-12-12", updated_at: "2026-12-12",
 };
 const back = formToPayload(rowToForm(row));
 eq("row → form → payload round trip", back, {
-  customer_id: "c1", title: "فيلا", client_name: "أحمد", client_phone: "0100", unit_type: "villa", area_m2: 300.5, rooms_count: 4,
+  customer_id: "c1", project_id: "pr1", title: "فيلا", client_name: "أحمد", client_phone: "0100", unit_type: "villa", area_m2: 300.5, rooms_count: 4,
   bathrooms_count: 3, kitchens_count: 1, receptions_count: 2, ceiling_height_m: 3.4, unit_condition: "plastered",
   unit_orientation: "بحري", windows_direction: null, light_level: "dim", window_size: "small", needs_spacious_feel: true,
   style_key: "scandinavian", anchor_hex: ANCHOR, favorite_colors: ["#C9A24B"], unwanted_colors: ["#8B4513", "#FFFFFF"],
-  luxury_level: "luxury", budget: 2500000, keep_furniture: true, keep_furniture_notes: "الأنتريه",
+  luxury_level: "luxury", budget: 2500000, keep_furniture: true, keep_furniture_notes: "الأنتريه", client_notes: "عايزين جو هادي ومريح",
 });
 
 // ---- مدخلات المحرك من الصف ----
@@ -89,6 +92,9 @@ eq("insert rows: generated == colors, not approved", rows.every((r) => JSON.stri
 // ---- أخطاء القاعدة والصلاحيات ----
 eq("db error: missing table", mapDbErrorMessage({ code: "42P01" }, ERRORS), ERRORS.tablesMissing);
 eq("db error: PostgREST missing table", mapDbErrorMessage({ code: "PGRST205", message: "Could not find the table 'public.design_projects'" }, ERRORS), ERRORS.tablesMissing);
+eq("db error: missing column (PostgREST)", mapDbErrorMessage({ code: "PGRST204", message: "Could not find the 'client_notes' column of 'design_projects' in the schema cache" }, ERRORS), ERRORS.columnMissing);
+eq("db error: missing column (Postgres)", mapDbErrorMessage({ code: "42703", message: "column design_projects.client_notes does not exist" }, ERRORS), ERRORS.columnMissing);
+eq("db error: missing table by message only", mapDbErrorMessage({ message: "relation \"design_projects\" does not exist" }, ERRORS), ERRORS.tablesMissing);
 eq("db error: rls", mapDbErrorMessage({ code: "42501", message: "new row violates row-level security policy" }, ERRORS), ERRORS.forbidden);
 eq("db error: check", mapDbErrorMessage({ code: "23514" }, ERRORS), ERRORS.invalidValue);
 eq("db error: duplicate", mapDbErrorMessage({ code: "23505" }, ERRORS), ERRORS.duplicate);

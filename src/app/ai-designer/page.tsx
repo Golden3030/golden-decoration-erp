@@ -1,7 +1,7 @@
 "use client";
 
 // Golden AI Designer: مستشار الألوان والتصميم الداخلي (المرحلة الأولى: بيانات المشروع، الطراز، الألوان).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Palette, Plus, Save, Trash2 } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
@@ -12,9 +12,10 @@ import StyleTab from "@/components/ai-designer/StyleTab";
 import ColorsTab from "@/components/ai-designer/ColorsTab";
 import { Card, Swatch } from "@/components/ai-designer/fields";
 import {
-  DesignApiError, createDesignProject, deleteDesignProject, getCurrentUserRole, listCustomersForLink, listDesignProjects,
-  updateDesignProject, type CustomerOption,
+  DesignApiError, createDesignProject, deleteDesignProject, getCurrentUserRole, listCustomerProjects, listCustomersForLink,
+  listDesignProjects, updateDesignProject, type CustomerOption,
 } from "@/lib/designProjectsApi";
+import { customerToFormPatch, projectToFormPatch, type AutoFillMap, type LinkedProject } from "@/lib/designAutofill";
 import {
   canDeleteDesign, canUseDesigner, emptyForm, formToPayload, rowToForm, validateForm,
   type DesignProjectForm, type DesignProjectRow, type FormErrors,
@@ -54,6 +55,15 @@ export default function AiDesignerPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [customersError, setCustomersError] = useState<string | null>(null);
+  const [customerProjects, setCustomerProjects] = useState<LinkedProject[]>([]);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
+  const [autoFillNote, setAutoFillNote] = useState<string | null>(null);
+  // آخر قيم اتعبّت تلقائياً (عشان ما نكتبش فوق اللي المستخدم كتبه بنفسه)
+  const autoFilledRef = useRef<AutoFillMap>({});
+  const formRef = useRef<DesignProjectForm>(form);
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
 
   const dirty = useMemo(
     () => JSON.stringify(form) !== JSON.stringify(saved ? rowToForm(saved) : emptyForm()),
@@ -91,7 +101,13 @@ export default function AiDesignerPage() {
     setNotice(null);
     setConfirmLeave(false);
     setTab("data");
+    setAutoFillNote(null);
+    setProjectsError(null);
+    setCustomerProjects([]);
+    autoFilledRef.current = {};
+    formRef.current = row ? rowToForm(row) : emptyForm();
     setEditing(true);
+    if (row?.customer_id) void loadCustomerProjects(row.customer_id);
     if (me) {
       try {
         setCustomers(await listCustomersForLink(me.role, me.id));
@@ -144,6 +160,55 @@ export default function AiDesignerPage() {
   }
 
   const patchForm = (patch: Partial<DesignProjectForm>) => setForm((f) => ({ ...f, ...patch }));
+
+  async function loadCustomerProjects(customerId: string): Promise<LinkedProject[]> {
+    try {
+      const list = await listCustomerProjects(customerId);
+      setCustomerProjects(list);
+      setProjectsError(null);
+      return list;
+    } catch (e) {
+      setCustomerProjects([]);
+      setProjectsError(errMsg(e));
+      return [];
+    }
+  }
+
+  // تطبيق بيانات مشروع العميل على الفورم (الحقول الفاضية أو المتعبّية تلقائياً بس)
+  function applyLinkedProject(p: LinkedProject, base: DesignProjectForm) {
+    const r = projectToFormPatch(p, base, autoFilledRef.current);
+    autoFilledRef.current = r.auto;
+    patchForm({ projectId: p.id, ...r.patch });
+    setAutoFillNote(`اتعبّت بيانات الوحدة من مشروع «${p.project_name || "بدون اسم"}». راجعها قبل الحفظ.`);
+  }
+
+  async function onCustomerChange(customerId: string) {
+    setAutoFillNote(null);
+    const base: DesignProjectForm = { ...formRef.current, customerId, projectId: "" };
+    const customer = customers.find((c) => c.id === customerId);
+    if (customer) {
+      const r = customerToFormPatch(customer, base, autoFilledRef.current);
+      autoFilledRef.current = r.auto;
+      Object.assign(base, r.patch);
+    }
+    patchForm({ customerId, projectId: "", clientName: base.clientName, clientPhone: base.clientPhone });
+    if (!customerId) {
+      setCustomerProjects([]);
+      return;
+    }
+    const list = await loadCustomerProjects(customerId);
+    if (list.length === 1) applyLinkedProject(list[0], { ...formRef.current, ...base, projectId: "" });
+  }
+
+  function onProjectChange(projectId: string) {
+    if (!projectId) {
+      patchForm({ projectId: "" });
+      setAutoFillNote(null);
+      return;
+    }
+    const p = customerProjects.find((x) => x.id === projectId);
+    if (p) applyLinkedProject(p, formRef.current);
+  }
 
   // ---------- الهيكل العام ----------
   const shell = (children: React.ReactNode) => (
@@ -265,7 +330,12 @@ export default function AiDesignerPage() {
           errors={errors}
           customers={customers}
           customersError={customersError}
-          projectId={saved?.id ?? null}
+          customerProjects={customerProjects}
+          projectsError={projectsError}
+          autoFillNote={autoFillNote}
+          designProjectId={saved?.id ?? null}
+          onCustomerChange={onCustomerChange}
+          onProjectChange={onProjectChange}
           onChange={patchForm}
         />
       )}
