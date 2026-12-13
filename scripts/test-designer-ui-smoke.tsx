@@ -6,6 +6,9 @@ import { renderToString } from "react-dom/server";
 import ProjectDataTab from "../src/components/ai-designer/ProjectDataTab";
 import StyleTab from "../src/components/ai-designer/StyleTab";
 import ColorsTab from "../src/components/ai-designer/ColorsTab";
+import MaterialsTab, { PaintElementCard } from "../src/components/ai-designer/MaterialsTab";
+import { findNearestColors } from "../src/lib/colorMatch";
+import type { PaintColorRow } from "../src/lib/paintCatalog";
 import { emptyForm, type DesignProjectRow } from "../src/lib/designProjectsLogic";
 import { DESIGN_STYLES } from "../src/lib/designStyles";
 
@@ -59,6 +62,31 @@ const project = {
 } satisfies DesignProjectRow;
 has("colors tab: no anchor → asks for the floor color", renderToString(<ColorsTab project={project} formDirty={false} onProposalsGenerated={() => {}} />), "حدد لون الأرضية");
 has("colors tab: with anchor → loading state first", renderToString(<ColorsTab project={{ ...project, anchor_hex: "#D8C8B0" }} formDirty={false} onProposalsGenerated={() => {}} />), "جاري التحميل");
+
+// ---- تبويب الخامات (دهانات) ----
+const paints: PaintColorRow[] = [
+  { id: "a", brand: "براند أ", product_line: "خط 1", color_code: "1001", color_name_ar: "بيج هادي", color_name_en: null, hex: "#E9E6E2", finish: "مطفي", notes: null, is_active: true },
+  { id: "b", brand: "براند ب", product_line: "", color_code: "2002", color_name_ar: null, color_name_en: "Gold", hex: "#C9A24B", finish: null, notes: null, is_active: true },
+];
+const cardHtml = renderToString(
+  <PaintElementCard
+    label="دهان الحوائط" elementLabel="الحوائط" targetHex="#E9E6E2" catalogEmpty={false} canManage={false}
+    matches={findNearestColors("#E9E6E2", paints, 3)}
+    selected={{ paint_id: "a", brand: "براند أ", product_line: "خط 1", color_code: "1001", color_name: "بيج هادي", hex: "#E9E6E2", delta_e: 0 }}
+    busy={false} onChoose={() => {}}
+  />
+);
+has("paint card: real catalog entries with code, name, finish and match quality", cardHtml, "دهان الحوائط", "براند أ", "1001", "بيج هادي", "مطفي", "مطابق تقريباً", "الدهان المختار", "مختار");
+has("paint card: far match shows a warning", renderToString(
+  <PaintElementCard label="دهان السقف" elementLabel="السقف" targetHex="#0000FF" catalogEmpty={false} canManage={false} matches={findNearestColors("#0000FF", paints, 1)} selected={undefined} busy={false} onChoose={() => {}} />
+), "مفيش لون قريب في الكتالوج", "بعيد");
+has("paint card: stale selection warns when the element color changed", renderToString(
+  <PaintElementCard label="دهان الحوائط" elementLabel="الحوائط" targetHex="#0000FF" catalogEmpty={false} canManage={false} matches={[]} selected={{ paint_id: "a", brand: "براند أ", product_line: "", color_code: "1001", color_name: "x", hex: "#E9E6E2", delta_e: 0 }} busy={false} onChoose={() => {}} />
+), "لون العنصر اتغيّر بعد الاختيار");
+has("paint card: empty catalog message for managers", renderToString(
+  <PaintElementCard label="دهان الحوائط" elementLabel="الحوائط" targetHex="#E9E6E2" catalogEmpty canManage matches={[]} selected={undefined} busy={false} onChoose={() => {}} />
+), "استورد ألوان الدهانات");
+has("materials tab: loading state first", renderToString(<MaterialsTab project={{ ...project, anchor_hex: "#D8C8B0" }} canManage={false} />), "جاري التحميل");
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

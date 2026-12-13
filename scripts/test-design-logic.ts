@@ -4,7 +4,7 @@ import { generateProposals, suggestAlternatives, validatePalette, hslToHex, ELEM
 import { colorNameAr } from "../src/lib/colorNames";
 import {
   parseNumberInput, parseColorList, validateForm, emptyForm, formToPayload, rowToForm, advisorInputFromRow,
-  proposalsToInsertRows, mapDbErrorMessage, canUseDesigner, canDeleteDesign, type DesignProjectRow,
+  proposalsToInsertRows, mapDbErrorMessage, canUseDesigner, canDeleteDesign, canManagePaintCatalog, type DesignProjectRow,
 } from "../src/lib/designProjectsLogic";
 import { DESIGN_STYLES } from "../src/lib/designStyles";
 import { ERRORS } from "../src/lib/designerLabels";
@@ -102,6 +102,8 @@ eq("db error: other", mapDbErrorMessage({ code: "XX000" }, ERRORS), ERRORS.gener
 eq("roles allowed", ["admin", "Owner", "manager", "engineer", "sales", "sales_manager"].map(canUseDesigner), [true, true, true, true, true, true]);
 eq("roles blocked", ["accountant", "procurement", "client", "", "factory_manager"].map(canUseDesigner), [false, false, false, false, false]);
 eq("delete roles", [canDeleteDesign("manager"), canDeleteDesign("engineer"), canDeleteDesign("sales")], [true, false, false]);
+eq("paint catalog management roles (match the RLS policies)", ["admin", "Owner", "manager", "engineer", "sales", "sales_manager", "client", ""].map(canManagePaintCatalog), [true, true, true, false, false, false, false, false]);
+eq("regenerate clears chosen materials", rows.every((r) => JSON.stringify(r.materials) === "{}"), true);
 
 // ---- بدائل الألوان ----
 const eco = result.proposals[0].colors;

@@ -68,7 +68,7 @@ export const ANCHOR_LIGHTNESS_LABELS: Record<AnchorLightness, string> = { light:
 
 export const ERRORS = {
   tablesMissing: "جداول مستشار التصميم لسه ماتنشأتش في قاعدة البيانات. نفّذ ملف SQL الدفعة 45 الأول.",
-  columnMissing: "في عمود جديد لسه ماتضافش في قاعدة البيانات. نفّذ ملف SQL الدفعة 48 الأول.",
+  columnMissing: "قاعدة البيانات محتاجة تحديث (جدول أو عمود جديد). نفّذ ملفات SQL الدفعتين 48 و49 الأول.",
   forbidden: "مفيش صلاحية للعملية دي.",
   invalidValue: "قيمة غير صالحة في البيانات المدخلة.",
   duplicate: "العنصر ده موجود بالفعل.",
@@ -99,4 +99,34 @@ export const AI_PREFS = {
   },
   remaining: (n: number) => `متبقي لك ${n} طلب النهارده.`,
   counter: (n: number, max: number) => `${n} / ${max}`,
+} as const;
+
+// خامات الدهانات (تبويب الخامات)
+export const PAINT_LABELS = {
+  matchQuality: { exact: "مطابق تقريباً", very_close: "قريب جداً", close: "قريب", far: "بعيد" },
+  elements: { walls: "دهان الحوائط", feature: "دهان حايط التميّز", ceiling: "دهان السقف" },
+  screenDisclaimer: "لون الدهان على الشاشة تقريبي. راجع كرت الألوان الفعلي من الشركة قبل الاعتماد.",
+  needProposals: "ولّد المقترحات من تبويب «الألوان» الأول، وبعدها يظهر هنا أقرب دهانات من الكتالوج.",
+  emptyCatalog: "كتالوج الدهانات فاضي. لازم الإدارة تستورد ألوان الدهانات الحقيقية الأول.",
+  emptyCatalogManage: "استورد ألوان الدهانات من القسم اللي تحت (من Excel أو CSV).",
+  farWarning: "مفيش لون قريب في الكتالوج، ده أقرب لون متاح وبيختلف بوضوح.",
+  notInCatalog: "غير متوفر في الكتالوج",
+  chosen: "الدهان المختار",
+  choose: "اختيار",
+  chosenMark: "مختار",
+  clear: "إلغاء الاختيار",
+  staleWarning: "لون العنصر اتغيّر بعد الاختيار، راجع الاختيار.",
+  importTitle: "استيراد ألوان الدهانات (للإدارة)",
+  importHint: "الصق الصفوف المنسوخة من Excel أو اختار ملف CSV. الأعمدة المطلوبة: brand (الشركة) و color_code (كود اللون) و hex (اللون على الشاشة). الباقي اختياري. الصف المكرر (نفس الشركة والمنتج والكود) بيتحدّث بدل ما يتكرر.",
+  templateTitle: "عناوين الأعمدة المقترحة",
+  check: "فحص الملف",
+  doImport: (n: number) => `استيراد ${n} لون`,
+  importing: "جاري الاستيراد...",
+  imported: (n: number) => `تم استيراد ${n} لون.`,
+  catalogTitle: "كتالوج الدهانات",
+  count: (n: number) => `${n} لون`,
+  search: "ابحث بالشركة أو الكود أو الاسم",
+  delete: "حذف",
+  confirmDelete: "تأكيد الحذف",
+  cancel: "إلغاء",
 } as const;

@@ -10,6 +10,7 @@ import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import ProjectDataTab from "@/components/ai-designer/ProjectDataTab";
 import StyleTab from "@/components/ai-designer/StyleTab";
 import ColorsTab from "@/components/ai-designer/ColorsTab";
+import MaterialsTab from "@/components/ai-designer/MaterialsTab";
 import { Card, Swatch } from "@/components/ai-designer/fields";
 import {
   DesignApiError, createDesignProject, deleteDesignProject, getCurrentUserRole, listCustomerProjects, listCustomersForLink,
@@ -17,7 +18,7 @@ import {
 } from "@/lib/designProjectsApi";
 import { customerToFormPatch, projectToFormPatch, type AutoFillMap, type LinkedProject } from "@/lib/designAutofill";
 import {
-  canDeleteDesign, canUseDesigner, emptyForm, formToPayload, rowToForm, validateForm,
+  canDeleteDesign, canManagePaintCatalog, canUseDesigner, emptyForm, formToPayload, rowToForm, validateForm,
   type DesignProjectForm, type DesignProjectRow, type FormErrors,
 } from "@/lib/designProjectsLogic";
 import { ERRORS, STATUS_LABELS } from "@/lib/designerLabels";
@@ -29,7 +30,7 @@ const TABS = [
   { key: "style" as const, label: "الطراز" },
   { key: "colors" as const, label: "الألوان" },
   { key: "rooms" as const, label: "الغرف", disabled: true },
-  { key: "materials" as const, label: "الخامات", disabled: true },
+  { key: "materials" as const, label: "الخامات" },
   { key: "preview" as const, label: "المعاينة", disabled: true },
   { key: "comparison" as const, label: "المقارنة", disabled: true },
   { key: "report" as const, label: "التقرير", disabled: true },
@@ -350,6 +351,15 @@ export default function AiDesignerPage() {
         ) : (
           <Card title="الألوان">
             <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول (اسم المشروع ولون الأرضية على الأقل)، وبعدها تقدر تولّد المقترحات.</p>
+          </Card>
+        ))}
+
+      {tab === "materials" &&
+        (saved ? (
+          <MaterialsTab project={saved} canManage={canManagePaintCatalog(me.role)} />
+        ) : (
+          <Card title="الخامات">
+            <p className="text-xs text-[#F0E6D2]">احفظ المشروع وولّد المقترحات الأول، وبعدها تقدر تختار الدهانات من الكتالوج.</p>
           </Card>
         ))}
 

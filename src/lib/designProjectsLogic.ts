@@ -5,14 +5,20 @@ import {
   type StyleId, type TierId, type Violation, type HarmonyId,
 } from "./colorAdvisor";
 import { DESIGN_STYLES } from "./designStyles";
+import type { MaterialsMap } from "./paintCatalog";
 
 export const COLOR_ENGINE_VERSION = 1;
 export const CLIENT_NOTES_MAX = 2000; // أقصى طول لملاحظات العميل (نفس قيد القاعدة)
 export const DESIGN_ROLES = ["admin", "owner", "manager", "engineer", "sales", "sales_manager"] as const;
 export const DESIGN_DELETE_ROLES = ["admin", "owner", "manager"] as const;
+// إدارة كتالوج الدهانات (استيراد وحذف): نفس أدوار الحذف، وبتطابق سياسات RLS في SQL الدفعة 49
+export const CATALOG_MANAGE_ROLES = DESIGN_DELETE_ROLES;
 
 export function canUseDesigner(role: string): boolean {
   return (DESIGN_ROLES as readonly string[]).includes(String(role || "").toLowerCase());
+}
+export function canManagePaintCatalog(role: string): boolean {
+  return (CATALOG_MANAGE_ROLES as readonly string[]).includes(String(role || "").toLowerCase());
 }
 export function canDeleteDesign(role: string): boolean {
   return (DESIGN_DELETE_ROLES as readonly string[]).includes(String(role || "").toLowerCase());
@@ -65,6 +71,7 @@ export interface ProposalRow {
   violations: Violation[];
   engine_version: number;
   is_approved: boolean;
+  materials: MaterialsMap; // الدهانات المختارة من الكتالوج لكل عنصر
   updated_at: string;
 }
 
@@ -254,6 +261,7 @@ export function proposalsToInsertRows(designProjectId: string, result: AdvisorRe
     violations: p.violations,
     engine_version: COLOR_ENGINE_VERSION,
     is_approved: false,
+    materials: {}, // إعادة التوليد بتغيّر الألوان، فالخامات المختارة قبلها بتتصفّر
   }));
 }
 
