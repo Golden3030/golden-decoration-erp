@@ -18,6 +18,27 @@ import { DesignApiError, listProposals } from "@/lib/designProjectsApi";
 import { deletePaintColor, importPaintColors, listPaintColors, updateProposalMaterials } from "@/lib/paintCatalogApi";
 import { ELEMENT_LABELS, ERRORS, PAINT_LABELS, TIER_LABELS } from "@/lib/designerLabels";
 
+const PAINT_IMPORT_MAX_FILE_BYTES = 3 * 1024 * 1024; // 3 ميجا (2000 صف بيكونوا أقل من 1 ميجا)
+
+// زرار اختيار ملف ظاهر (بنفس نمط باقي النظام: حقل الملف مخفي والزرار هو الـ label)
+export function FilePickButton({ label, onPick }: { label: string; onPick: (file: File | undefined) => void }) {
+  return (
+    <label className="flex items-center justify-center w-full h-11 rounded-xl border border-[#D4AF37]/60 text-[#D4AF37] text-xs font-bold cursor-pointer hover:bg-[#D4AF37]/10 transition-all">
+      {label}
+      <input
+        type="file"
+        accept=".csv,.txt,.tsv,text/csv,text/plain"
+        className="hidden"
+        onChange={(e) => {
+          const input = e.target;
+          onPick(input.files?.[0]);
+          input.value = ""; // عشان نفس الملف يتختار تاني لو اتعدّل
+        }}
+      />
+    </label>
+  );
+}
+
 const errMsg = (e: unknown) => (e instanceof DesignApiError ? e.message : ERRORS.generic);
 
 interface Props {
@@ -36,6 +57,7 @@ export default function MaterialsTab({ project, canManage }: Props) {
   const [importText, setImportText] = useState("");
   const [preview, setPreview] = useState<ImportResult | null>(null);
   const [importMsg, setImportMsg] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   // قائمة الكتالوج
   const [query, setQuery] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -80,9 +102,19 @@ export default function MaterialsTab({ project, canManage }: Props) {
 
   async function onFile(file: File | undefined) {
     if (!file) return;
-    setImportText(await file.text());
     setPreview(null);
     setImportMsg(null);
+    setError(null);
+    if (file.size > PAINT_IMPORT_MAX_FILE_BYTES) {
+      setError(PAINT_LABELS.fileTooBig);
+      return;
+    }
+    try {
+      setImportText(await file.text());
+      setFileName(file.name);
+    } catch {
+      setError(PAINT_LABELS.fileReadError);
+    }
   }
 
   async function runImport() {
@@ -175,7 +207,9 @@ export default function MaterialsTab({ project, canManage }: Props) {
             className={INPUT_CLASS.replace("h-11", "min-h-32") + " py-2 font-mono text-left"}
             aria-label={PAINT_LABELS.importTitle}
           />
-          <input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" onChange={(e) => onFile(e.target.files?.[0])} className="block w-full text-[11px] text-gray-300" />
+          <FilePickButton label={PAINT_LABELS.chooseFile} onPick={onFile} />
+          {fileName && <p className="text-[11px] text-gray-300">{PAINT_LABELS.fileChosen(fileName)}</p>}
+          <p className="text-[10px] text-gray-500">{PAINT_LABELS.excelHint}</p>
           <GoldButton size="fill" disabled={busy || importText.trim() === ""} onClick={() => setPreview(parsePaintImport(importText))}>
             {PAINT_LABELS.check}
           </GoldButton>

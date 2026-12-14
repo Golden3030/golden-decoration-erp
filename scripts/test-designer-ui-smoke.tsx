@@ -6,7 +6,7 @@ import { renderToString } from "react-dom/server";
 import ProjectDataTab from "../src/components/ai-designer/ProjectDataTab";
 import StyleTab from "../src/components/ai-designer/StyleTab";
 import ColorsTab from "../src/components/ai-designer/ColorsTab";
-import MaterialsTab, { PaintElementCard } from "../src/components/ai-designer/MaterialsTab";
+import MaterialsTab, { FilePickButton, PaintElementCard } from "../src/components/ai-designer/MaterialsTab";
 import { findNearestColors } from "../src/lib/colorMatch";
 import type { PaintColorRow } from "../src/lib/paintCatalog";
 import { emptyForm, type DesignProjectRow } from "../src/lib/designProjectsLogic";
@@ -86,6 +86,7 @@ has("paint card: stale selection warns when the element color changed", renderTo
 has("paint card: empty catalog message for managers", renderToString(
   <PaintElementCard label="دهان الحوائط" elementLabel="الحوائط" targetHex="#E9E6E2" catalogEmpty canManage matches={[]} selected={undefined} busy={false} onChoose={() => {}} />
 ), "استورد ألوان الدهانات");
+has("file pick button is a visible labeled control with a hidden file input", renderToString(<FilePickButton label="اختيار ملف CSV من الجهاز" onPick={() => {}} />), "اختيار ملف CSV من الجهاز", 'type="file"', "hidden", ".csv");
 has("materials tab: loading state first", renderToString(<MaterialsTab project={{ ...project, anchor_hex: "#D8C8B0" }} canManage={false} />), "جاري التحميل");
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
