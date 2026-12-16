@@ -7,6 +7,7 @@ import ProjectDataTab from "../src/components/ai-designer/ProjectDataTab";
 import StyleTab from "../src/components/ai-designer/StyleTab";
 import ColorsTab from "../src/components/ai-designer/ColorsTab";
 import MaterialsTab, { FilePickButton, PaintElementCard } from "../src/components/ai-designer/MaterialsTab";
+import RoomsTab, { ImagePick } from "../src/components/ai-designer/RoomsTab";
 import { findNearestColors } from "../src/lib/colorMatch";
 import type { PaintColorRow } from "../src/lib/paintCatalog";
 import { emptyForm, type DesignProjectRow } from "../src/lib/designProjectsLogic";
@@ -88,6 +89,11 @@ has("paint card: empty catalog message for managers", renderToString(
 ), "استورد ألوان الدهانات");
 has("file pick button is a visible labeled control with a hidden file input", renderToString(<FilePickButton label="اختيار ملف CSV من الجهاز" onPick={() => {}} />), "اختيار ملف CSV من الجهاز", 'type="file"', "hidden", ".csv");
 has("materials tab: loading state first", renderToString(<MaterialsTab project={{ ...project, anchor_hex: "#D8C8B0" }} canManage={false} />), "جاري التحميل");
+
+// ---- تبويب الغرف ----
+has("rooms tab: loading state first", renderToString(<RoomsTab project={{ ...project, anchor_hex: "#D8C8B0" }} />), "جاري التحميل");
+has("image pick: empty state offers upload", renderToString(<ImagePick label="شكل البلاطة (اختياري)" value={null} busy={false} onPick={() => {}} onClear={() => {}} />), "شكل البلاطة (اختياري)", "رفع", 'type="file"', "image/jpeg");
+has("image pick: chosen image shows name, change and delete", renderToString(<ImagePick label="شكل البلاطة (اختياري)" value={{ path: "design/p1/floor-u1.jpg", name: "tile.jpg" }} busy={false} onPick={() => {}} onClear={() => {}} />), "tile.jpg", "تغيير", "حذف الصورة", "/storage/v1/object/public/project-photos/design/p1/floor-u1.jpg");
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

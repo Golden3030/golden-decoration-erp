@@ -11,6 +11,7 @@ import ProjectDataTab from "@/components/ai-designer/ProjectDataTab";
 import StyleTab from "@/components/ai-designer/StyleTab";
 import ColorsTab from "@/components/ai-designer/ColorsTab";
 import MaterialsTab from "@/components/ai-designer/MaterialsTab";
+import RoomsTab from "@/components/ai-designer/RoomsTab";
 import { Card, Swatch } from "@/components/ai-designer/fields";
 import {
   DesignApiError, createDesignProject, deleteDesignProject, getCurrentUserRole, listCustomerProjects, listCustomersForLink,
@@ -29,7 +30,7 @@ const TABS = [
   { key: "data" as const, label: "بيانات المشروع" },
   { key: "style" as const, label: "الطراز" },
   { key: "colors" as const, label: "الألوان" },
-  { key: "rooms" as const, label: "الغرف", disabled: true },
+  { key: "rooms" as const, label: "الغرف" },
   { key: "materials" as const, label: "الخامات" },
   { key: "preview" as const, label: "المعاينة", disabled: true },
   { key: "comparison" as const, label: "المقارنة", disabled: true },
@@ -351,6 +352,15 @@ export default function AiDesignerPage() {
         ) : (
           <Card title="الألوان">
             <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول (اسم المشروع ولون الأرضية على الأقل)، وبعدها تقدر تولّد المقترحات.</p>
+          </Card>
+        ))}
+
+      {tab === "rooms" &&
+        (saved ? (
+          <RoomsTab project={saved} />
+        ) : (
+          <Card title="الغرف">
+            <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها تقدر تضيف الفراغات (الريسبشن وغيره) وتجهّز البرومت لكل اقتراح.</p>
           </Card>
         ))}
 

@@ -135,3 +135,34 @@ export const PAINT_LABELS = {
   confirmDelete: "تأكيد الحذف",
   cancel: "إلغاء",
 } as const;
+
+// تبويب «الغرف»: نموذج تصميم الفراغ ومولّد البرومت
+export const SPACE_LABELS = {
+  floorMaterial: { porcelain: "بورسلين", ceramic: "سيراميك" },
+  floorFinish: { glossy: "لامع", matte: "مط" },
+  ceilingType: {
+    flat_led_trough: "فلات + بروفايل ليد + بيت نور",
+    flat_only: "فلات فقط",
+    trough_only: "بيت نور فقط",
+    cornices: "كرانيش",
+    paint_only: "دهان فقط",
+  },
+  // وصف نوع السقف جوه البرومت
+  ceilingPrompt: {
+    flat_led_trough: "سقف فلات (جبس بورد مسطح) مع بروفايل ليد وبيت نور",
+    flat_only: "سقف فلات (جبس بورد مسطح) فقط بدون بيت نور",
+    trough_only: "بيت نور فقط بدون بروفايل ليد",
+    cornices: "كرانيش جبسية",
+    paint_only: "دهان فقط بدون جبس بورد",
+  },
+  furnitureSet: { modern_chic_dining: "انترية مودرن شيك + سفرة", corner_tv_unit: "ركنة + مكتبة تلفزيون", custom: "أخرى (اكتب الوصف)" },
+  paintSource: { proposal: "من مقترح الألوان والخامات", custom: "دهان تاني (اكتبه أو ارفع صورته)" },
+  attachmentLabels: { site: "صورة الموقع (التصميم الإنشائي)", sideSite: "صورة موقع إضافية للفراغ نفسه من زاوية تانية", paint: "عينة لون الدهان", floor: "شكل بلاطة الأرضية", ceiling: "تصميم السقف المطلوب", tv: "تصميم مكتبة التلفزيون" },
+  warnings: {
+    noSitePhoto: "ارفع صورة الموقع (التصميم الإنشائي) الأول، من غيرها الموديل هيخترع الفراغ.",
+    noDimensions: "اكتب طول وعرض الفراغ.",
+    noProposal: "مقترح الألوان لسه ماتولّدش، فألوان الأبواب والسقف والدهان من المقترح مش هتظهر. ولّده من تبويب «الألوان».",
+    noPaint: "الدهان مش محدد (اختار دهان من تبويب «الخامات» أو اكتبه هنا).",
+    noKelvin: "درجة الإضاءة مش محددة.",
+  },
+} as const;
