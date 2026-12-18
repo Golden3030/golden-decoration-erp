@@ -45,6 +45,7 @@ export interface SpaceRow {
   width_m: number | null;
   site_photos: unknown;
   briefs: unknown;
+  renders: unknown;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -162,4 +163,37 @@ export function spaceFormToPayload(f: SpaceForm) {
 
 export function spaceRowToForm(r: SpaceRow): SpaceForm {
   return { name: r.name, lengthM: r.length_m === null ? "" : String(r.length_m), widthM: r.width_m === null ? "" : String(r.width_m) };
+}
+
+// ---------- نتائج الصور (من Gemini) وحالة تأكيد المطابقة لكل اقتراح ----------
+export type RenderKind = "render" | "board"; // render = صورة واقعية فقط (اللوحة بتتركّب في البرنامج)، board = لوحة كاملة جاهزة من Gemini
+export interface RenderEntry {
+  image: ImageRef;
+  kind: RenderKind;
+  confirmed: boolean; // تأكيد المهندس إن الصورة مطابقة للتصميم الإنشائي
+  confirmed_at: string | null;
+  confirmed_by: string | null;
+}
+export type SpaceRenders = Partial<Record<TierId, RenderEntry>>;
+
+export function normalizeRenders(raw: unknown): SpaceRenders {
+  const out: SpaceRenders = {};
+  if (!raw || typeof raw !== "object") return out;
+  const o = raw as Record<string, unknown>;
+  for (const tier of ["economic_elegant", "modern_balanced", "luxury_premium"] as const) {
+    const e = o[tier];
+    if (!e || typeof e !== "object") continue;
+    const r = e as Record<string, unknown>;
+    const image = normalizeImageRef(r.image);
+    if (!image) continue;
+    const confirmed = r.confirmed === true;
+    out[tier] = {
+      image,
+      kind: r.kind === "board" ? "board" : "render",
+      confirmed,
+      confirmed_at: confirmed ? str(r.confirmed_at, 40) || null : null,
+      confirmed_by: confirmed ? str(r.confirmed_by, 64) || null : null,
+    };
+  }
+  return out;
 }

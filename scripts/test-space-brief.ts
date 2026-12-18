@@ -2,7 +2,7 @@
 // النص المتوقع للبرومت اتكتب بالإيد من التعليمات قبل التشغيل. القيم التجريبية (جوتن Breeze 0552) للاختبار فقط.
 import { buildRenderPrompt, formatDimensions, type PromptInput } from "../src/lib/renderPrompt";
 import {
-  KELVIN_MAX, MAX_SITE_PHOTOS, defaultBrief, normalizeBrief, normalizeBriefs, normalizeImageRef, normalizeSitePhotos,
+  KELVIN_MAX, MAX_SITE_PHOTOS, defaultBrief, normalizeBrief, normalizeBriefs, normalizeImageRef, normalizeRenders, normalizeSitePhotos,
   spaceFormToPayload, spaceRowToForm, validateBrief, validateSpaceForm, type SpaceBrief, type SpaceRow,
 } from "../src/lib/spaceBrief";
 import { SPACE_LABELS } from "../src/lib/designerLabels";
@@ -137,7 +137,7 @@ eq("long text rejected", Object.keys(validateBrief({ ...brief, floor: { ...brief
 eq("space form errors", validateSpaceForm({ name: " ", lengthM: "0", widthM: "abc" }), { name: "اسم الفراغ مطلوب (مثال: الريسبشن).", lengthM: "الطول لازم يكون رقم أكبر من صفر وحتى 100 متر.", widthM: "العرض لازم يكون رقم أكبر من صفر وحتى 100 متر." });
 eq("space form valid + payload (arabic digits)", [validateSpaceForm({ name: "الريسبشن", lengthM: "٦٫٥", widthM: "3.8" }), spaceFormToPayload({ name: " الريسبشن ", lengthM: "٦٫٥", widthM: "3.8" })], [{}, { name: "الريسبشن", length_m: 6.5, width_m: 3.8 }]);
 eq("dimensions optional", [validateSpaceForm({ name: "غرفة", lengthM: "", widthM: "" }), spaceFormToPayload({ name: "غرفة", lengthM: "", widthM: "" })], [{}, { name: "غرفة", length_m: null, width_m: null }]);
-const row: SpaceRow = { id: "s1", design_project_id: "p1", name: "الريسبشن", length_m: 6.5, width_m: null, site_photos: [], briefs: {}, created_by: "u", created_at: "", updated_at: "" };
+const row: SpaceRow = { id: "s1", design_project_id: "p1", name: "الريسبشن", length_m: 6.5, width_m: null, site_photos: [], briefs: {}, renders: {}, created_by: "u", created_at: "", updated_at: "" };
 eq("row to form", spaceRowToForm(row), { name: "الريسبشن", lengthM: "6.5", widthM: "" });
 
 // ---- رفع الصور (تحقق ومسارات) ----
@@ -150,6 +150,21 @@ eq("image path", buildImagePath("30000000-0000-0000-0000-0000000000a1", "floor",
 eq("image path strips unsafe characters", buildImagePath("../evil/x", "site", "image/png", "a/b..c"), "design/evilx/site-abc.png");
 eq("image path rejects unsupported type", (() => { try { buildImagePath("p", "site", "image/gif", "1"); return "no error"; } catch (e) { return (e as Error).message; } })(), "unsupported_image_type");
 eq("paths built here pass the stored-path check", normalizeImageRef({ path: buildImagePath("p1", "tv", "image/webp", "u1"), name: "n" })?.path, "design/p1/tv-u1.webp");
+
+// ---- نتائج الصور وتأكيد المطابقة ----
+const okImg = { path: "design/p1/render-u1.png", name: "r.png" };
+eq("renders: valid entry kept, confirmation data only when confirmed", normalizeRenders({
+  economic_elegant: { image: okImg, kind: "board", confirmed: true, confirmed_at: "2026-12-16T10:00:00Z", confirmed_by: "u1" },
+  modern_balanced: { image: okImg, kind: "weird", confirmed: false, confirmed_at: "2026-12-16T10:00:00Z", confirmed_by: "u1" },
+}), {
+  economic_elegant: { image: okImg, kind: "board", confirmed: true, confirmed_at: "2026-12-16T10:00:00Z", confirmed_by: "u1" },
+  modern_balanced: { image: okImg, kind: "render", confirmed: false, confirmed_at: null, confirmed_by: null },
+});
+eq("renders: entries without a valid image or unknown tiers are dropped", normalizeRenders({
+  economic_elegant: { image: { path: "../x.png" }, confirmed: true }, luxury_premium: "x", other: { image: okImg },
+}), {});
+eq("renders: confirmed must be strictly true", normalizeRenders({ economic_elegant: { image: okImg, confirmed: "true" } }).economic_elegant?.confirmed, false);
+eq("renders: bad input → empty", [normalizeRenders(null), normalizeRenders("x"), normalizeRenders([])], [{}, {}, {}]);
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

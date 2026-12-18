@@ -2,9 +2,9 @@
 // الاتصال بـ Supabase في designProjectsApi.ts. القيود هنا نفس قيود جداول الدفعة 45.
 import {
   normalizeHex, type AdvisorInput, type AdvisorResult, type Adjustment, type LightLevel, type PaletteHex,
-  type StyleId, type TierId, type Violation, type HarmonyId,
+type TierId, type Violation, type HarmonyId,
 } from "./colorAdvisor";
-import { DESIGN_STYLES } from "./designStyles";
+import { STYLE_LABEL_MAX, resolveStyle } from "./designStyles";
 import type { MaterialsMap } from "./paintCatalog";
 
 export const COLOR_ENGINE_VERSION = 1;
@@ -167,6 +167,7 @@ export function validateForm(f: DesignProjectForm): FormErrors {
 
   if (f.unitOrientation.trim().length > 50) e.unitOrientation = "الحقل طويل (الحد الأقصى 50 حرف).";
   if (f.windowsDirection.trim().length > 50) e.windowsDirection = "الحقل طويل (الحد الأقصى 50 حرف).";
+  if (f.styleKey.trim().length > STYLE_LABEL_MAX) e.styleKey = `اسم الطراز طويل (الحد الأقصى ${STYLE_LABEL_MAX} حرف).`;
   if (f.keepFurnitureNotes.trim().length > 1000) e.keepFurnitureNotes = "الملاحظات طويلة (الحد الأقصى 1000 حرف).";
   if (f.clientNotes.trim().length > CLIENT_NOTES_MAX) e.clientNotes = `ملاحظات العميل طويلة (الحد الأقصى ${CLIENT_NOTES_MAX} حرف).`;
 
@@ -239,11 +240,10 @@ export function rowToForm(r: DesignProjectRow): DesignProjectForm {
 
 export function advisorInputFromRow(r: DesignProjectRow): AdvisorInput | null {
   if (!r.anchor_hex) return null;
-  const style = DESIGN_STYLES.find((x) => x.key === r.style_key)?.key as StyleId | undefined;
   const light: LightLevel = r.light_level === "bright" || r.light_level === "dim" ? r.light_level : "normal";
   return {
     anchorHex: r.anchor_hex,
-    style: style ?? "modern",
+    style: resolveStyle(r.style_key).engineKey,
     light,
     needsSpaciousFeel: r.needs_spacious_feel,
     unwantedHexes: r.unwanted_colors ?? [],

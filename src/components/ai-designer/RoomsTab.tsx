@@ -15,7 +15,7 @@ import { designImageUrl, uploadDesignImage } from "@/lib/designImagesApi";
 import type { ImageKind } from "@/lib/designImages";
 import { createSpace, deleteSpace, listSpaces, updateSpace } from "@/lib/designSpacesApi";
 import { buildRenderPrompt, type PromptMode } from "@/lib/renderPrompt";
-import { findStyle } from "@/lib/designStyles";
+import { resolveStyle } from "@/lib/designStyles";
 import { ERRORS, SPACE_LABELS, TIER_LABELS } from "@/lib/designerLabels";
 import { colorNameAr } from "@/lib/colorNames";
 import {
@@ -173,7 +173,7 @@ export default function RoomsTab({ project }: Props) {
       brief: { ...briefs[tier], light_kelvin: parseKelvin(kelvins[tier]) },
       sitePhotos: photos,
       proposal: prop ? { colors: prop.colors, materials: prop.materials ?? {} } : null,
-      styleNameAr: findStyle(project.style_key)?.nameAr ?? null,
+      styleNameAr: resolveStyle(project.style_key).labelAr,
       mode,
     });
   }, [selectedId, proposals, tier, form, briefs, kelvins, photos, mode, project.style_key]);

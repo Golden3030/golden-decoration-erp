@@ -108,3 +108,15 @@ export const DESIGN_STYLES: DesignStyle[] = [
 export function findStyle(key: string | null | undefined): DesignStyle | undefined {
   return DESIGN_STYLES.find((s) => s.key === key);
 }
+
+export const STYLE_LABEL_MAX = 60; // أقصى طول لاسم طراز مكتوب بإيدك (نفس قيد القاعدة)
+
+// الطراز في المشروع بيتخزن كمفتاح من المكتبة (modern ...) أو كاسم حر تكتبه (مثل «مودرن شيك»).
+// engineKey: اللي بيستخدمه محرك الألوان (الاسم الحر بيرجع للمودرن)، labelAr: الاسم اللي بيظهر في البرومت واللوحة.
+export function resolveStyle(styleKey: string | null | undefined): { engineKey: StyleId; labelAr: string | null; isCustom: boolean } {
+  const t = String(styleKey ?? "").trim();
+  if (!t) return { engineKey: "modern", labelAr: null, isCustom: false };
+  const lib = DESIGN_STYLES.find((st) => st.key === t);
+  if (lib) return { engineKey: lib.key, labelAr: lib.nameAr, isCustom: false };
+  return { engineKey: "modern", labelAr: t.slice(0, STYLE_LABEL_MAX), isCustom: true };
+}

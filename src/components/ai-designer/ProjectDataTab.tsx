@@ -1,17 +1,21 @@
 "use client";
 
 // تبويب «بيانات المشروع»: بيانات الوحدة، لون الأرضية (نقطة البداية)، الإضاءة، وتفضيلات العميل.
+import { useState } from "react";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import AiPreferencesCard from "./AiPreferencesCard";
 import { Card, ColorField, Field, NumberInput, SelectInput, SwatchRow, TextInput, INPUT_CLASS } from "./fields";
 import { parseColorList, type DesignProjectForm, type FormErrors } from "@/lib/designProjectsLogic";
 import type { CustomerOption } from "@/lib/designProjectsApi";
 import type { LinkedProject } from "@/lib/designAutofill";
+import { DESIGN_STYLES, STYLE_LABEL_MAX } from "@/lib/designStyles";
 import {
   LIGHT_LEVEL_LABELS, LUXURY_LEVEL_LABELS, ORIENTATION_OPTIONS, UNIT_CONDITION_LABELS, UNIT_TYPE_LABELS, WINDOW_SIZE_LABELS,
 } from "@/lib/designerLabels";
 
 const toOptions = (m: Record<string, string>) => Object.entries(m).map(([value, label]) => ({ value, label }));
+const STYLE_CUSTOM = "__custom__";
+const STYLE_OPTIONS = [...DESIGN_STYLES.map((s) => ({ value: s.key as string, label: `${s.nameAr} (${s.nameEn})` })), { value: STYLE_CUSTOM, label: "طراز آخر (اكتب اسمه)" }];
 const ORIENTATIONS = ORIENTATION_OPTIONS.map((o) => ({ value: o, label: o }));
 
 interface Props {
@@ -32,6 +36,12 @@ export default function ProjectDataTab({
   form, errors, customers, customersError, customerProjects, projectsError, autoFillNote, designProjectId,
   onCustomerChange, onProjectChange, onChange,
 }: Props) {
+  // الطراز: مفتاح من المكتبة أو اسم حر (زي «مودرن شيك»). الاسم الحر بيظهر في البرومت واللوحة
+  const isLibraryStyle = DESIGN_STYLES.some((s) => s.key === form.styleKey);
+  const [customStyle, setCustomStyle] = useState(() => form.styleKey.trim() !== "" && !isLibraryStyle);
+  const styleIsCustom = customStyle && !isLibraryStyle;
+  const styleSelectValue = styleIsCustom ? STYLE_CUSTOM : isLibraryStyle ? form.styleKey : "";
+
   return (
     <div className="space-y-4">
       <Card title="بيانات المشروع" hint="الاسم مطلوب. باقي الحقول اختيارية ويمكن استكمالها لاحقاً.">
@@ -135,6 +145,20 @@ export default function ProjectDataTab({
           </Field>
           <Field label="الميزانية / قيمة التعاقد (ج.م)" error={errors.budget}>
             <NumberInput value={form.budget} onChange={(v) => onChange({ budget: v })} allowDecimals group placeholder="1,500,000" />
+          </Field>
+          <Field label="الطراز" error={errors.styleKey} wide>
+            <SelectInput
+              value={styleSelectValue}
+              options={STYLE_OPTIONS}
+              emptyLabel="غير محدد (مودرن)"
+              onChange={(v) => {
+                if (v === STYLE_CUSTOM) { setCustomStyle(true); if (isLibraryStyle) onChange({ styleKey: "" }); }
+                else { setCustomStyle(false); onChange({ styleKey: v }); }
+              }}
+            />
+            {styleIsCustom && (
+              <TextInput value={isLibraryStyle ? "" : form.styleKey} onChange={(v) => onChange({ styleKey: v })} maxLength={STYLE_LABEL_MAX} placeholder="مثال: مودرن شيك" />
+            )}
           </Field>
           <Field label="ألوان يفضلها العميل (أكواد مفصولة بمسافة)" error={errors.favoriteColors} wide>
             <TextInput value={form.favoriteColors} onChange={(v) => onChange({ favoriteColors: v })} dir="ltr" placeholder="#C9A24B #2B2B2E" />

@@ -12,6 +12,7 @@ import {
   validatePalette, type ElementId, type PaletteHex, type TierId,
 } from "@/lib/colorAdvisor";
 import { colorNameAr } from "@/lib/colorNames";
+import { resolveStyle } from "@/lib/designStyles";
 import { advisorInputFromRow, type DesignProjectRow, type FavoriteColorRow, type ProposalRow } from "@/lib/designProjectsLogic";
 import {
   DesignApiError, addFavorite, listFavorites, listProposals, removeFavorite, saveGeneratedProposals, updateProposalColors,
@@ -149,7 +150,8 @@ export default function ColorsTab({ project, formDirty, onProposalsGenerated }: 
   const hasProposals = proposals.length > 0;
   const undertone = classifyUndertone(anchor);
   const lightness = classifyLightness(anchor);
-  const style = project.style_key ? "الطراز المختار" : "الطراز الافتراضي (مودرن)";
+  const styleName = resolveStyle(project.style_key).labelAr;
+  const style = styleName ? `الطراز: ${styleName}` : "الطراز الافتراضي (مودرن)";
 
   return (
     <div className="space-y-4">

@@ -6,7 +6,7 @@ import {
   parseNumberInput, parseColorList, validateForm, emptyForm, formToPayload, rowToForm, advisorInputFromRow,
   proposalsToInsertRows, mapDbErrorMessage, canUseDesigner, canDeleteDesign, canManagePaintCatalog, type DesignProjectRow,
 } from "../src/lib/designProjectsLogic";
-import { DESIGN_STYLES } from "../src/lib/designStyles";
+import { DESIGN_STYLES, resolveStyle } from "../src/lib/designStyles";
 import { ERRORS } from "../src/lib/designerLabels";
 
 let fails = 0;
@@ -136,6 +136,14 @@ console.log(`edits with a violation: ${violating}, got alternatives: ${withAlt}`
 eq("property: alternatives always fix the element", badAlt, 0);
 eq("property: clean elements get no suggestions", cleanButSuggested, 0);
 truthy("property: most violations get at least one alternative (>= 70%)", violating > 0 && withAlt / violating >= 0.7);
+
+// ---- الطراز: مفتاح من المكتبة أو اسم حر (مثل «مودرن شيك») ----
+eq("resolveStyle: library key", resolveStyle("scandinavian"), { engineKey: "scandinavian", labelAr: "اسكندنافي", isCustom: false });
+eq("resolveStyle: free-text style keeps its name and the engine falls back to modern", resolveStyle("  مودرن شيك  "), { engineKey: "modern", labelAr: "مودرن شيك", isCustom: true });
+eq("resolveStyle: empty", [resolveStyle(""), resolveStyle(null), resolveStyle(undefined)].map((r) => [r.engineKey, r.labelAr]), [["modern", null], ["modern", null], ["modern", null]]);
+eq("resolveStyle: long names are cut to 60", resolveStyle("س".repeat(80)).labelAr?.length, 60);
+eq("advisor input uses the engine key of a free-text style", advisorInputFromRow({ ...row, style_key: "مودرن شيك" })?.style, "modern");
+eq("style name longer than 60 is rejected by the form validation", [validateForm({ ...ok, styleKey: "س".repeat(60) }).styleKey, validateForm({ ...ok, styleKey: "س".repeat(61) }).styleKey === undefined], [undefined, false]);
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

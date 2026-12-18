@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { DesignApiError } from "./designProjectsApi";
 import { mapDbErrorMessage } from "./designProjectsLogic";
 import { ERRORS } from "./designerLabels";
-import type { ImageRef, SpaceBriefs, SpaceRow } from "./spaceBrief";
+import type { ImageRef, SpaceBriefs, SpaceRenders, SpaceRow } from "./spaceBrief";
 
 function fail(err: { code?: string; message?: string } | null): never {
   const msg = (err?.message ?? "").toLowerCase();
@@ -35,4 +35,11 @@ export async function deleteSpace(id: string): Promise<void> {
   const { data, error } = await supabase.from("design_spaces").delete().eq("id", id).select("id");
   if (error) fail(error);
   if (!data || data.length === 0) throw new DesignApiError(ERRORS.forbidden);
+}
+
+// حفظ نتائج الصور وتأكيد المطابقة فقط (من غير ما نلمس باقي بيانات الفراغ)
+export async function updateSpaceRenders(id: string, renders: SpaceRenders): Promise<SpaceRow> {
+  const { data, error } = await supabase.from("design_spaces").update({ renders }).eq("id", id).select("*").single();
+  if (error) fail(error);
+  return data as SpaceRow;
 }

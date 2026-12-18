@@ -8,10 +8,10 @@ import Header from "@/components/layout/Header";
 import GoldButton from "@/components/ui/GoldButton";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import ProjectDataTab from "@/components/ai-designer/ProjectDataTab";
-import StyleTab from "@/components/ai-designer/StyleTab";
 import ColorsTab from "@/components/ai-designer/ColorsTab";
 import MaterialsTab from "@/components/ai-designer/MaterialsTab";
 import RoomsTab from "@/components/ai-designer/RoomsTab";
+import PreviewTab from "@/components/ai-designer/PreviewTab";
 import { Card, Swatch } from "@/components/ai-designer/fields";
 import {
   DesignApiError, createDesignProject, deleteDesignProject, getCurrentUserRole, listCustomerProjects, listCustomersForLink,
@@ -23,16 +23,15 @@ import {
   type DesignProjectForm, type DesignProjectRow, type FormErrors,
 } from "@/lib/designProjectsLogic";
 import { ERRORS, STATUS_LABELS } from "@/lib/designerLabels";
-import { findStyle } from "@/lib/designStyles";
+import { resolveStyle } from "@/lib/designStyles";
 
-type TabKey = "data" | "style" | "colors" | "rooms" | "materials" | "preview" | "comparison" | "report";
+type TabKey = "data" | "colors" | "rooms" | "materials" | "preview" | "comparison" | "report";
 const TABS = [
   { key: "data" as const, label: "بيانات المشروع" },
-  { key: "style" as const, label: "الطراز" },
   { key: "colors" as const, label: "الألوان" },
   { key: "rooms" as const, label: "الغرف" },
   { key: "materials" as const, label: "الخامات" },
-  { key: "preview" as const, label: "المعاينة", disabled: true },
+  { key: "preview" as const, label: "المعاينة" },
   { key: "comparison" as const, label: "المقارنة", disabled: true },
   { key: "report" as const, label: "التقرير", disabled: true },
 ];
@@ -270,7 +269,7 @@ export default function AiDesignerPage() {
                 <div className="flex items-center gap-2 text-[11px] text-gray-400">
                   {p.anchor_hex && <Swatch hex={p.anchor_hex} size={18} />}
                   <span>{p.client_name || "بدون عميل"}</span>
-                  {findStyle(p.style_key) && <span>· {findStyle(p.style_key)?.nameAr}</span>}
+                  {resolveStyle(p.style_key).labelAr && <span>· {resolveStyle(p.style_key).labelAr}</span>}
                   <span>· {new Date(p.updated_at).toLocaleDateString("ar-EG")}</span>
                 </div>
               </button>
@@ -341,7 +340,6 @@ export default function AiDesignerPage() {
           onChange={patchForm}
         />
       )}
-      {tab === "style" && <StyleTab styleKey={form.styleKey} onChange={(k) => patchForm({ styleKey: k })} />}
       {tab === "colors" &&
         (saved ? (
           <ColorsTab
@@ -361,6 +359,15 @@ export default function AiDesignerPage() {
         ) : (
           <Card title="الغرف">
             <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها تقدر تضيف الفراغات (الريسبشن وغيره) وتجهّز البرومت لكل اقتراح.</p>
+          </Card>
+        ))}
+
+      {tab === "preview" &&
+        (saved ? (
+          <PreviewTab project={saved} />
+        ) : (
+          <Card title="المعاينة">
+            <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول وجهّز الفراغ والبرومت من تبويب «الغرف»، وبعدها ارفع نتيجة Gemini هنا.</p>
           </Card>
         ))}
 
