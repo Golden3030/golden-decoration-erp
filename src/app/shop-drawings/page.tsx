@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import {
@@ -474,10 +474,14 @@ export default function ShopDrawingsHubPage() {
     }
   };
 
+  const lastPlan = useRef(state.project.floorPlanImage);
   useEffect(() => {
-    setMetersPerPx(null);
-    setItems([]);
-    setTool(null);
+    if (lastPlan.current && lastPlan.current !== state.project.floorPlanImage) {
+      setMetersPerPx(null);
+      setItems([]);
+      setTool(null);
+    }
+    lastPlan.current = state.project.floorPlanImage;
   }, [state.project.floorPlanImage]);
   useEffect(() => setTool(null), [currentStepCode]);
 
@@ -564,6 +568,30 @@ export default function ShopDrawingsHubPage() {
       ];
     });
     return [{ title: "جدول التعديلات المعمارية", headers: ["البند", "النوع", "المكان", "الطول م.ط", "الارتفاع", "م²"], rows }];
+  };
+
+  const deleteRow = (tableIndex: number, rowIndex: number) => {
+    if (currentStepCode === "GD-ARC-00") {
+      const item = items[rowIndex];
+      eraseItem(item);
+      setItems(items.filter((i) => i.id !== item.id));
+      return;
+    }
+    const code = currentStepCode;
+    setState((prev) => ({
+      ...prev,
+      steps: {
+        ...prev.steps,
+        [code]: {
+          ...prev.steps[code],
+          status: "generated",
+          approvedAt: null,
+          tables: (prev.steps[code].tables || []).map((table, t) =>
+            t === tableIndex ? { ...table, rows: table.rows.filter((_, r) => r !== rowIndex) } : table
+          )
+        }
+      }
+    }));
   };
 
   const removeElement = (id: string) => {
@@ -658,6 +686,22 @@ export default function ShopDrawingsHubPage() {
       />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-4 space-y-4">
+          {currentStepCode === "GD-ARC-00" && (
+            <ArcPanel
+              notes={notesByStep["GD-ARC-00"] || ""}
+              items={items}
+              setItems={setItems}
+              tool={tool}
+              setTool={setTool}
+              drawn={(item) => Boolean(elementOf(item))}
+              onErase={eraseItem}
+              hasScale={metersPerPx !== null}
+              height={wallHeight}
+              setHeight={setWallHeight}
+              issues={arcIssues}
+            />
+          )}
+
           <div className="bg-[#07132a] border border-[#D4AF37]/40 rounded-2xl p-4 shadow-xl space-y-3">
             <div className="flex items-center justify-between border-b border-[#243556] pb-2">
               <span className="text-xs font-mono font-bold text-[#D4AF37]">
@@ -950,22 +994,6 @@ export default function ShopDrawingsHubPage() {
             </div>
           </div>
 
-          {currentStepCode === "GD-ARC-00" && state.project.floorPlanImage && (
-            <ArcPanel
-              notes={notesByStep["GD-ARC-00"] || ""}
-              items={items}
-              setItems={setItems}
-              tool={tool}
-              setTool={setTool}
-              drawn={(item) => Boolean(elementOf(item))}
-              onErase={eraseItem}
-              hasScale={metersPerPx !== null}
-              height={wallHeight}
-              setHeight={setWallHeight}
-              issues={arcIssues}
-            />
-          )}
-
           {Boolean(currentStepState.warnings?.length) && (
             <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 text-[11px] text-amber-200 space-y-1">
               <span className="font-bold block">نقاط تحتاج مراجعة:</span>
@@ -1028,6 +1056,7 @@ export default function ShopDrawingsHubPage() {
             imageSrc={state.project.floorPlanImage}
             notes={currentStepDef?.description}
             tables={sheetTables()}
+            onDeleteRow={deleteRow}
             drawing={currentStepCode === "GD-ARC-00" && activeKind ? { type: activeKind === "door" || activeKind === "window" ? "opening" : "wall", kind: activeKind } : null}
             onDraw={handleDraw}
             onSize={setPlanSize}

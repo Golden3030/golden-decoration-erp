@@ -31,6 +31,7 @@ interface Props {
   imageSrc?: string | null;
   notes?: string;
   tables?: TableDef[];
+  onDeleteRow?: (tableIndex: number, rowIndex: number) => void;
   interactiveViewer?: boolean;
   elements?: CadElement[];
   underlay?: CadElement[];
@@ -80,6 +81,7 @@ export default function ShopDrawingA3Frame({
   imageSrc,
   notes,
   tables = [],
+  onDeleteRow,
   interactiveViewer = true,
   elements = [],
   underlay = [],
@@ -127,6 +129,41 @@ export default function ShopDrawingA3Frame({
     <div className="space-y-3">
       {/* تنسيقات الطباعة A3 Landscape */}
       <style jsx global>{`
+        ::-webkit-scrollbar { 
+          width: 6px !important; 
+          height: 6px !important; 
+          display: block !important;
+        }
+        ::-webkit-scrollbar-track { 
+          background: #020B1C !important; 
+        }
+        ::-webkit-scrollbar-thumb { 
+          background: #D4AF37 !important; 
+          border-radius: 9999px !important; 
+        }
+        ::-webkit-scrollbar-thumb:hover { 
+          background: #AA7C11 !important; 
+        }
+
+          ::-webkit-scrollbar-button {
+            display: block !important;
+            background-color: #020B1C !important;
+            height: 10px !important;
+            width: 10px !important;
+          }
+          ::-webkit-scrollbar-button:vertical:decrement {
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' fill='%23D4AF37'><polygon points='50,20 15,80 85,80'/></svg>") !important;
+            background-size: 6px !important;
+            background-repeat: no-repeat !important;
+            background-position: center !important;
+          }
+          ::-webkit-scrollbar-button:vertical:increment {
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' fill='%23D4AF37'><polygon points='15,20 85,20 50,80'/></svg>") !important;
+            background-size: 6px !important;
+            background-repeat: no-repeat !important;
+            background-position: center !important;
+          }
+
         @media print {
           @page {
             size: A3 landscape;
@@ -277,6 +314,7 @@ export default function ShopDrawingA3Frame({
                           {table.headers.map((h, hIdx) => (
                             <th key={hIdx} className="py-1 px-1.5">{h}</th>
                           ))}
+                          {onDeleteRow && <th className="print:hidden w-5" />}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#1f2d4d]/60">
@@ -285,6 +323,18 @@ export default function ShopDrawingA3Frame({
                             {row.map((cell, cIdx) => (
                               <td key={cIdx} className="py-1 px-1.5 font-medium">{cell}</td>
                             ))}
+                            {onDeleteRow && (
+                              <td className="print:hidden">
+                                <button
+                                  type="button"
+                                  title="حذف البند"
+                                  onClick={() => window.confirm("حذف هذا البند؟") && onDeleteRow(tIdx, rIdx)}
+                                  className="text-red-400 font-bold px-1 cursor-pointer"
+                                >
+                                  ×
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         ))}
                       </tbody>

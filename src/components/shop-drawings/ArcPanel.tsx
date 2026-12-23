@@ -47,8 +47,10 @@ export default function ArcPanel(p: Props) {
 
   return (
     <div className={card}>
-      <h3 className="text-xs font-bold text-[#D4AF37]">1) البنود</h3>
-      <button type="button" className={button} onClick={copyPrompt}>نسخ برومت Gemini من الملاحظات</button>
+      <h3 className="text-xs font-bold text-[#D4AF37]">1) البنود (الإصدار 3)</h3>
+      <p className="text-[11px] text-gray-400">انسخ البرومت التالي، والصقه في Gemini مع صورة المسقط، ثم الصق رده في الخانة التي تحته. ملاحظاتك من خانة «ملاحظات خاصة» تدخل في البرومت تلقائياً.</p>
+      <textarea readOnly value={buildGeminiPrompt(p.notes)} onFocus={(e) => e.currentTarget.select()} className={`${field} h-24`} />
+      <button type="button" className={button} onClick={copyPrompt}>نسخ برومت Gemini</button>
       <textarea
         value={reply}
         onChange={(e) => setReply(e.target.value)}
