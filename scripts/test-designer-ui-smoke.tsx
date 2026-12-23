@@ -29,10 +29,10 @@ const has = (name: string, html: string, ...needles: string[]) => {
 
 const form = { ...emptyForm(), title: "شقة التجمع", anchorHex: "#D8C8B0", unwantedColors: "#8B4513", needsSpaciousFeel: true };
 const dataHtml = renderToString(
-  <ProjectDataTab form={form} errors={{ areaM2: "المساحة غلط" }} customers={[{ id: "c1", name: "أحمد", mobile: "0100" }]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} />
+  <ProjectDataTab form={form} errors={{ areaM2: "المساحة غلط" }} customers={[{ id: "c1", name: "أحمد", mobile: "0100" }]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} floorPlan={null} onPlanChange={() => {}} />
 );
-has("data tab: sections", dataHtml, "بيانات المشروع", "لون الأرضية (نقطة البداية)", "الإضاءة", "تفضيلات العميل");
-has("data tab: values and errors", dataHtml, "شقة التجمع", "#D8C8B0", "المساحة غلط", "أحمد", "0100", "شقة", "فيلا", "دوبلكس", "طوب أحمر");
+has("data tab: sections", dataHtml, "بيانات المشروع", "مخطط المشروع", "احفظ المشروع الأول", "الإضاءة", "تفضيلات العميل");
+has("data tab: values and errors", dataHtml, "شقة التجمع", "المساحة غلط", "أحمد", "0100", "شقة", "فيلا", "دوبلكس", "طوب أحمر");
 
 const linkedHtml = renderToString(
   <ProjectDataTab
@@ -50,6 +50,8 @@ const linkedHtml = renderToString(
     onCustomerChange={() => {}}
     onProjectChange={() => {}}
     onChange={() => {}}
+    floorPlan={null}
+    onPlanChange={() => {}}
   />
 );
 has("data tab: customer's projects selector and autofill note", linkedHtml, "مشروع العميل في النظام", "شقة التجمع", "فيلا الشيخ زايد", "اتعبّت بيانات الوحدة من مشروع X");
@@ -64,11 +66,11 @@ has("data tab: saved client notes shown in the textarea", linkedHtml, "عايز�
 
 // ---- حقل الطراز في بيانات المشروع ----
 const styleSelectHtml = renderToString(
-  <ProjectDataTab form={{ ...emptyForm(), styleKey: "scandinavian" }} errors={{}} customers={[]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} />
+  <ProjectDataTab form={{ ...emptyForm(), styleKey: "scandinavian" }} errors={{}} customers={[]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} floorPlan={null} onPlanChange={() => {}} />
 );
 has("style field: library styles plus 'other' option, selected style shown", styleSelectHtml, "الطراز", "اسكندنافي (Scandinavian)", "طراز آخر (اكتب اسمه)", 'value="scandinavian" selected');
 const customStyleHtml = renderToString(
-  <ProjectDataTab form={{ ...emptyForm(), styleKey: "مودرن شيك" }} errors={{}} customers={[]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} />
+  <ProjectDataTab form={{ ...emptyForm(), styleKey: "مودرن شيك" }} errors={{}} customers={[]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} floorPlan={null} onPlanChange={() => {}} />
 );
 has("style field: a free-text style opens the name box with its value", customStyleHtml, 'value="__custom__" selected', 'value="مودرن شيك"', "مثال: مودرن شيك");
 
@@ -79,8 +81,8 @@ const project = {
   style_key: null, anchor_element: "floor", anchor_hex: null, favorite_colors: null, unwanted_colors: null, luxury_level: null, budget: null,
   keep_furniture: false, keep_furniture_notes: null, client_notes: null, status: "draft", created_at: "", updated_at: "",
 } satisfies DesignProjectRow;
-has("colors tab: no anchor → asks for the floor color", renderToString(<ColorsTab project={project} formDirty={false} onProposalsGenerated={() => {}} />), "حدد لون الأرضية");
-has("colors tab: with anchor → loading state first", renderToString(<ColorsTab project={{ ...project, anchor_hex: "#D8C8B0" }} formDirty={false} onProposalsGenerated={() => {}} />), "جاري التحميل");
+has("colors tab: no anchor → asks for the floor color", renderToString(<ColorsTab project={project} formDirty={false} onProposalsGenerated={() => {}} onAnchorSaved={() => {}} />), "لون الأرضية", "حفظ لون الأرضية");
+has("colors tab: with anchor → loading state first", renderToString(<ColorsTab project={{ ...project, anchor_hex: "#D8C8B0" }} formDirty={false} onProposalsGenerated={() => {}} onAnchorSaved={() => {}} />), "جاري التحميل");
 
 // ---- تبويب الخامات (دهانات) ----
 const paints: PaintColorRow[] = [

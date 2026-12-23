@@ -16,6 +16,7 @@ import type { ImageKind } from "@/lib/designImages";
 import { createSpace, deleteSpace, listSpaces, updateSpace } from "@/lib/designSpacesApi";
 import { buildRenderPrompt, type PromptMode } from "@/lib/renderPrompt";
 import { resolveStyle } from "@/lib/designStyles";
+import { ROOM_TYPE_LABELS, asRoomType, roomArea } from "@/lib/floorPlan";
 import { ERRORS, SPACE_LABELS, TIER_LABELS } from "@/lib/designerLabels";
 import { colorNameAr } from "@/lib/colorNames";
 import {
@@ -74,12 +75,15 @@ export default function RoomsTab({ project }: Props) {
     (async () => {
       const [s, p] = await Promise.allSettled([listSpaces(project.id), listProposals(project.id)]);
       if (cancelled) return;
-      setSpaces(s.status === "fulfilled" ? s.value : []);
+      const rows = s.status === "fulfilled" ? s.value : [];
+      setSpaces(rows);
+      if (rows.length > 0) openSpace(rows[0]); // أول فراغ بيتفتح ببياناته على طول
       setProposals(p.status === "fulfilled" ? p.value : []);
       const failed = [s, p].find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
       if (failed) setError(errMsg(failed.reason));
     })();
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
 
   const stateKey = (f: SpaceForm, ph: ImageRef[], b: Briefs, k: Kelvins) => JSON.stringify({ f, ph, b, k });
@@ -184,6 +188,11 @@ export default function RoomsTab({ project }: Props) {
     catch { promptRef.current?.select(); setCopied(false); setNotice("اتحدد النص، انسخه يدوياً."); }
   }
 
+  const openRow = spaces?.find((x) => x.id === selectedId) ?? null;
+  const roomHint = openRow
+    ? [openRow.room_type ? ROOM_TYPE_LABELS[asRoomType(openRow.room_type)] : null, roomArea(openRow) !== null ? `المساحة ${roomArea(openRow)} م²` : "المقاسات ناقصة، اكتبها"].filter(Boolean).join("، ")
+    : undefined;
+
   if (spaces === null) return <p className="text-xs text-gray-400 p-4">جاري التحميل...</p>;
 
   const prop = proposals.find((p) => p.tier === tier);
@@ -203,6 +212,7 @@ export default function RoomsTab({ project }: Props) {
               className={`h-10 px-4 rounded-xl border text-xs font-bold cursor-pointer ${s.id === selectedId ? "border-[#D4AF37] text-[#D4AF37] bg-[#0c1e3d]" : "border-[#243556] text-gray-300 hover:border-[#D4AF37]/60"}`}
             >
               {s.name}
+              {roomArea(s) !== null && <span className="text-gray-500 font-normal"> {roomArea(s)} م²</span>}
             </button>
           ))}
           <button type="button" onClick={() => setAdding((a) => !a)} className="h-10 px-4 rounded-xl border border-dashed border-[#D4AF37]/60 text-xs font-bold text-[#D4AF37] cursor-pointer inline-flex items-center gap-1">
@@ -219,12 +229,12 @@ export default function RoomsTab({ project }: Props) {
             <div className="col-span-2"><GoldButton size="fill" disabled={busy !== null} onClick={addSpace}>{busy === "create" ? "جاري الإضافة..." : "إضافة الفراغ"}</GoldButton></div>
           </div>
         )}
-        {spaces.length === 0 && !adding && <p className="text-xs text-gray-400">مفيش فراغات لسه. ابدأ بفراغ جديد.</p>}
+        {spaces.length === 0 && !adding && <p className="text-xs text-gray-400">مفيش فراغات لسه. ارفع المخطط من «بيانات المشروع» أو ابدأ بفراغ جديد.</p>}
       </Card>
 
       {selectedId && (
         <>
-          <Card title="بيانات الفراغ">
+          <Card title="بيانات الفراغ" hint={roomHint}>
             <div className="grid grid-cols-2 gap-3">
               <Field label="اسم الفراغ *" error={formErrors.name} wide><TextInput value={form.name} onChange={(v) => setForm({ ...form, name: v })} /></Field>
               <Field label="الطول (م)" error={formErrors.lengthM}><NumberInput value={form.lengthM} onChange={(v) => setForm({ ...form, lengthM: v })} allowDecimals /></Field>

@@ -37,6 +37,12 @@ export async function updateDesignProject(id: string, payload: Payload): Promise
   return data as DesignProjectRow;
 }
 
+export async function updateProjectAnchor(id: string, hex: string): Promise<void> {
+  const { data, error } = await supabase.from("design_projects").update({ anchor_hex: hex }).eq("id", id).select("id");
+  if (error) fail(error);
+  if (!data || data.length === 0) throw new DesignApiError(ERRORS.forbidden);
+}
+
 export async function deleteDesignProject(id: string): Promise<void> {
   // الحذف المسموح لأدوار محددة فقط (RLS). لو مفيش صف اتحذف يبقى مفيش صلاحية
   const { data, error } = await supabase.from("design_projects").delete().eq("id", id).select("id");

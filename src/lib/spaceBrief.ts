@@ -41,6 +41,7 @@ export interface SpaceRow {
   id: string;
   design_project_id: string;
   name: string;
+  room_type?: string | null;
   length_m: number | null;
   width_m: number | null;
   site_photos: unknown;

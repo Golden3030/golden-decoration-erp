@@ -24,6 +24,7 @@ import {
 } from "@/lib/designProjectsLogic";
 import { ERRORS, STATUS_LABELS } from "@/lib/designerLabels";
 import { resolveStyle } from "@/lib/designStyles";
+import { normalizeFloorPlan } from "@/lib/floorPlan";
 
 type TabKey = "data" | "colors" | "rooms" | "materials" | "preview" | "comparison" | "report";
 const TABS = [
@@ -237,7 +238,7 @@ export default function AiDesignerPage() {
       <h1 className="text-xl md:text-2xl font-black text-[#D4AF37] flex items-center gap-2.5">
         <Palette size={22} /> Golden AI Designer
       </h1>
-      <p className="text-white text-xs mt-2">مستشار ألوان وتصميم داخلي: ادخل لون الأرضية والبيانات، واحصل على 3 تنسيقات ألوان متناسقة قابلة للتعديل.</p>
+      <p className="text-white text-xs mt-2">مستشار ألوان وتصميم داخلي: ارفع مخطط الشقة وادخل البيانات، وجهّز تصميم كل فراغ.</p>
     </div>
   );
 
@@ -338,6 +339,8 @@ export default function AiDesignerPage() {
           onCustomerChange={onCustomerChange}
           onProjectChange={onProjectChange}
           onChange={patchForm}
+          floorPlan={normalizeFloorPlan(saved?.floor_plan)}
+          onPlanChange={(plan) => setSaved((s) => (s && s.id === saved?.id ? { ...s, floor_plan: plan } : s))}
         />
       )}
       {tab === "colors" &&
@@ -345,11 +348,12 @@ export default function AiDesignerPage() {
           <ColorsTab
             project={saved}
             formDirty={dirty}
+            onAnchorSaved={(hex) => { setSaved((s) => (s ? { ...s, anchor_hex: hex } : s)); patchForm({ anchorHex: hex }); }}
             onProposalsGenerated={() => setSaved((s) => (s ? { ...s, status: "proposals_ready" } : s))}
           />
         ) : (
           <Card title="الألوان">
-            <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول (اسم المشروع ولون الأرضية على الأقل)، وبعدها تقدر تولّد المقترحات.</p>
+            <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها حدد لون الأرضية هنا وولّد المقترحات.</p>
           </Card>
         ))}
 

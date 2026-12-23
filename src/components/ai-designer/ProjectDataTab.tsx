@@ -1,11 +1,13 @@
 "use client";
 
-// تبويب «بيانات المشروع»: بيانات الوحدة، لون الأرضية (نقطة البداية)، الإضاءة، وتفضيلات العميل.
+// تبويب «بيانات المشروع»: بيانات الوحدة، مخطط المشروع، الإضاءة، وتفضيلات العميل.
 import { useState } from "react";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import AiPreferencesCard from "./AiPreferencesCard";
 import FavoritePaintsPicker from "./FavoritePaintsPicker";
-import { Card, ColorField, Field, NumberInput, SelectInput, TextInput, INPUT_CLASS } from "./fields";
+import FloorPlanCard from "./FloorPlanCard";
+import type { FloorPlan } from "@/lib/floorPlan";
+import { Card, Field, NumberInput, SelectInput, TextInput, INPUT_CLASS } from "./fields";
 import { parseColorList, type DesignProjectForm, type FormErrors } from "@/lib/designProjectsLogic";
 import type { CustomerOption } from "@/lib/designProjectsApi";
 import type { LinkedProject } from "@/lib/designAutofill";
@@ -31,11 +33,13 @@ interface Props {
   onCustomerChange: (customerId: string) => void;
   onProjectChange: (projectId: string) => void;
   onChange: (patch: Partial<DesignProjectForm>) => void;
+  floorPlan: FloorPlan | null;
+  onPlanChange: (plan: FloorPlan) => void;
 }
 
 export default function ProjectDataTab({
   form, errors, customers, customersError, customerProjects, projectsError, autoFillNote, designProjectId,
-  onCustomerChange, onProjectChange, onChange,
+  onCustomerChange, onProjectChange, onChange, floorPlan, onPlanChange,
 }: Props) {
   // الطراز: مفتاح من المكتبة أو اسم حر (زي «مودرن شيك»). الاسم الحر بيظهر في البرومت واللوحة
   const isLibraryStyle = DESIGN_STYLES.some((s) => s.key === form.styleKey);
@@ -106,14 +110,7 @@ export default function ProjectDataTab({
         </div>
       </Card>
 
-      <Card
-        title="لون الأرضية (نقطة البداية)"
-        hint="أدخل لون الأرضية (سيراميك أو رخام أو باركيه) والمحرك يبني حواليه ألوان الحوائط والأبواب والسقف. اختار اللون بالمنتقي أو اكتب الكود."
-      >
-        <Field label="لون الأرضية" error={errors.anchorHex}>
-          <ColorField value={form.anchorHex} onChange={(v) => onChange({ anchorHex: v })} />
-        </Field>
-      </Card>
+      <FloorPlanCard projectId={designProjectId} plan={floorPlan} form={form} onPlanChange={onPlanChange} onChange={onChange} />
 
       <Card title="الإضاءة" hint="بتأثر على درجة إضاءة الحوائط: الغرفة الخافتة محتاجة ألوان أفتح.">
         <div className="grid grid-cols-2 gap-3">

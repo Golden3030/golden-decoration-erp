@@ -49,6 +49,7 @@ export interface DesignProjectRow {
   style_key: string | null;
   anchor_element: string;
   anchor_hex: string | null;
+  floor_plan?: unknown; // jsonb: مخطط المشروع ونتيجة تحليله
   favorite_colors: string[] | null;
   favorite_paints?: unknown; // jsonb: الألوان المفضلة المختارة من الكتالوج
   unwanted_colors: string[] | null;

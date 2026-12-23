@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, Save, Sparkles, Star } from "lucide-react";
 import GoldButton from "@/components/ui/GoldButton";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
-import { Card, INPUT_CLASS, Swatch } from "./fields";
+import { Card, ColorField, INPUT_CLASS, Swatch } from "./fields";
 import {
   ELEMENTS, ELEMENT_ROLE, TIER_IDS, classifyLightness, classifyUndertone, generateProposals, normalizeHex, suggestAlternatives,
   validatePalette, type ElementId, type PaletteHex, type TierId,
@@ -15,7 +15,7 @@ import { colorNameAr } from "@/lib/colorNames";
 import { resolveStyle } from "@/lib/designStyles";
 import { advisorInputFromRow, type DesignProjectRow, type FavoriteColorRow, type ProposalRow } from "@/lib/designProjectsLogic";
 import {
-  DesignApiError, addFavorite, listFavorites, listProposals, removeFavorite, saveGeneratedProposals, updateProposalColors,
+  DesignApiError, addFavorite, listFavorites, listProposals, removeFavorite, saveGeneratedProposals, updateProjectAnchor, updateProposalColors,
 } from "@/lib/designProjectsApi";
 import {
   ADJUSTMENT_MESSAGES, ANCHOR_LIGHTNESS_LABELS, ELEMENT_LABELS, ERRORS, HARMONY_LABELS, ROLE_LABELS, RULE_MESSAGES, TIER_LABELS, UNDERTONE_LABELS,
@@ -27,9 +27,11 @@ interface Props {
   project: DesignProjectRow;
   formDirty: boolean; // في تعديلات غير محفوظة في بيانات المشروع
   onProposalsGenerated: () => void;
+  onAnchorSaved: (hex: string) => void;
 }
 
-export default function ColorsTab({ project, formDirty, onProposalsGenerated }: Props) {
+export default function ColorsTab({ project, formDirty, onProposalsGenerated, onAnchorSaved }: Props) {
+  const [floorDraft, setFloorDraft] = useState(project.anchor_hex ?? "");
   const [proposals, setProposals] = useState<ProposalRow[] | null>(null);
   const [favorites, setFavorites] = useState<FavoriteColorRow[]>([]);
   const [drafts, setDrafts] = useState<Record<string, PaletteHex>>({});
@@ -135,16 +137,30 @@ export default function ColorsTab({ project, formDirty, onProposalsGenerated }: 
     }
   }
 
-  // ---------- حالات قبل التوليد ----------
-  if (!anchor) {
-    return (
-      <Card title="الألوان">
-        <p className="text-xs text-[#F0E6D2] leading-relaxed">
-          حدد لون الأرضية في تبويب «بيانات المشروع» الأول، وبعدها اضغط توليد المقترحات.
-        </p>
-      </Card>
-    );
+  async function saveFloor() {
+    const hex = normalizeHex(floorDraft);
+    if (!hex) { setError("كود اللون غير صحيح (مثال: #D8C8B0)."); return; }
+    setBusy("save"); setError(null);
+    try {
+      await updateProjectAnchor(project.id, hex);
+      onAnchorSaved(hex);
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
   }
+
+  const floorCard = (
+    <Card title="لون الأرضية" hint="المقترحات بتتبني حواليه (مؤقتاً هنا لحد ما اختيار الألوان يتنقل لكل فراغ).">
+      <ColorField value={floorDraft} onChange={setFloorDraft} />
+      <GoldButton size="fill" disabled={busy !== null || !floorDraft.trim() || normalizeHex(floorDraft) === anchor} onClick={saveFloor}>حفظ لون الأرضية</GoldButton>
+      {error && !anchor && <p className="text-[11px] font-bold text-rose-400">{error}</p>}
+    </Card>
+  );
+
+  // ---------- حالات قبل التوليد ----------
+  if (!anchor) return floorCard;
   if (proposals === null) return <p className="text-xs text-gray-400 p-4">جاري التحميل...</p>;
 
   const hasProposals = proposals.length > 0;
@@ -155,7 +171,8 @@ export default function ColorsTab({ project, formDirty, onProposalsGenerated }: 
 
   return (
     <div className="space-y-4">
-      <Card title="لون الأرضية والتوليد" hint="المقترحات بتتحسب بمحرك قواعد محلي (مفيش استدعاء لخدمة ذكاء اصطناعي)، فالنتيجة ثابتة لنفس البيانات.">
+      {floorCard}
+      <Card title="التوليد" hint="المقترحات بتتحسب بمحرك قواعد محلي (مفيش استدعاء لخدمة ذكاء اصطناعي)، فالنتيجة ثابتة لنفس البيانات.">
         <div className="flex items-center gap-3">
           <Swatch hex={anchor} size={44} />
           <div className="text-xs space-y-0.5">
