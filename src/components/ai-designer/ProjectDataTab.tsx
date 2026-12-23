@@ -35,11 +35,12 @@ interface Props {
   onChange: (patch: Partial<DesignProjectForm>) => void;
   floorPlan: FloorPlan | null;
   onPlanChange: (plan: FloorPlan) => void;
+  ensureProject: () => Promise<string | null>;
 }
 
 export default function ProjectDataTab({
   form, errors, customers, customersError, customerProjects, projectsError, autoFillNote, designProjectId,
-  onCustomerChange, onProjectChange, onChange, floorPlan, onPlanChange,
+  onCustomerChange, onProjectChange, onChange, floorPlan, onPlanChange, ensureProject,
 }: Props) {
   // الطراز: مفتاح من المكتبة أو اسم حر (زي «مودرن شيك»). الاسم الحر بيظهر في البرومت واللوحة
   const isLibraryStyle = DESIGN_STYLES.some((s) => s.key === form.styleKey);
@@ -110,7 +111,7 @@ export default function ProjectDataTab({
         </div>
       </Card>
 
-      <FloorPlanCard projectId={designProjectId} plan={floorPlan} form={form} onPlanChange={onPlanChange} onChange={onChange} />
+      <FloorPlanCard projectId={designProjectId} ensureProject={ensureProject} plan={floorPlan} form={form} onPlanChange={onPlanChange} onChange={onChange} />
 
       <Card title="الإضاءة" hint="بتأثر على درجة إضاءة الحوائط: الغرفة الخافتة محتاجة ألوان أفتح.">
         <div className="grid grid-cols-2 gap-3">

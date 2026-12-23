@@ -30,9 +30,9 @@ const has = (name: string, html: string, ...needles: string[]) => {
 
 const form = { ...emptyForm(), title: "شقة التجمع", anchorHex: "#D8C8B0", unwantedColors: "#8B4513", needsSpaciousFeel: true };
 const dataHtml = renderToString(
-  <ProjectDataTab form={form} errors={{ areaM2: "المساحة غلط" }} customers={[{ id: "c1", name: "أحمد", mobile: "0100" }]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} floorPlan={null} onPlanChange={() => {}} />
+  <ProjectDataTab form={form} errors={{ areaM2: "المساحة غلط" }} customers={[{ id: "c1", name: "أحمد", mobile: "0100" }]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} floorPlan={null} onPlanChange={() => {}} ensureProject={async () => null} />
 );
-has("data tab: sections", dataHtml, "بيانات المشروع", "مخطط المشروع", "احفظ المشروع الأول", "الإضاءة", "تفضيلات العميل");
+has("data tab: sections", dataHtml, "بيانات المشروع", "مخطط المشروع", "ارفع مخطط المشروع", "الإضاءة", "تفضيلات العميل");
 has("data tab: values and errors", dataHtml, "شقة التجمع", "المساحة غلط", "أحمد", "0100", "شقة", "فيلا", "دوبلكس", "طوب أحمر");
 
 const linkedHtml = renderToString(
@@ -52,7 +52,7 @@ const linkedHtml = renderToString(
     onProjectChange={() => {}}
     onChange={() => {}}
     floorPlan={null}
-    onPlanChange={() => {}}
+    onPlanChange={() => {}} ensureProject={async () => null}
   />
 );
 has("data tab: customer's projects selector and autofill note", linkedHtml, "مشروع العميل في النظام", "شقة التجمع", "فيلا الشيخ زايد", "اتعبّت بيانات الوحدة من مشروع X");
@@ -67,11 +67,11 @@ has("data tab: saved client notes shown in the textarea", linkedHtml, "عايز�
 
 // ---- حقل الطراز في بيانات المشروع ----
 const styleSelectHtml = renderToString(
-  <ProjectDataTab form={{ ...emptyForm(), styleKey: "scandinavian" }} errors={{}} customers={[]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} floorPlan={null} onPlanChange={() => {}} />
+  <ProjectDataTab form={{ ...emptyForm(), styleKey: "scandinavian" }} errors={{}} customers={[]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} floorPlan={null} onPlanChange={() => {}} ensureProject={async () => null} />
 );
 has("style field: library styles plus 'other' option, selected style shown", styleSelectHtml, "الطراز", "اسكندنافي (Scandinavian)", "طراز آخر (اكتب اسمه)", 'value="scandinavian" selected');
 const customStyleHtml = renderToString(
-  <ProjectDataTab form={{ ...emptyForm(), styleKey: "مودرن شيك" }} errors={{}} customers={[]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} floorPlan={null} onPlanChange={() => {}} />
+  <ProjectDataTab form={{ ...emptyForm(), styleKey: "مودرن شيك" }} errors={{}} customers={[]} customersError={null} customerProjects={[]} projectsError={null} autoFillNote={null} designProjectId={null} onCustomerChange={() => {}} onProjectChange={() => {}} onChange={() => {}} floorPlan={null} onPlanChange={() => {}} ensureProject={async () => null} />
 );
 has("style field: a free-text style opens the name box with its value", customStyleHtml, 'value="__custom__" selected', 'value="مودرن شيك"', "مثال: مودرن شيك");
 

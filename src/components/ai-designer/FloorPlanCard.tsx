@@ -14,28 +14,29 @@ import { requestPlanAnalysis, saveFloorPlan, syncPlanRooms, uploadFloorPlan } fr
 
 interface Props {
   projectId: string | null;
+  ensureProject: () => Promise<string | null>; // بيحفظ المشروع الجديد قبل الرفع ويرجّع رقمه
   plan: FloorPlan | null;
   form: DesignProjectForm;
   onPlanChange: (plan: FloorPlan) => void;
   onChange: (patch: Partial<DesignProjectForm>) => void;
 }
 
-export default function FloorPlanCard({ projectId, plan, form, onPlanChange, onChange }: Props) {
+export default function FloorPlanCard({ projectId, ensureProject, plan, form, onPlanChange, onChange }: Props) {
   const [busy, setBusy] = useState<"upload" | "analyze" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [picks, setPicks] = useState<Picks>({});
 
-  async function analyze(target: FloorPlan) {
-    if (!projectId) return;
+  async function analyze(target: FloorPlan, id: string | null = projectId) {
+    if (!id) return;
     setBusy("analyze"); setError(null); setNotice(null); setPicks({});
     try {
-      const analysis = await requestPlanAnalysis(projectId, target.path);
+      const analysis = await requestPlanAnalysis(id, target.path);
       const next: FloorPlan = { ...target, analysis, analyzed_at: new Date().toISOString() };
-      await saveFloorPlan(projectId, next);
+      await saveFloorPlan(id, next);
       onPlanChange(next);
       if (analysis.rooms.length === 0) { setNotice("ماطلعش من الملف أي فراغات."); return; }
-      const r = await syncPlanRooms(projectId, analysis.rooms);
+      const r = await syncPlanRooms(id, analysis.rooms);
       setNotice(`اتضاف ${r.added} فراغ لتبويب «تصميم الوحدة»${r.completed ? `، واتكمّلت بيانات ${r.completed}` : ""}.`);
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : ERRORS.generic);
@@ -45,19 +46,22 @@ export default function FloorPlanCard({ projectId, plan, form, onPlanChange, onC
   }
 
   async function onFile(file: File | undefined) {
-    if (!file || !projectId) return;
+    if (!file) return;
     setBusy("upload"); setError(null); setNotice(null);
     let uploaded: FloorPlan;
+    let id: string | null;
     try {
-      uploaded = await uploadFloorPlan(projectId, file);
-      await saveFloorPlan(projectId, uploaded);
+      id = await ensureProject();
+      if (!id) { setError("اكتب اسم المشروع وصحّح الحقول المظللة، وبعدها ارفع المخطط."); setBusy(null); return; }
+      uploaded = await uploadFloorPlan(id, file);
+      await saveFloorPlan(id, uploaded);
       onPlanChange(uploaded);
     } catch (e) {
       setError(e instanceof DesignApiError ? e.message : ERRORS.generic);
       setBusy(null);
       return;
     }
-    await analyze(uploaded);
+    await analyze(uploaded, id);
   }
 
   const compared = plan?.analysis && plan.analysis.rooms.length > 0 ? comparePlan(plan.analysis, form) : null;
@@ -99,10 +103,7 @@ export default function FloorPlanCard({ projectId, plan, form, onPlanChange, onC
 
   return (
     <Card title="مخطط المشروع" hint="ارفع المخطط (صورة أو PDF). البرنامج يقرا الفراغات والمقاسات المكتوبة عليه، ويقارنها بالبيانات، ويضيف الفراغات لتبويب «تصميم الوحدة».">
-      {!projectId ? (
-        <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول (الاسم يكفي)، وبعدها ارفع المخطط.</p>
-      ) : (
-        <>
+      {!projectId && <p className="text-[11px] text-gray-400">المشروع هيتحفظ تلقائياً أول ما ترفع المخطط.</p>}
           <label className="flex items-center justify-center gap-2 w-full h-11 rounded-xl border border-[#D4AF37]/60 text-[#D4AF37] text-xs font-bold cursor-pointer hover:bg-[#D4AF37]/10">
             <Upload size={14} /> {busy === "upload" ? "جاري الرفع..." : plan ? "تغيير المخطط" : "ارفع مخطط المشروع"}
             <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" disabled={busy !== null}
@@ -118,8 +119,6 @@ export default function FloorPlanCard({ projectId, plan, form, onPlanChange, onC
               <Sparkles size={14} /> {busy === "analyze" ? "جاري التحليل..." : plan.analysis ? "إعادة التحليل" : "حلّل المخطط"}
             </GoldButton>
           )}
-        </>
-      )}
       {error && <p className="text-[11px] font-bold text-rose-400">{error}</p>}
       {notice && <p className="text-[11px] font-bold text-emerald-400">{notice}</p>}
 

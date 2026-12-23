@@ -146,6 +146,18 @@ export default function AiDesignerPage() {
     }
   }
 
+  // رفع المخطط محتاج مشروع محفوظ: بنحفظ الجديد تلقائياً
+  async function ensureProject(): Promise<string | null> {
+    if (saved) return saved.id;
+    const v = validateForm(formRef.current);
+    setErrors(v);
+    if (Object.keys(v).length > 0) return null;
+    const row = await createDesignProject(formToPayload(formRef.current));
+    setSaved(row);
+    setForm(rowToForm(row));
+    return row.id;
+  }
+
   async function remove(id: string) {
     try {
       await deleteDesignProject(id);
@@ -336,7 +348,8 @@ export default function AiDesignerPage() {
           onProjectChange={onProjectChange}
           onChange={patchForm}
           floorPlan={normalizeFloorPlan(saved?.floor_plan)}
-          onPlanChange={(plan) => setSaved((s) => (s && s.id === saved?.id ? { ...s, floor_plan: plan } : s))}
+          ensureProject={ensureProject}
+          onPlanChange={(plan) => setSaved((s) => (s && plan.path.startsWith(`design/${s.id}/`) ? { ...s, floor_plan: plan } : s))}
         />
       )}
       {tab === "unit" &&
