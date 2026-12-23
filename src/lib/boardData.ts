@@ -7,7 +7,7 @@ import { SPACE_LABELS, TIER_LABELS } from "./designerLabels";
 import { formatDimensions } from "./renderPrompt";
 import type { ImageRef, SpaceBrief } from "./spaceBrief";
 
-export interface BoardRow { key: "paint" | "floor" | "ceiling" | "panels" | "door" | "tv" | "furniture"; title: string; text: string; swatchHex: string | null; image: ImageRef | null }
+export interface BoardRow { key: "paint" | "floor" | "ceiling" | "panels" | "door" | "tv" | "furniture" | "tile" | "hidden_door"; title: string; text: string; swatchHex: string | null; image: ImageRef | null }
 export interface BoardCell { key: "light" | "colors" | "style" | "area"; title: string; value: string }
 export interface BoardData { heading: string; subtitle: string; rows: BoardRow[]; cells: BoardCell[] }
 

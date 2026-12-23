@@ -135,10 +135,8 @@ export function buildUnitPrompt({ space, design, sitePhotos, styleNameAr }: Unit
   line("الأرضيات", [SPACE_LABELS.floorMaterial[f.material], f.color.trim() && `اللون ${f.color.trim()}`, f.pattern.trim(), f.size.trim(), SPACE_LABELS.floorFinish[f.finish]].filter(Boolean).join("، ") + add(SPACE_LABELS.attachmentLabels.floor, f.image));
   line("السقف", [SPACE_LABELS.ceilingPrompt[brief.ceiling.type], brief.ceiling.note.trim(), colorText(design.ceiling, s?.ceiling ?? null)].filter(Boolean).join("، ") + add(SPACE_LABELS.attachmentLabels.ceiling, brief.ceiling.image));
   line("الأبواب والحلق", colorText(design.doors, s?.doors ?? null));
-  if (!wet) {
-    line("بانوهات", brief.panels ? "نعم" : null);
-    line("مكتبة التلفزيون", brief.tv_unit.enabled ? (brief.tv_unit.note.trim() || "تصميم مودرن") + add(SPACE_LABELS.attachmentLabels.tv, brief.tv_unit.image) : null);
-  }
+  line("بانوهات", brief.panels ? "نعم" : null);
+  line("وحدة التلفزيون", brief.tv_unit.enabled ? (brief.tv_unit.note.trim() || "تصميم مودرن") + add(SPACE_LABELS.attachmentLabels.tv, brief.tv_unit.image) : null);
   line("باب مخفي", brief.hidden_door ? "نعم" : null);
   line("درجة الإضاءة", brief.light_kelvin === null ? null : `${brief.light_kelvin}K`);
   line(wet ? "الأدوات والتجهيزات" : "الأثاث", design.furniture.trim() || null);
@@ -155,10 +153,13 @@ export function buildUnitBoard({ space, design, styleNameAr }: UnitInput): Board
     if (value) rows.push({ key, title, text: value, swatchHex, image });
   };
   row("paint", "دهان الحوائط", design.wall ? paintLabel(design.wall) : "", design.wall?.hex ?? null);
-  if (isWet(space.type)) row("panels", "سيراميك الحوائط", [design.wallTile.color, design.wallTile.size].filter(Boolean).join(" · "), null, design.wallTile.image);
+  if (isWet(space.type)) row("tile", "سيراميك الحوائط", [design.wallTile.color, design.wallTile.size].filter(Boolean).join(" · "), null, design.wallTile.image);
   row("floor", "الأرضيات", [SPACE_LABELS.floorMaterial[brief.floor.material], brief.floor.color, brief.floor.size].filter(Boolean).join(" · "), null, brief.floor.image);
   row("ceiling", "السقف", [SPACE_LABELS.ceilingType[brief.ceiling.type], design.ceiling ? paintLabel(design.ceiling) : ""].filter(Boolean).join(" · "), design.ceiling?.hex ?? s?.ceiling ?? null, brief.ceiling.image);
   row("door", "الأبواب", design.doors ? paintLabel(design.doors) : s ? "درجة مقترحة" : "", design.doors?.hex ?? s?.doors ?? null);
+  if (brief.panels) row("panels", "بانوهات", "بانوهات", design.wall?.hex ?? null);
+  if (brief.tv_unit.enabled) row("tv", "وحدة التلفزيون", brief.tv_unit.note.trim() || "تصميم مودرن", null, brief.tv_unit.image);
+  if (brief.hidden_door) row("hidden_door", "باب مخفي", "باب مخفي متناسق مع الحائط", design.wall?.hex ?? null);
   row("furniture", isWet(space.type) ? "التجهيزات" : "الأثاث", design.furniture.trim());
   return {
     heading: "تفاصيل التصميم",

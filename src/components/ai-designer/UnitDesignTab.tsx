@@ -246,18 +246,14 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
               <div className="col-span-2"><ImagePick label="شكل السقف المطلوب" value={brief.ceiling.image} busy={busy} onPick={(f) => void upload("ceiling", f, (d, r) => ({ ...d, design: { ...d.design, brief: { ...d.design.brief, ceiling: { ...d.design.brief.ceiling, image: r } } } }))} onClear={() => setBrief({ ceiling: { ...brief.ceiling, image: null } })} /></div>
 
               <div className="col-span-2"><ToggleSwitch checked={brief.hidden_door} onChange={(hidden_door) => setBrief({ hidden_door })} label="باب مخفي" /></div>
-              {!wet && (
-                <>
                   <div className="col-span-2"><ToggleSwitch checked={brief.panels} onChange={(panels) => setBrief({ panels })} label="بانوهات" /></div>
-                  <div className="col-span-2"><ToggleSwitch checked={brief.tv_unit.enabled} onChange={(enabled) => setBrief({ tv_unit: { ...brief.tv_unit, enabled } })} label="مكتبة تلفزيون" /></div>
+                  <div className="col-span-2"><ToggleSwitch checked={brief.tv_unit.enabled} onChange={(enabled) => setBrief({ tv_unit: { ...brief.tv_unit, enabled } })} label="وحدة التلفزيون" /></div>
                   {brief.tv_unit.enabled && (
                     <>
-                      <Field label="وصف المكتبة" wide><TextInput value={brief.tv_unit.note} onChange={(note) => setBrief({ tv_unit: { ...brief.tv_unit, note } })} /></Field>
-                      <div className="col-span-2"><ImagePick label="شكل المكتبة" value={brief.tv_unit.image} busy={busy} onPick={(f) => void upload("tv", f, (d, r) => ({ ...d, design: { ...d.design, brief: { ...d.design.brief, tv_unit: { ...d.design.brief.tv_unit, image: r } } } }))} onClear={() => setBrief({ tv_unit: { ...brief.tv_unit, image: null } })} /></div>
+                      <Field label="وصف وحدة التلفزيون" wide><TextInput value={brief.tv_unit.note} onChange={(note) => setBrief({ tv_unit: { ...brief.tv_unit, note } })} /></Field>
+                      <div className="col-span-2"><ImagePick label="شكل وحدة التلفزيون" value={brief.tv_unit.image} busy={busy} onPick={(f) => void upload("tv", f, (d, r) => ({ ...d, design: { ...d.design, brief: { ...d.design.brief, tv_unit: { ...d.design.brief.tv_unit, image: r } } } }))} onClear={() => setBrief({ tv_unit: { ...brief.tv_unit, image: null } })} /></div>
                     </>
                   )}
-                </>
-              )}
               <Field label={`الإضاءة (كلفن ${KELVIN_MIN} إلى ${KELVIN_MAX})`} wide><NumberInput value={draft.kelvin} onChange={(kelvin) => patch({ kelvin })} placeholder="4000" /></Field>
               <Field label={wet ? "الأدوات والتجهيزات" : "الأثاث"} wide><TextInput value={draft.design.furniture} onChange={(furniture) => setDesign({ furniture })} /></Field>
               <Field label="ملاحظات إضافية" wide>

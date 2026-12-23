@@ -1,5 +1,5 @@
 // اختبار «تصميم الوحدة». التشغيل: npx tsx scripts/test-unit-design.ts (القيم المتوقعة محسوبة بالإيد)
-import { buildUnitPrompt, readUnitDesign, suggestFromWall, unitStatus, withApprovalRule } from "../src/lib/unitDesign";
+import { buildUnitBoard, buildUnitPrompt, readUnitDesign, suggestFromWall, unitStatus, withApprovalRule } from "../src/lib/unitDesign";
 import { defaultBrief } from "../src/lib/spaceBrief";
 
 let fails = 0;
@@ -34,9 +34,14 @@ eq("approval alone is kept", unitStatus(withApprovalRule({ ...saved, approved_at
 const design = { ...saved, furniture: "", brief: { ...defaultBrief(), panels: true }, wallTile: { color: "أبيض", size: "30×60", image: null } };
 const space = { name: "حمام", lengthM: 2, widthM: 2.8 };
 const bath = buildUnitPrompt({ space: { ...space, type: "bathroom" }, design, sitePhotos: [image], styleNameAr: null }).prompt;
-eq("bathroom: tile, paint, suggested doors, no panels", [bath.includes("سيراميك الحوائط: أبيض، مقاس 30×60"), bath.includes("Jotun بريز 0552"), bath.includes("#868077"), bath.includes("بانوهات")], [true, true, true, false]);
+eq("bathroom: tile, paint, suggested doors, panels kept", [bath.includes("سيراميك الحوائط: أبيض، مقاس 30×60"), bath.includes("Jotun بريز 0552"), bath.includes("#868077"), bath.includes("بانوهات: نعم")], [true, true, true, true]);
 const living = buildUnitPrompt({ space: { ...space, type: "living" }, design, sitePhotos: [], styleNameAr: null });
 eq("living: panels, no tile, warns about site photo", [living.prompt.includes("بانوهات: نعم"), living.prompt.includes("سيراميك الحوائط"), living.warnings.length], [true, false, 1]);
+
+// اللوحة المطبوعة: البانوهات ووحدة التلفزيون والباب المخفي لازم يظهروا، وكل صف بمفتاح مختلف
+const full = { ...design, brief: { ...design.brief, hidden_door: true, tv_unit: { enabled: true, note: "خشب", image: null } } };
+const keys = buildUnitBoard({ space: { ...space, type: "bathroom" }, design: full, sitePhotos: [], styleNameAr: null }).rows.map((x) => x.key);
+eq("board rows", keys, ["paint", "tile", "floor", "ceiling", "door", "panels", "tv", "hidden_door"]);
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);
