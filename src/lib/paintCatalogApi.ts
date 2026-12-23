@@ -23,7 +23,7 @@ export async function listPaintColors(): Promise<PaintColorRow[]> {
   for (let page = 0; page < MAX_PAGES; page++) {
     const { data, error } = await supabase
       .from("design_paint_colors")
-      .select("id, brand, product_line, color_code, color_name_ar, color_name_en, hex, finish, notes, is_active")
+      .select("id, brand, product_line, color_code, color_name_ar, color_name_en, hex, finish, notes, color_family, common_usage, is_active")
       .eq("is_active", true)
       .order("brand", { ascending: true })
       .order("product_line", { ascending: true })

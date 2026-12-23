@@ -41,8 +41,8 @@ const linkedHtml = renderToString(
     customers={[{ id: "c1", name: "أحمد", mobile: "0100" }]}
     customersError={null}
     customerProjects={[
-      { id: "pr1", project_name: "شقة التجمع", unit_type: "شقة", area: 120, rooms_count: 3, bathrooms_count: 2, kitchens_count: 1, receptions_count: 1, finishing_level: null, contract_value: 1500000 },
-      { id: "pr2", project_name: "فيلا الشيخ زايد", unit_type: "فيلا", area: 400, rooms_count: 5, bathrooms_count: 4, kitchens_count: 1, receptions_count: 2, finishing_level: null, contract_value: null },
+      { id: "pr1", project_name: "شقة التجمع", unit_type: "شقة", area: 120, rooms_count: 3, bathrooms_count: 2, kitchens_count: 1, receptions_count: 1 },
+      { id: "pr2", project_name: "فيلا الشيخ زايد", unit_type: "فيلا", area: 400, rooms_count: 5, bathrooms_count: 4, kitchens_count: 1, receptions_count: 2 },
     ]}
     projectsError={null}
     autoFillNote="اتعبّت بيانات الوحدة من مشروع X"
@@ -53,7 +53,13 @@ const linkedHtml = renderToString(
   />
 );
 has("data tab: customer's projects selector and autofill note", linkedHtml, "مشروع العميل في النظام", "شقة التجمع", "فيلا الشيخ زايد", "اتعبّت بيانات الوحدة من مشروع X");
-has("data tab: numbers grouped, LTR and centered", linkedHtml, 'value="1,500,000"', 'value="1,200.5"', "text-center", 'dir="ltr"');
+has("data tab: numbers grouped, LTR and centered", linkedHtml, 'value="1,200.5"', "text-center", 'dir="ltr"');
+has("data tab: favorite colors picker shown", linkedHtml, "ألوان يفضلها العميل", "ابحث بالاسم أو الكود");
+for (const gone of ["مستوى الفخامة", "قيمة التعاقد", "مش عايزها"]) {
+  const found = linkedHtml.includes(gone);
+  if (found) fails++;
+  console.log(`${found ? "FAIL" : "PASS"}  data tab: removed field not rendered: ${gone}`);
+}
 has("data tab: saved client notes shown in the textarea", linkedHtml, "عايزين جو هادي", "0 / 2000".replace("0", "14"));
 
 // ---- حقل الطراز في بيانات المشروع ----

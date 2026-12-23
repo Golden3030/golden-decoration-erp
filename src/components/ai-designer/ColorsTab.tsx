@@ -57,8 +57,8 @@ export default function ColorsTab({ project, formDirty, onProposalsGenerated }: 
 
   const anchor = project.anchor_hex;
   const ctx = useMemo(
-    () => ({ floorHex: anchor ?? "#FFFFFF", unwantedHexes: project.unwanted_colors ?? [] }),
-    [anchor, project.unwanted_colors]
+    () => ({ floorHex: anchor ?? "#FFFFFF" }),
+    [anchor]
   );
   const current = proposals?.find((p) => p.tier === tier) ?? null;
   const draft = current ? drafts[current.id] : undefined;

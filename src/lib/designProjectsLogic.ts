@@ -1,5 +1,6 @@
 // منطق بحت لمشاريع التصميم (بدون اتصال بقاعدة البيانات): الأنواع والتحقق والتحويل بين الفورم والقاعدة.
 // الاتصال بـ Supabase في designProjectsApi.ts. القيود هنا نفس قيود جداول الدفعة 45.
+import { normalizeFavoritePaints, type FavoritePaint } from "./favoritePaints";
 import {
   normalizeHex, type AdvisorInput, type AdvisorResult, type Adjustment, type LightLevel, type PaletteHex,
 type TierId, type Violation, type HarmonyId,
@@ -49,6 +50,7 @@ export interface DesignProjectRow {
   anchor_element: string;
   anchor_hex: string | null;
   favorite_colors: string[] | null;
+  favorite_paints?: unknown; // jsonb: الألوان المفضلة المختارة من الكتالوج
   unwanted_colors: string[] | null;
   luxury_level: string | null;
   budget: number | null;
@@ -86,6 +88,7 @@ export interface DesignProjectForm {
   styleKey: string; anchorHex: string; favoriteColors: string; unwantedColors: string;
   luxuryLevel: string; budget: string; keepFurniture: boolean; keepFurnitureNotes: string;
   projectId: string; clientNotes: string;
+  favoritePaints: FavoritePaint[];
 }
 
 export function emptyForm(): DesignProjectForm {
@@ -97,6 +100,7 @@ export function emptyForm(): DesignProjectForm {
     styleKey: "", anchorHex: "", favoriteColors: "", unwantedColors: "",
     luxuryLevel: "", budget: "", keepFurniture: false, keepFurnitureNotes: "",
     projectId: "", clientNotes: "",
+    favoritePaints: [],
   };
 }
 
@@ -210,6 +214,8 @@ export function formToPayload(f: DesignProjectForm) {
     anchor_hex: normalizeHex(f.anchorHex),
     favorite_colors: parseColorList(f.favoriteColors).hexes,
     unwanted_colors: parseColorList(f.unwantedColors).hexes,
+    // لو لون اتشال من القايمة، وصفه من الكتالوج بيتشال معاه
+    favorite_paints: f.favoritePaints.filter((p) => parseColorList(f.favoriteColors).hexes.includes(p.hex)),
     luxury_level: txt(f.luxuryLevel),
     budget: num(f.budget),
     keep_furniture: f.keepFurniture,
@@ -233,6 +239,7 @@ export function rowToForm(r: DesignProjectRow): DesignProjectForm {
     favoriteColors: (r.favorite_colors ?? []).join(" "), unwantedColors: (r.unwanted_colors ?? []).join(" "),
     luxuryLevel: s(r.luxury_level), budget: n(r.budget), keepFurniture: r.keep_furniture, keepFurnitureNotes: s(r.keep_furniture_notes),
     projectId: s(r.project_id), clientNotes: s(r.client_notes),
+    favoritePaints: normalizeFavoritePaints(r.favorite_paints),
   };
 }
 
@@ -246,7 +253,6 @@ export function advisorInputFromRow(r: DesignProjectRow): AdvisorInput | null {
     style: resolveStyle(r.style_key).engineKey,
     light,
     needsSpaciousFeel: r.needs_spacious_feel,
-    unwantedHexes: r.unwanted_colors ?? [],
   };
 }
 

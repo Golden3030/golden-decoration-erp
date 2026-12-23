@@ -12,8 +12,6 @@ export interface LinkedProject {
   bathrooms_count: number | null;
   kitchens_count: number | null;
   receptions_count: number | null;
-  finishing_level: string | null;
-  contract_value: number | string | null;
 }
 
 export interface LinkedCustomer { id: string; name: string; mobile: string }
@@ -27,15 +25,6 @@ export function mapUnitType(v: string | null | undefined): string {
   if (t.includes("شقة") || /apartment/i.test(t)) return "apartment";
   if (t.includes("فيلا") || /villa/i.test(t)) return "villa";
   if (t.includes("دوبلكس") || /duplex/i.test(t)) return "duplex";
-  return "";
-}
-
-// مستويات التشطيب في النظام: اقتصادى (لوكس) / متوسط (سوبر لوكس ) / فاخر (الترا لوكس)
-export function mapFinishingLevel(v: string | null | undefined): string {
-  const t = String(v ?? "");
-  if (t.includes("اقتصاد")) return "economic";
-  if (t.includes("متوسط")) return "balanced";
-  if (t.includes("فاخر")) return "luxury";
   return "";
 }
 
@@ -76,8 +65,6 @@ export function projectToFormPatch(p: LinkedProject, form: DesignProjectForm, la
       bathroomsCount: numText(p.bathrooms_count),
       kitchensCount: numText(p.kitchens_count),
       receptionsCount: numText(p.receptions_count),
-      luxuryLevel: mapFinishingLevel(p.finishing_level),
-      budget: numText(p.contract_value),
     },
     last
   );

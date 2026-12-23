@@ -100,7 +100,7 @@ export async function listCustomersForLink(role: string, userId: string): Promis
 export async function listCustomerProjects(customerId: string): Promise<LinkedProject[]> {
   const { data, error } = await supabase
     .from("projects")
-    .select("id, project_name, unit_type, area, rooms_count, bathrooms_count, kitchens_count, receptions_count, finishing_level, contract_value")
+    .select("id, project_name, unit_type, area, rooms_count, bathrooms_count, kitchens_count, receptions_count")
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false })
     .limit(50);

@@ -14,7 +14,7 @@ import {
 } from "@/lib/colorPreferences";
 import type { DesignProjectForm } from "@/lib/designProjectsLogic";
 import { findStyle } from "@/lib/designStyles";
-import { AI_PREFS, ERRORS, LUXURY_LEVEL_LABELS } from "@/lib/designerLabels";
+import { AI_PREFS, ERRORS } from "@/lib/designerLabels";
 
 interface Props {
   form: DesignProjectForm;
@@ -25,7 +25,6 @@ interface Props {
 
 function valueText(f: SuggestionField, s: ColorPreferenceSuggestion): string | null {
   if (f === "styleKey") return findStyle(s.styleKey)?.nameAr ?? null;
-  if (f === "luxuryLevel") return s.luxuryLevel ? LUXURY_LEVEL_LABELS[s.luxuryLevel] : null;
   if (f === "needsSpaciousFeel") return s.needsSpaciousFeel === null ? null : s.needsSpaciousFeel ? AI_PREFS.yes : AI_PREFS.no;
   if (f === "keepFurniture") return s.keepFurniture === null ? null : s.keepFurniture ? AI_PREFS.yes : AI_PREFS.no;
   return null;
@@ -105,7 +104,6 @@ export default function AiPreferencesCard({ form, designProjectId, errorText, on
                 <div key={f} className="space-y-1.5">
                   <ToggleSwitch checked={selected.includes(f)} onChange={(on) => toggle(f, on)} label={AI_PREFS.fields[f]} />
                   {f === "favoriteColors" && <SwatchRow hexes={suggestion.favoriteColors} />}
-                  {f === "unwantedColors" && <SwatchRow hexes={suggestion.unwantedColors} />}
                   {valueText(f, suggestion) && <div className="text-xs font-bold text-[#F0E6D2] pr-1">{valueText(f, suggestion)}</div>}
                 </div>
               ))}

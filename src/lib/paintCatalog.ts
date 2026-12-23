@@ -3,7 +3,7 @@
 import { normalizeHex, type ElementId } from "./colorAdvisor";
 
 export const PAINT_IMPORT_MAX_ROWS = 2000;
-export const PAINT_IMPORT_TEMPLATE_HEADER = "brand,product_line,color_code,color_name_ar,color_name_en,hex,finish,notes";
+export const PAINT_IMPORT_TEMPLATE_HEADER = "Code,English_Name,Arabic_Name,Color_Family,HEX,Common_Usage";
 export const PAINT_ELEMENTS = ["walls", "feature", "ceiling"] as const; // العناصر اللي بتتدهن وبتتطابق مع الكتالوج
 export type PaintElement = (typeof PAINT_ELEMENTS)[number];
 
@@ -17,6 +17,8 @@ export interface PaintColorRow {
   hex: string;
   finish: string | null;
   notes: string | null;
+  color_family?: string | null;
+  common_usage?: string | null;
   is_active: boolean;
 }
 
@@ -29,6 +31,8 @@ export interface PaintImportRow {
   hex: string;
   finish: string | null;
   notes: string | null;
+  color_family?: string | null;
+  common_usage?: string | null;
 }
 
 export interface ImportError { line: number; message: string }
@@ -101,11 +105,13 @@ const HEADER_ALIASES: Record<keyof PaintImportRow, string[]> = {
   brand: ["brand", "company", "الشركة", "الماركة", "الشركة المصنعة"],
   product_line: ["product_line", "product", "line", "المنتج", "خط المنتج", "نوع الدهان"],
   color_code: ["color_code", "code", "كود اللون", "الكود", "رقم اللون"],
-  color_name_ar: ["color_name_ar", "name_ar", "اسم اللون", "اسم اللون بالعربي"],
-  color_name_en: ["color_name_en", "name_en", "color_name", "اسم اللون بالانجليزي", "اسم اللون بالإنجليزي"],
+  color_name_ar: ["color_name_ar", "arabic_name", "name_ar", "اسم اللون", "اسم اللون بالعربي"],
+  color_name_en: ["color_name_en", "english_name", "name_en", "color_name", "اسم اللون بالانجليزي", "اسم اللون بالإنجليزي"],
   hex: ["hex", "rgb", "كود hex", "كود الهيكس", "لون الشاشة"],
   finish: ["finish", "sheen", "التشطيب", "اللمعة"],
   notes: ["notes", "ملاحظات"],
+  color_family: ["color_family", "family", "عائلة اللون"],
+  common_usage: ["common_usage", "usage", "الاستخدام", "الاستخدام الشائع"],
 };
 
 const norm = (s: string) => s.replace(/^\uFEFF/, "").trim().toLowerCase();
@@ -119,17 +125,20 @@ function columnIndex(header: string[]): Partial<Record<keyof PaintImportRow, num
   return out;
 }
 
-const LIMITS = { brand: 100, product_line: 150, color_code: 60, color_name_ar: 100, color_name_en: 100, finish: 60, notes: 500 };
+const LIMITS = { brand: 100, product_line: 150, color_code: 60, color_name_ar: 100, color_name_en: 100, finish: 60, notes: 500, color_family: 60, common_usage: 200 };
 
-export function parsePaintImport(text: string): ImportResult {
+// defaultBrand: اسم الشركة للملفات اللي مفيهاش عمود شركة (شيت شركة واحدة)
+export function parsePaintImport(text: string, defaultBrand = ""): ImportResult {
   const table = parseDelimited(text).filter((r) => r.some((c) => c.trim() !== ""));
   const errors: ImportError[] = [];
   if (table.length === 0) return { rows: [], errors: [{ line: 1, message: "الملف فاضي." }], duplicates: 0 };
 
   const idx = columnIndex(table[0]);
-  const missing = (["brand", "color_code", "hex"] as const).filter((k) => idx[k] === undefined);
+  const fallback = defaultBrand.trim();
+  const required = fallback ? (["color_code", "hex"] as const) : (["brand", "color_code", "hex"] as const);
+  const missing = required.filter((k) => idx[k] === undefined);
   if (missing.length) {
-    return { rows: [], errors: [{ line: 1, message: "العناوين ناقصة: " + missing.join("، ") + ". الأعمدة المطلوبة: brand و color_code و hex." }], duplicates: 0 };
+    return { rows: [], errors: [{ line: 1, message: "العناوين ناقصة: " + missing.join("، ") + ". الأعمدة المطلوبة: Code و HEX، واسم الشركة (عمود brand أو خانة الشركة)." }], duplicates: 0 };
   }
   if (table.length - 1 > PAINT_IMPORT_MAX_ROWS) {
     return { rows: [], errors: [{ line: 1, message: `عدد الصفوف أكبر من الحد (${PAINT_IMPORT_MAX_ROWS}). قسّم الملف.` }], duplicates: 0 };
@@ -140,10 +149,11 @@ export function parsePaintImport(text: string): ImportResult {
   table.slice(1).forEach((cells, i) => {
     const line = i + 2; // رقم السطر في الملف (العنوان سطر 1)
     const get = (k: keyof PaintImportRow) => (idx[k] === undefined ? "" : (cells[idx[k] as number] ?? "").trim());
-    const brand = get("brand");
+    const brand = idx.brand === undefined ? fallback : get("brand");
     const code = get("color_code");
     const hex = normalizeHex(get("hex"));
     const problems: string[] = [];
+    if (brand.length > LIMITS.brand && idx.brand === undefined) problems.push("اسم الشركة طويل");
     if (!brand) problems.push("الشركة مطلوبة");
     if (!code) problems.push("كود اللون مطلوب");
     if (!hex) problems.push("كود HEX غير صحيح (" + (get("hex") || "فاضي") + ")");
@@ -157,8 +167,12 @@ export function parsePaintImport(text: string): ImportResult {
     const row: PaintImportRow = {
       brand, product_line: get("product_line"), color_code: code,
       color_name_ar: get("color_name_ar") || null, color_name_en: get("color_name_en") || null,
-      hex, finish: get("finish") || null, notes: get("notes") || null,
-    };
+      hex,
+    } as PaintImportRow;
+    // العمود الاختياري اللي مش موجود في الملف مايتبعتش، عشان مايمسحش قيمة محفوظة في الكتالوج
+    for (const k of ["color_name_ar", "color_name_en", "finish", "notes", "color_family", "common_usage"] as const) {
+      if (idx[k] !== undefined) row[k] = get(k) || null;
+    }
     const key = [row.brand, row.product_line, row.color_code].join("\u0001");
     if (byKey.has(key)) duplicates++;
     byKey.set(key, row); // آخر صف مكرر هو اللي بيفضل

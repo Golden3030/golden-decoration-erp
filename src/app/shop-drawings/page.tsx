@@ -1,0 +1,834 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
+import {
+  FileText,
+  Sparkles,
+  CheckCircle2,
+  Clock,
+  Layers,
+  Building2,
+  Upload,
+  RefreshCw,
+  Printer,
+  ChevronRight,
+  Send,
+  Plus,
+  ArrowRight,
+  AlertTriangle,
+  ImagePlus,
+  Trash2,
+  Sofa
+} from "lucide-react";
+import GoldButton from "@/components/ui/GoldButton";
+import PipelineStepNavigator from "@/components/shop-drawings/PipelineStepNavigator";
+import ShopDrawingA3Frame from "@/components/shop-drawings/ShopDrawingA3Frame";
+import {
+  SHOP_DRAWINGS_PROMPTS,
+  SHOP_DRAWING_STEPS_ORDER,
+  compileShopDrawingPrompt
+} from "@/data/shopDrawingsPrompts";
+import type { ShopDrawingsState, ShopDrawingStepState } from "@/lib/shopDrawingsTypes";
+
+export default function ShopDrawingsHubPage() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [projectsList, setProjectsList] = useState<any[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+
+  const [state, setState] = useState<ShopDrawingsState>({
+    project: {
+      projectName: "مشروع سكني فاخر",
+      clientName: "العميل الكريم",
+      unitCode: "GD-UNIT-01",
+      unitArea: "150",
+      unitComponents: "ريسبشن، 3 غرف نوم، مطبخ، 2 حمام، تراس",
+      unitLocation: "القاهرة الجديدة",
+      titleBlockProject: "مشروع سكني فاخر",
+      titleBlockBlock: "",
+      titleBlockModel: "",
+      titleBlockOwner: "العميل الكريم",
+      floorPlanImage: null,
+      referenceLayoutImage: null,
+      furnitureReferenceImage: null,
+      analyzedAreaTotal: null,
+      analyzedSummary: "",
+      createdAt: new Date().toISOString()
+    },
+    currentStepIndex: 0,
+    furnitureApproval: {
+      status: "idle",
+      suggestedText: "",
+      rooms: [],
+      approvedAt: null
+    },
+    equipment: {
+      tvs: [],
+      acs: [],
+      heaters: [],
+      ceilingNotes: ""
+    },
+    steps: {}
+  });
+
+  const [analyzingPlan, setAnalyzingPlan] = useState(false);
+  const [generatingDrawing, setGeneratingDrawing] = useState(false);
+  const [customPromptInput, setCustomPromptInput] = useState("");
+  const [customNotesInput, setCustomNotesInput] = useState("");
+  const [areaMismatchNote, setAreaMismatchNote] = useState("");
+
+  useEffect(() => {
+    const initialSteps: Record<string, ShopDrawingStepState> = {};
+    SHOP_DRAWING_STEPS_ORDER.forEach((code) => {
+      const def = SHOP_DRAWINGS_PROMPTS[code];
+      initialSteps[code] = {
+        code,
+        titleAr: def?.titleAr || code,
+        titleEn: def?.titleEn || "",
+        category: def?.category || "architectural",
+        status: "not_started",
+        userPrompt: def?.defaultPrompt || "",
+        notes: "",
+        resultImage: null,
+        generatedAt: null,
+        approvedAt: null,
+        revision: 1
+      };
+    });
+
+    setState((prev) => ({
+      ...prev,
+      steps: initialSteps
+    }));
+  }, []);
+
+  useEffect(() => {
+    async function fetchProjects() {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          router.push("/");
+          return;
+        }
+
+        const { data, error } = await supabase
+          .from("projects")
+          .select("id, project_name, client_name, unit_type, area, location, plan_url")
+          .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+          setProjectsList(data);
+          setSelectedProjectId(data[0].id);
+          applyProjectData(data[0]);
+        }
+      } catch (err) {
+        console.error("Error fetching projects for shop drawings:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchProjects();
+  }, [router]);
+
+  const applyProjectData = (p: any) => {
+    const projectName = p.project_name || "مشروع بدون اسم";
+    const clientName = p.client_name || p.customers?.name || "العميل الرئيسي";
+    setAreaMismatchNote("");
+    setState((prev) => ({
+      ...prev,
+      project: {
+        ...prev.project,
+        projectName,
+        clientName,
+        unitCode: `GD-P-${p.id.slice(0, 6).toUpperCase()}`,
+        unitArea: String(p.area || "120"),
+        unitComponents: p.unit_type || prev.project.unitComponents || "",
+        unitLocation: p.location || "القاهرة",
+        titleBlockProject: projectName,
+        titleBlockBlock: prev.project.titleBlockBlock || "",
+        titleBlockModel: p.unit_type || prev.project.titleBlockModel || "",
+        titleBlockOwner: clientName,
+        floorPlanImage: p.plan_url || null,
+        analyzedAreaTotal: null,
+        analyzedSummary: "",
+        createdAt: new Date().toISOString()
+      }
+    }));
+  };
+
+  const handleProjectSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const pid = e.target.value;
+    setSelectedProjectId(pid);
+    const found = projectsList.find((item) => item.id === pid);
+    if (found) {
+      applyProjectData(found);
+    }
+  };
+
+  const currentStepCode = SHOP_DRAWING_STEPS_ORDER[state.currentStepIndex] || SHOP_DRAWING_STEPS_ORDER[0];
+  const currentStepDef = SHOP_DRAWINGS_PROMPTS[currentStepCode];
+  const currentStepState: ShopDrawingStepState = state.steps[currentStepCode] || {
+    code: currentStepCode,
+    titleAr: currentStepDef?.titleAr || "",
+    titleEn: currentStepDef?.titleEn || "",
+    category: currentStepDef?.category || "architectural",
+    status: "not_started",
+    userPrompt: currentStepDef?.defaultPrompt || "",
+    notes: "",
+    resultImage: null,
+    generatedAt: null,
+    approvedAt: null,
+    revision: 1
+  };
+
+  const updateProjectField = (
+    field:
+      | "unitArea"
+      | "unitComponents"
+      | "titleBlockProject"
+      | "titleBlockBlock"
+      | "titleBlockModel"
+      | "titleBlockOwner",
+    value: string
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      project: {
+        ...prev.project,
+        [field]: value,
+        ...(field === "titleBlockProject" ? { projectName: value } : {}),
+        ...(field === "titleBlockOwner" ? { clientName: value } : {})
+      }
+    }));
+  };
+
+  const handleProjectImageUpload = (
+    field: "floorPlanImage" | "referenceLayoutImage" | "furnitureReferenceImage"
+  ) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const resultStr = reader.result as string;
+      setState((prev) => ({
+        ...prev,
+        project: {
+          ...prev.project,
+          [field]: resultStr,
+          ...(field === "floorPlanImage" ? { analyzedAreaTotal: null, analyzedSummary: "" } : {})
+        }
+      }));
+      if (field === "floorPlanImage") setAreaMismatchNote("");
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const clearProjectImage = (
+    field: "floorPlanImage" | "referenceLayoutImage" | "furnitureReferenceImage"
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      project: {
+        ...prev.project,
+        [field]: null,
+        ...(field === "floorPlanImage" ? { analyzedAreaTotal: null, analyzedSummary: "" } : {})
+      }
+    }));
+    if (field === "floorPlanImage") setAreaMismatchNote("");
+  };
+
+  const parseAreaValue = (raw?: string | number | null): number => {
+    if (raw === null || raw === undefined) return 0;
+    const match = String(raw).match(/[\d]+(?:\.[\d]+)?/);
+    return match ? Number(match[0]) : 0;
+  };
+
+  const parseDimensionsArea = (dim?: string): number => {
+    if (!dim) return 0;
+    const nums = String(dim).match(/[\d]+(?:\.[\d]+)?/g);
+    if (!nums || nums.length < 2) return 0;
+    return Number(nums[0]) * Number(nums[1]);
+  };
+
+  const declaredAreaNum = parseAreaValue(state.project.unitArea);
+  const analyzedAreaNum = state.project.analyzedAreaTotal ?? null;
+  const areaDiff =
+    declaredAreaNum > 0 && analyzedAreaNum && analyzedAreaNum > 0
+      ? Math.abs(declaredAreaNum - analyzedAreaNum)
+      : 0;
+  const hasAreaMismatch =
+    declaredAreaNum > 0 &&
+    Boolean(analyzedAreaNum && analyzedAreaNum > 0) &&
+    areaDiff >= Math.max(5, declaredAreaNum * 0.08);
+
+  const getLightProjectMeta = () => ({
+    projectName: state.project.projectName,
+    clientName: state.project.clientName,
+    unitCode: state.project.unitCode,
+    unitArea: state.project.unitArea,
+    unitComponents: state.project.unitComponents,
+    unitLocation: state.project.unitLocation,
+    titleBlockProject: state.project.titleBlockProject,
+    titleBlockBlock: state.project.titleBlockBlock,
+    titleBlockModel: state.project.titleBlockModel,
+    titleBlockOwner: state.project.titleBlockOwner
+  });
+
+  const handleAnalyzeFloorplan = async () => {
+    if (!state.project.floorPlanImage) {
+      alert("يرجى إرفاق صورة المسقط المعماري أولاً.");
+      return;
+    }
+
+    setAnalyzingPlan(true);
+    try {
+      const res = await fetch("/api/ai/shop-drawings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "analyze_floorplan",
+          imageBase64: state.project.floorPlanImage,
+          referenceLayoutImageBase64: state.project.referenceLayoutImage || null,
+          projectData: getLightProjectMeta()
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "فشل التحليل الذكي.");
+
+      const analysisText: string = data.analysis || "";
+      let estimatedTotal: number | null = null;
+      let mismatchFromAi = "";
+      let doorsCount: number | undefined;
+      let windowsCount: number | undefined;
+
+      const jsonMatch = analysisText.match(/```json\s*([\s\S]*?)```/i);
+      if (jsonMatch?.[1]) {
+        try {
+          const parsed = JSON.parse(jsonMatch[1].trim());
+          if (typeof parsed.estimatedTotalArea === "number" && parsed.estimatedTotalArea > 0) {
+            estimatedTotal = Math.round(parsed.estimatedTotalArea * 10) / 10;
+          } else if (Array.isArray(parsed.rooms)) {
+            const sum = parsed.rooms.reduce((acc: number, room: any) => {
+              const direct = parseAreaValue(room?.area);
+              const fromDims = parseDimensionsArea(room?.dimensions);
+              return acc + (direct > 0 ? direct : fromDims);
+            }, 0);
+            if (sum > 0) estimatedTotal = Math.round(sum * 10) / 10;
+          }
+          if (typeof parsed.areaMismatchNote === "string" && parsed.areaMismatchNote.trim()) {
+            mismatchFromAi = parsed.areaMismatchNote.trim();
+          }
+          if (typeof parsed.doorsCount === "number") doorsCount = parsed.doorsCount;
+          if (typeof parsed.windowsCount === "number") windowsCount = parsed.windowsCount;
+        } catch {
+          // تجاهل أخطاء تحليل JSON واستمر بعرض الملخص النصي
+        }
+      }
+
+      setAreaMismatchNote(mismatchFromAi);
+      setState((prev) => ({
+        ...prev,
+        project: {
+          ...prev.project,
+          analyzedAreaTotal: estimatedTotal,
+          analyzedSummary: analysisText
+        },
+        furnitureApproval: {
+          ...prev.furnitureApproval,
+          doorsCount: doorsCount ?? prev.furnitureApproval.doorsCount,
+          windowsCount: windowsCount ?? prev.furnitureApproval.windowsCount
+        }
+      }));
+
+      const mismatchDetected =
+        declaredAreaNum > 0 &&
+        estimatedTotal &&
+        estimatedTotal > 0 &&
+        Math.abs(declaredAreaNum - estimatedTotal) >= Math.max(5, declaredAreaNum * 0.08);
+
+      if (mismatchDetected) {
+        alert(
+          `⚠️ تم تحليل المسقط المعماري، مع رصد اختلاف في المساحة!\nالمساحة المعلنة: ${declaredAreaNum} م²\nالمساحة المستخرجة من المسقط: ${estimatedTotal} م²\nيرجى مراجعة الأبعاد أو المساحة المعلنة.`
+        );
+      } else {
+        alert("✨ تم تحليل المسقط المعماري بنجاح واستخراج بيانات الفراغات الهندسية!");
+      }
+    } catch (err: any) {
+      console.error(err);
+      alert(`خطأ: ${err.message}`);
+    } finally {
+      setAnalyzingPlan(false);
+    }
+  };
+
+  const handleGenerateDrawing = async () => {
+    setGeneratingDrawing(true);
+    try {
+      const promptToUse = customPromptInput || compileShopDrawingPrompt(
+        currentStepCode,
+        state.project,
+        customNotesInput,
+        currentStepState.userPrompt
+      );
+
+      const res = await fetch("/api/ai/shop-drawings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "generate_drawing_data",
+          prompt: promptToUse,
+          imageBase64: state.project.floorPlanImage || null,
+          referenceLayoutImageBase64: state.project.referenceLayoutImage || null,
+          furnitureReferenceImageBase64:
+            currentStepCode === "GD-FUR-01" ? state.project.furnitureReferenceImage || null : null,
+          projectData: getLightProjectMeta()
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "فشل التوليد.");
+
+      setState((prev) => ({
+        ...prev,
+        steps: {
+          ...prev.steps,
+          [currentStepCode]: {
+            ...currentStepState,
+            status: "generated",
+            notes: data.result || currentStepState.notes,
+            resultImage: prev.project.floorPlanImage,
+            generatedAt: new Date().toISOString()
+          }
+        }
+      }));
+
+      alert(`🎨 تم توليد لوحة (${currentStepDef?.titleAr}) بنجاح واعتمادها في المنظومة التنفيذية!`);
+    } catch (err: any) {
+      console.error(err);
+      alert(`خطأ: ${err.message}`);
+    } finally {
+      setGeneratingDrawing(false);
+    }
+  };
+
+  const handleApproveStep = () => {
+    setState((prev) => ({
+      ...prev,
+      steps: {
+        ...prev.steps,
+        [currentStepCode]: {
+          ...currentStepState,
+          status: "approved",
+          approvedAt: new Date().toISOString()
+        }
+      }
+    }));
+    alert(`✅ تم اعتماد لوحة (${currentStepDef?.titleAr}) رسمياً وجاهزيتها للطباعة وتصدير ملفات التنفيذ.`);
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#020B1C] flex items-center justify-center text-[#D4AF37]">
+        <div className="flex flex-col items-center gap-3 animate-pulse">
+          <Layers size={40} className="animate-spin" />
+          <span className="text-sm font-bold">جاري تحميل منظومة اللوحات التنفيذية (Shop Drawings)...</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#020B1C] text-gray-100 p-4 md:p-8 space-y-6 font-alexandria">
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-[#07132a] border border-[#D4AF37]/40 rounded-2xl p-5 shadow-2xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-[#D4AF37]/5 rounded-full blur-3xl pointer-events-none" />
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-mono font-black px-2.5 py-1 rounded-lg bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/30">
+              GOLDEN DECORATION SHOP DRAWINGS HUB
+            </span>
+            <span className="text-xs text-gray-400">إدارة اللوحات التنفيذية الهندسية والديكورية المعتمدة</span>
+          </div>
+          <h1 className="text-xl md:text-2xl font-black text-white flex items-center gap-2">
+            <Building2 className="text-[#D4AF37]" size={26} /> منصة إنتاج المخططات التنفيذية (10 مراحل هندسية)
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-3 w-full md:w-auto">
+          <div className="flex-1 md:w-72">
+            <label className="block text-[10px] text-gray-400 mb-1">اختر المشروع النشط:</label>
+            <select
+              value={selectedProjectId}
+              onChange={handleProjectSelect}
+              className="w-full h-10 bg-[#020B1C] border border-[#243556] text-[#F0E6D2] rounded-xl px-3 text-xs outline-none focus:border-[#D4AF37]"
+            >
+              {projectsList.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.project_name} ({p.client_name || "عميل"})
+                </option>
+              ))}
+            </select>
+          </div>
+          <GoldButton onClick={() => router.push("/projects")} size="md">
+            إدارة المشاريع
+          </GoldButton>
+        </div>
+      </div>
+
+      <PipelineStepNavigator
+        currentStepCode={currentStepCode}
+        stepsState={state.steps}
+        onSelectStep={(code) => {
+          const idx = SHOP_DRAWING_STEPS_ORDER.indexOf(code);
+          if (idx !== -1) {
+            setState((prev) => ({ ...prev, currentStepIndex: idx }));
+          }
+        }}
+      />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-4 space-y-4">
+          <div className="bg-[#07132a] border border-[#D4AF37]/40 rounded-2xl p-4 shadow-xl space-y-3">
+            <div className="flex items-center justify-between border-b border-[#243556] pb-2">
+              <span className="text-xs font-mono font-bold text-[#D4AF37]">
+                المرحلة 0{state.currentStepIndex + 1} • {currentStepCode}
+              </span>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                currentStepState.status === "approved"
+                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
+                  : currentStepState.status === "generated"
+                  ? "bg-amber-500/20 text-amber-400 border border-amber-500/40"
+                  : "bg-gray-700/40 text-gray-400 border border-gray-600"
+              }`}>
+                {currentStepState.status === "approved" ? "✓ معتمد للتنفيذ" : currentStepState.status === "generated" ? "⚡ تم التوليد" : "قيد الإعداد"}
+              </span>
+            </div>
+
+            <div>
+              <h2 className="text-sm font-black text-white">{currentStepDef?.titleAr}</h2>
+              <p className="text-[10px] text-gray-400 font-mono">{currentStepDef?.titleEn}</p>
+            </div>
+
+            <p className="text-xs text-gray-300 leading-relaxed bg-[#020B1C] p-3 rounded-xl border border-[#243556]">
+              {currentStepDef?.description}
+            </p>
+
+            <div className="space-y-1.5 pt-2">
+              <label className="block text-[11px] font-bold text-[#D4AF37]">📁 مخطط المسقط المعماري (Base Floor Plan):</label>
+              <div className="flex items-center gap-2">
+                <label className="flex-1 h-9 px-3 rounded-xl bg-[#020B1C] border border-[#243556] text-gray-300 hover:border-[#D4AF37] text-xs flex items-center justify-center gap-2 cursor-pointer transition">
+                  <Upload size={14} className="text-[#D4AF37]" />
+                  <span>{state.project.floorPlanImage ? "تغيير ملف المخطط" : "رفع صورة المسقط 2D"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleProjectImageUpload("floorPlanImage")}
+                    className="hidden"
+                  />
+                </label>
+                {state.project.floorPlanImage && (
+                  <button
+                    type="button"
+                    onClick={handleAnalyzeFloorplan}
+                    disabled={analyzingPlan}
+                    className="h-9 px-3 rounded-xl bg-[#D4AF37] text-black font-black text-xs hover:bg-[#c29e30] transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    {analyzingPlan ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                    تحليل بالذكاء الاصطناعي
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {state.currentStepIndex === 0 ? (
+              <div className="space-y-3 pt-2 border-t border-[#243556]/80">
+                {/* 1. نموذج لوحة مرجعية (Reference Layout Style) */}
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-bold text-[#D4AF37]">
+                    🖼️ نموذج لوحة مرجعية (Reference Layout Style) — اختياري:
+                  </label>
+                  <p className="text-[10px] text-amber-200/90 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5 leading-relaxed">
+                    تعليمات للموديل: قلّد أسلوب الإخراج وتوزيع الجداول والرموز فقط — يُمنع نقل أي جدران أو أبعاد أو مساحات من الصورة المرجعية.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <label className="flex-1 h-9 px-3 rounded-xl bg-[#020B1C] border border-dashed border-[#D4AF37]/50 text-gray-300 hover:border-[#D4AF37] text-xs flex items-center justify-center gap-2 cursor-pointer transition">
+                      <ImagePlus size={14} className="text-[#D4AF37]" />
+                      <span>{state.project.referenceLayoutImage ? "تغيير النموذج المرجعي" : "رفع نموذج لوحة مرجعية"}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleProjectImageUpload("referenceLayoutImage")}
+                        className="hidden"
+                      />
+                    </label>
+                    {state.project.referenceLayoutImage && (
+                      <button
+                        type="button"
+                        onClick={() => clearProjectImage("referenceLayoutImage")}
+                        title="إزالة النموذج المرجعي"
+                        className="h-9 w-9 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 hover:bg-red-500/25 flex items-center justify-center cursor-pointer transition"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                  {state.project.referenceLayoutImage && (
+                    <div className="rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C] p-1">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={state.project.referenceLayoutImage}
+                        alt="Reference Layout Style"
+                        className="w-full h-24 object-contain rounded-lg"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. المساحة الإجمالية المعلنة ومكونات الوحدة */}
+                <div className="grid grid-cols-1 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#D4AF37] mb-1">
+                      📐 المساحة الإجمالية المعلنة (م²):
+                    </label>
+                    <input
+                      type="text"
+                      value={state.project.unitArea}
+                      onChange={(e) => updateProjectField("unitArea", e.target.value)}
+                      placeholder="مثال: 150"
+                      className="w-full h-9 bg-[#020B1C] border border-[#243556] rounded-xl px-3 text-xs text-gray-100 outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#D4AF37] mb-1">
+                      🏠 مكونات الوحدة:
+                    </label>
+                    <input
+                      type="text"
+                      value={state.project.unitComponents || ""}
+                      onChange={(e) => updateProjectField("unitComponents", e.target.value)}
+                      placeholder="مثال: ريسبشن، 3 غرف نوم، مطبخ، 2 حمام، تراس"
+                      className="w-full h-9 bg-[#020B1C] border border-[#243556] rounded-xl px-3 text-xs text-gray-100 outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+                </div>
+
+                {/* تنبيه تلقائي لاختلاف المساحة عن أبعاد المسقط */}
+                {(hasAreaMismatch || areaMismatchNote) && (
+                  <div className="rounded-xl bg-amber-500/15 border border-amber-500/50 p-2.5 text-[11px] text-amber-200 flex items-start gap-2">
+                    <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5 leading-relaxed">
+                      <span className="font-bold text-amber-300 block">تنبيه: اختلاف بين المساحة المعلنة وأبعاد المسقط!</span>
+                      {analyzedAreaNum && analyzedAreaNum > 0 && (
+                        <span className="block">
+                          المعلنة: <strong>{declaredAreaNum || "-"} م²</strong> • المستخرجة من المسقط:{" "}
+                          <strong>{analyzedAreaNum} م²</strong> (فرق: {Math.round(areaDiff * 10) / 10} م²)
+                        </span>
+                      )}
+                      {areaMismatchNote && <span className="block text-[10px] text-amber-100/90">{areaMismatchNote}</span>}
+                    </div>
+                  </div>
+                )}
+
+                {!hasAreaMismatch && !areaMismatchNote && analyzedAreaNum && analyzedAreaNum > 0 && (
+                  <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 px-2.5 py-2 text-[10px] text-emerald-300 flex items-center gap-2">
+                    <CheckCircle2 size={14} className="shrink-0" />
+                    <span>
+                      المساحة المستخرجة من المسقط (~{analyzedAreaNum} م²) متوافقة مع المساحة المعلنة ({declaredAreaNum} م²).
+                    </span>
+                  </div>
+                )}
+
+                {/* 3. حقول بيانات الخرطوشة (Title Block) */}
+                <div className="space-y-1.5 pt-1">
+                  <span className="block text-[11px] font-bold text-[#D4AF37]">🏷️ بيانات الخرطوشة (Title Block):</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] text-gray-400 mb-0.5">Project</label>
+                      <input
+                        type="text"
+                        value={state.project.titleBlockProject || ""}
+                        onChange={(e) => updateProjectField("titleBlockProject", e.target.value)}
+                        placeholder="اسم المشروع"
+                        className="w-full h-9 bg-[#020B1C] border border-[#243556] rounded-xl px-2.5 text-xs text-gray-100 outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-gray-400 mb-0.5">Block</label>
+                      <input
+                        type="text"
+                        value={state.project.titleBlockBlock || ""}
+                        onChange={(e) => updateProjectField("titleBlockBlock", e.target.value)}
+                        placeholder="مثال: B-04"
+                        className="w-full h-9 bg-[#020B1C] border border-[#243556] rounded-xl px-2.5 text-xs text-gray-100 outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-gray-400 mb-0.5">Model</label>
+                      <input
+                        type="text"
+                        value={state.project.titleBlockModel || ""}
+                        onChange={(e) => updateProjectField("titleBlockModel", e.target.value)}
+                        placeholder="مثال: Type A"
+                        className="w-full h-9 bg-[#020B1C] border border-[#243556] rounded-xl px-2.5 text-xs text-gray-100 outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-gray-400 mb-0.5">Owner</label>
+                      <input
+                        type="text"
+                        value={state.project.titleBlockOwner || ""}
+                        onChange={(e) => updateProjectField("titleBlockOwner", e.target.value)}
+                        placeholder="اسم المالك"
+                        className="w-full h-9 bg-[#020B1C] border border-[#243556] rounded-xl px-2.5 text-xs text-gray-100 outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              state.project.referenceLayoutImage && (
+                <div className="rounded-xl bg-[#D4AF37]/10 border border-[#D4AF37]/30 px-2.5 py-1.5 text-[10px] text-[#D4AF37] flex items-center gap-1.5">
+                  <ImagePlus size={13} />
+                  <span>نموذج اللوحة المرجعية (Style Only) مرفق ونشط لهذه اللوحة</span>
+                </div>
+              )
+            )}
+
+            {/* 4. صورة مرجعية لقطع الأثاث في مرحلة لوحة الفرش */}
+            {currentStepCode === "GD-FUR-01" && (
+              <div className="space-y-1.5 pt-2 border-t border-[#243556]/80">
+                <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#D4AF37]">
+                  <Sofa size={14} /> صورة مرجعية لقطع الأثاث (اختياري):
+                </label>
+                <p className="text-[10px] text-gray-400 leading-relaxed">
+                  ارفع صورة مرجعية لطراز أو قطع الأثاث المطلوبة لتقريب التوزيع والمقاسات دون الإخلال بأبعاد الغرف الفعلية.
+                </p>
+                <div className="flex items-center gap-2">
+                  <label className="flex-1 h-9 px-3 rounded-xl bg-[#020B1C] border border-dashed border-[#D4AF37]/50 text-gray-300 hover:border-[#D4AF37] text-xs flex items-center justify-center gap-2 cursor-pointer transition">
+                    <ImagePlus size={14} className="text-[#D4AF37]" />
+                    <span>{state.project.furnitureReferenceImage ? "تغيير مرجع الأثاث" : "رفع صورة مرجعية للأثاث"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleProjectImageUpload("furnitureReferenceImage")}
+                      className="hidden"
+                    />
+                  </label>
+                  {state.project.furnitureReferenceImage && (
+                    <button
+                      type="button"
+                      onClick={() => clearProjectImage("furnitureReferenceImage")}
+                      title="إزالة الصورة المرجعية للأثاث"
+                      className="h-9 w-9 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 hover:bg-red-500/25 flex items-center justify-center cursor-pointer transition"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+                {state.project.furnitureReferenceImage && (
+                  <div className="rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C] p-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={state.project.furnitureReferenceImage}
+                      alt="Furniture Reference"
+                      className="w-full h-24 object-contain rounded-lg"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-1.5 pt-2">
+              <label className="block text-[11px] font-bold text-[#D4AF37]">✍️ ملاحظات خاصة لهذه اللوحة:</label>
+              <textarea
+                value={customNotesInput}
+                onChange={(e) => setCustomNotesInput(e.target.value)}
+                placeholder="أدخل أي متطلبات أو مقاسات خاصة يعتمدها المكتب الفني..."
+                className="w-full h-20 bg-[#020B1C] border border-[#243556] rounded-xl p-2.5 text-xs text-gray-200 outline-none focus:border-[#D4AF37]"
+              />
+            </div>
+
+            <div className="pt-2 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={handleGenerateDrawing}
+                disabled={generatingDrawing}
+                className="w-full h-11 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#f3e3b3] text-[#020B1C] font-black text-xs shadow-lg hover:scale-[1.02] active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {generatingDrawing ? (
+                  <>
+                    <RefreshCw size={16} className="animate-spin" /> جاري توليد اللوحة وتنسيق جداول الحصر...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={16} /> توليد اللوحة والبيانات الهندسية (AI)
+                  </>
+                )}
+              </button>
+
+              {currentStepState.status === "generated" && (
+                <button
+                  type="button"
+                  onClick={handleApproveStep}
+                  className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <CheckCircle2 size={16} /> اعتماد اللوحة رسمياً للتنفيذ
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-[#07132a] border border-[#243556] rounded-2xl p-4 shadow-xl space-y-2">
+            <h3 className="text-xs font-bold text-[#D4AF37] flex items-center gap-1.5">
+              <FileText size={14} /> الجداول الفنية المطلوبة في هذه اللوحة:
+            </h3>
+            <ul className="space-y-1.5">
+              {currentStepDef?.tablesSummary.map((t, i) => (
+                <li key={i} className="text-[11px] text-gray-300 flex items-center gap-2 bg-[#020B1C] px-3 py-2 rounded-xl border border-[#243556]/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
+                  <span>{t}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="lg:col-span-8 space-y-4">
+          <ShopDrawingA3Frame
+            drawingCode={currentStepCode}
+            drawingTitleAr={currentStepDef?.titleAr || ""}
+            drawingTitleEn={currentStepDef?.titleEn || ""}
+            projectName={state.project.projectName}
+            clientName={state.project.clientName}
+            unitCode={state.project.unitCode}
+            unitArea={state.project.unitArea}
+            unitComponents={state.project.unitComponents}
+            titleBlockProject={state.project.titleBlockProject}
+            titleBlockBlock={state.project.titleBlockBlock}
+            titleBlockModel={state.project.titleBlockModel}
+            titleBlockOwner={state.project.titleBlockOwner}
+            revision={`0${currentStepState.revision}`}
+            imageSrc={state.project.floorPlanImage}
+            notes={currentStepState.notes || currentStepDef?.description}
+            tables={[
+              {
+                title: "جدول حصر الكميات والمواصفات الفنية المعتمدة",
+                headers: ["البند / الفراغ", "المقاس / الأبعاد", "العدد", "ملاحظات المكتب الفني"],
+                rows: [
+                  ["الريسبشن الرئيسي", "6.00 × 5.00 م", "1", "مطابق لمسقط الأثاث"],
+                  ["غرفة النوم الرئيسية", "4.50 × 4.00 م", "1", "محاذاة مع تكييف 2.25 حصان"],
+                  ["المطبخ المعماري", "3.00 × 2.50 م", "1", "مخارج التغذية والصرف جاهزة"]
+                ]
+              }
+            ]}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -8,6 +8,7 @@ import {
   Users,
   ClipboardList,
   FolderKanban,
+  Layers,
   FileText,
   HardHat,
   Wallet,
@@ -242,6 +243,7 @@ export default function Sidebar() {
     
     // المجموعة الثانية: المشاريع والـ BOQ والضمان
     { name: "المشاريع", path: "/projects", icon: FolderKanban, hint: "إدارة وحفظ وتحديث مواقع ومشاريع العمل الجارية." },
+    { name: "اللوحات التنفيذية", path: "/shop-drawings", icon: Layers, hint: "إنتاج ومراجعة واعتماد اللوحات التنفيذية Shop Drawings (10 مراحل)." },
     { name: "المقايسات", path: "/estimates", icon: FileText, hint: "السجل المالي للمقايسات المبدئية والتفصيلية الـ BOQ." },
     { name: "تذاكر الضمان", path: "/maintenance", icon: FileText, hint: "متابعة تذاكر الصيانة والضمان بعد التسليم للملاك." }, // 👈 إظهار شاشة الضمان
     { name: "الإعدادات الفنية", path: "/settings", icon: Settings, hint: "إعدادات النظام الفنية ومعاملات حصر الكميات." }, // 👈 تغيير مسمى الإعدادات

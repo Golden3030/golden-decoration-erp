@@ -9,7 +9,7 @@ const eq = (name: string, got: unknown, want: unknown) => {
   if (!ok) fails++;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}: got ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
 };
-const H = PAINT_IMPORT_TEMPLATE_HEADER;
+const H = "brand,product_line,color_code,color_name_ar,color_name_en,hex,finish,notes"; // الشكل القديم لازم يفضل شغال
 
 // ---- CSV بالفاصلة ----
 const csv = `${H}\nبراند أ,خط 1,1001,بيج هادي,Calm Beige,#e9e6e2,مطفي,\nبراند أ,خط 1,1002,,Soft White,efeeeb,,ملاحظة`;
@@ -55,6 +55,16 @@ eq("too long code rejected", parsePaintImport(`${H}\nA,L,${"9".repeat(61)},,,#11
 const p: PaintColorRow = { id: "id1", brand: "براند أ", product_line: "خط 1", color_code: "1001", color_name_ar: null, color_name_en: "Calm Beige", hex: "#E9E6E2", finish: null, notes: null, is_active: true };
 eq("display name: Arabic → English → code", [paintDisplayName({ ...p, color_name_ar: "هادئ" }), paintDisplayName(p), paintDisplayName({ ...p, color_name_en: null })], ["هادئ", "Calm Beige", "1001"]);
 eq("selection snapshot (deltaE rounded to 1 decimal)", toPaintSelection(p, 3.456), { paint_id: "id1", brand: "براند أ", product_line: "خط 1", color_code: "1001", color_name: "Calm Beige", hex: "#E9E6E2", delta_e: 3.5 });
+
+// ---- شيت جوتن (من غير عمود شركة) ----
+const jotun = `${PAINT_IMPORT_TEMPLATE_HEADER}\n0552,Breeze,بريز,بيج,#DFD5C7,ريسبشن وممرات\n1001,Egg White,إيج وايت,أوف وايت,#F2EDE1,كامل الشقة`;
+const j = parsePaintImport(jotun, "Jotun");
+eq("jotun sheet rows (leading zero kept)", j.rows.map((r) => [r.brand, r.product_line, r.color_code, r.color_name_ar, r.color_name_en, r.color_family, r.hex, r.common_usage]), [
+  ["Jotun", "", "0552", "بريز", "Breeze", "بيج", "#DFD5C7", "ريسبشن وممرات"],
+  ["Jotun", "", "1001", "إيج وايت", "Egg White", "أوف وايت", "#F2EDE1", "كامل الشقة"],
+]);
+eq("columns absent from the file are not sent (saved values survive)", ["finish" in j.rows[0], "notes" in j.rows[0]], [false, false]);
+eq("no brand column and no default brand → rejected", parsePaintImport(jotun).rows.length, 0);
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

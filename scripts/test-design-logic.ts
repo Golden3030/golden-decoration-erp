@@ -72,12 +72,12 @@ eq("row → form → payload round trip", back, {
   customer_id: "c1", project_id: "pr1", title: "فيلا", client_name: "أحمد", client_phone: "0100", unit_type: "villa", area_m2: 300.5, rooms_count: 4,
   bathrooms_count: 3, kitchens_count: 1, receptions_count: 2, ceiling_height_m: 3.4, unit_condition: "plastered",
   unit_orientation: "بحري", windows_direction: null, light_level: "dim", window_size: "small", needs_spacious_feel: true,
-  style_key: "scandinavian", anchor_hex: ANCHOR, favorite_colors: ["#C9A24B"], unwanted_colors: ["#8B4513", "#FFFFFF"],
+  style_key: "scandinavian", anchor_hex: ANCHOR, favorite_colors: ["#C9A24B"], unwanted_colors: ["#8B4513", "#FFFFFF"], favorite_paints: [],
   luxury_level: "luxury", budget: 2500000, keep_furniture: true, keep_furniture_notes: "الأنتريه", client_notes: "عايزين جو هادي ومريح",
 });
 
 // ---- مدخلات المحرك من الصف ----
-eq("advisor input from row", advisorInputFromRow(row), { anchorHex: ANCHOR, style: "scandinavian", light: "dim", needsSpaciousFeel: true, unwantedHexes: ["#8B4513", "#FFFFFF"] });
+eq("advisor input from row", advisorInputFromRow(row), { anchorHex: ANCHOR, style: "scandinavian", light: "dim", needsSpaciousFeel: true });
 eq("unknown style → modern, null light → normal", [advisorInputFromRow({ ...row, style_key: "foo", light_level: null })?.style, advisorInputFromRow({ ...row, style_key: "foo", light_level: null })?.light], ["modern", "normal"]);
 eq("no anchor → null", advisorInputFromRow({ ...row, anchor_hex: null }), null);
 truthy("every library style key is a valid engine style", DESIGN_STYLES.every((s) => generateProposals({ anchorHex: ANCHOR, style: s.key }).proposals.length === 3));

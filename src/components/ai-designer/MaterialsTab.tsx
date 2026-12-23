@@ -55,6 +55,7 @@ export default function MaterialsTab({ project, canManage }: Props) {
 
   // الاستيراد
   const [importText, setImportText] = useState("");
+  const [brand, setBrand] = useState("Jotun"); // بيستخدم لو الملف مفيهوش عمود شركة
   const [preview, setPreview] = useState<ImportResult | null>(null);
   const [importMsg, setImportMsg] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -152,7 +153,7 @@ export default function MaterialsTab({ project, canManage }: Props) {
     const list = catalog ?? [];
     if (!q) return list.slice(0, 50);
     return list
-      .filter((p) => [p.brand, p.product_line, p.color_code, p.color_name_ar ?? "", p.color_name_en ?? ""].some((v) => v.toLowerCase().includes(q)))
+      .filter((p) => [p.brand, p.product_line, p.color_code, p.color_name_ar ?? "", p.color_name_en ?? "", p.color_family ?? "", p.common_usage ?? ""].some((v) => v.toLowerCase().includes(q)))
       .slice(0, 50);
   }, [catalog, query]);
 
@@ -199,6 +200,10 @@ export default function MaterialsTab({ project, canManage }: Props) {
               {PAINT_IMPORT_TEMPLATE_HEADER}
             </code>
           </div>
+          <label className="block space-y-1.5">
+            <span className="block text-[11px] font-bold text-[#F0E6D2]/80">{PAINT_LABELS.brandField}</span>
+            <input type="text" value={brand} maxLength={100} onChange={(e) => { setBrand(e.target.value); setPreview(null); }} className={INPUT_CLASS} />
+          </label>
           <textarea
             value={importText}
             onChange={(e) => { setImportText(e.target.value); setPreview(null); setImportMsg(null); }}
@@ -210,7 +215,7 @@ export default function MaterialsTab({ project, canManage }: Props) {
           <FilePickButton label={PAINT_LABELS.chooseFile} onPick={onFile} />
           {fileName && <p className="text-[11px] text-gray-300">{PAINT_LABELS.fileChosen(fileName)}</p>}
           <p className="text-[10px] text-gray-500">{PAINT_LABELS.excelHint}</p>
-          <GoldButton size="fill" disabled={busy || importText.trim() === ""} onClick={() => setPreview(parsePaintImport(importText))}>
+          <GoldButton size="fill" disabled={busy || importText.trim() === ""} onClick={() => setPreview(parsePaintImport(importText, brand))}>
             {PAINT_LABELS.check}
           </GoldButton>
           {preview && (
@@ -249,6 +254,9 @@ export default function MaterialsTab({ project, canManage }: Props) {
                   <div className="min-w-0 flex-1 text-[11px]">
                     <div className="font-black text-[#D4AF37] truncate">{p.brand}{p.product_line ? ` · ${p.product_line}` : ""}</div>
                     <div className="text-gray-300 truncate">{p.color_code} · {paintDisplayName(p)} · <span dir="ltr">{p.hex}</span></div>
+                    {(p.color_family || p.common_usage) && (
+                      <div className="text-[10px] text-gray-500 truncate">{[p.color_family, p.common_usage].filter(Boolean).join("، ")}</div>
+                    )}
                   </div>
                   {canManage && (
                     confirmDelete === p.id ? (
