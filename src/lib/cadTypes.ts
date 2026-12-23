@@ -10,6 +10,7 @@ export interface CadElement {
   thickness?: number; // للحوائط: 0..1000 من الضلع الأكبر
   rotation?: number;
   text?: string;
+  tag?: string; // رقم البند (هـ1، ب1...)
   cols?: number;
   rows?: number;
 }
@@ -18,6 +19,14 @@ export interface CadTable {
   title: string;
   headers: string[];
   rows: (string | number)[][];
+}
+
+// رقم البند على اللوحة والجدول: هـ للهدم، ب للبناء، ف للفتحات
+export function elementTag(el: CadElement, all: CadElement[]): string {
+  if (el.tag) return el.tag;
+  const same = all.filter((e) => e.type === el.type && (el.type === "opening" || e.kind === el.kind));
+  const prefix = el.type === "opening" ? "ف" : el.kind === "demolition" ? "هـ" : "ب";
+  return `${prefix}${same.findIndex((e) => e.id === el.id) + 1}`;
 }
 
 export const KIND_LABELS: Record<string, string> = {

@@ -12,6 +12,9 @@ interface Props {
   underlay?: CadElement[];
   highlightId?: string | null;
   interactive?: boolean;
+  drawing?: { type: "wall" | "opening"; kind: string } | null; // أداة الرسم اليدوي
+  onDraw?: (points: CadElement["points"]) => void;
+  onSize?: (size: { w: number; h: number }) => void;
 }
 
 export interface CadViewerHandle {
@@ -19,7 +22,7 @@ export interface CadViewerHandle {
 }
 
 const CadViewer = forwardRef<CadViewerHandle, Props>(function CadViewer(
-  { imageSrc, elements, underlay, highlightId, interactive = true },
+  { imageSrc, elements, underlay, highlightId, interactive = true, drawing, onDraw, onSize },
   ref
 ) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -28,6 +31,16 @@ const CadViewer = forwardRef<CadViewerHandle, Props>(function CadViewer(
   const svgRef = useRef<SVGSVGElement>(null);
   const printRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
+  const down = useRef<{ x: number; y: number } | null>(null);
+  const [start, setStart] = useState<{ x: number; y: number } | null>(null);
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    setStart(null);
+    const cancel = (e: KeyboardEvent) => e.key === "Escape" && setStart(null);
+    window.addEventListener("keydown", cancel);
+    return () => window.removeEventListener("keydown", cancel);
+  }, [drawing?.kind, imageSrc]);
 
   useImperativeHandle(ref, () => ({ getSvg: () => printRef.current }));
 
@@ -35,7 +48,11 @@ const CadViewer = forwardRef<CadViewerHandle, Props>(function CadViewer(
     setSize(null);
     setView(null);
     const img = new Image();
-    img.onload = () => setSize({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onload = () => {
+      const loaded = { w: img.naturalWidth, h: img.naturalHeight };
+      setSize(loaded);
+      onSize?.(loaded);
+    };
     img.src = imageSrc;
     return () => { img.onload = null; };
   }, [imageSrc]);
@@ -73,20 +90,40 @@ const CadViewer = forwardRef<CadViewerHandle, Props>(function CadViewer(
   }
 
   const sheet = { imageSrc, width: size.w, height: size.h, elements, underlay };
+
+  // نقطة المؤشر بالإحداثيات النسبية، مع محاذاة أفقية/رأسية تلقائية
+  const pointAt = (clientX: number, clientY: number) => {
+    const p = toSvg(clientX, clientY);
+    if (!p) return null;
+    let { x, y } = p;
+    if (start) {
+      const sx = (start.x / 1000) * size.w;
+      const sy = (start.y / 1000) * size.h;
+      if (Math.abs(x - sx) < Math.abs(y - sy) * 0.18) x = sx;
+      if (Math.abs(y - sy) < Math.abs(x - sx) * 0.18) y = sy;
+    }
+    const clamp = (n: number) => Math.min(1000, Math.max(0, n));
+    return { x: clamp((x / size.w) * 1000), y: clamp((y / size.h) * 1000) };
+  };
+
+  const preview: CadElement[] = drawing && start
+    ? [{ id: "draft", ...drawing, points: [start, cursor || start], thickness: 10 }]
+    : [];
   const button = "w-8 h-8 flex items-center justify-center rounded-lg text-gray-200 hover:text-[#D4AF37] cursor-pointer";
 
   return (
     <div className="relative w-full h-full">
       <div
         ref={hostRef}
-        className="w-full h-full print:hidden select-none cursor-grab"
+        className={`w-full h-full print:hidden select-none ${drawing ? "cursor-crosshair" : "cursor-grab"}`}
         style={{ touchAction: interactive ? "none" : "auto" }}
         onPointerDown={(e) => {
           if (!interactive) return;
-          drag.current = { x: e.clientX, y: e.clientY };
+          drag.current = down.current = { x: e.clientX, y: e.clientY };
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
+          if (drawing) setCursor(pointAt(e.clientX, e.clientY));
           if (!drag.current) return;
           const from = toSvg(drag.current.x, drag.current.y);
           const to = toSvg(e.clientX, e.clientY);
@@ -97,10 +134,25 @@ const CadViewer = forwardRef<CadViewerHandle, Props>(function CadViewer(
             return { ...v, x: v.x - (to.x - from.x), y: v.y - (to.y - from.y) };
           });
         }}
-        onPointerUp={() => (drag.current = null)}
+        onPointerUp={(e) => {
+          drag.current = null;
+          const from = down.current;
+          down.current = null;
+          // نقرة (بدون سحب) = نقطة رسم، والسحب = تحريك المسقط
+          if (!drawing || !from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5) return;
+          const point = pointAt(e.clientX, e.clientY);
+          if (!point) return;
+          if (!start) {
+            setStart(point);
+            setCursor(point);
+          } else {
+            onDraw?.([start, point]);
+            setStart(null);
+          }
+        }}
         onPointerCancel={() => (drag.current = null)}
       >
-        <CadSheet ref={svgRef} {...sheet} viewBox={view || undefined} highlightId={highlightId} className="w-full h-full" />
+        <CadSheet ref={svgRef} {...sheet} elements={[...elements, ...preview]} viewBox={view || undefined} highlightId={highlightId} className="w-full h-full" />
       </div>
 
       {/* نسخة الطباعة: المسقط كامل دائماً مهما كان التكبير على الشاشة */}

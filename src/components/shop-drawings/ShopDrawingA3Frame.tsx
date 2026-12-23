@@ -36,6 +36,9 @@ interface Props {
   underlay?: CadElement[];
   highlightId?: string | null;
   approved?: boolean;
+  drawing?: { type: "wall" | "opening"; kind: string } | null;
+  onDraw?: (points: CadElement["points"]) => void;
+  onSize?: (size: { w: number; h: number }) => void;
 }
 
 // عينة صغيرة لمفتاح الرموز بنفس شكل العنصر على اللوحة
@@ -81,7 +84,10 @@ export default function ShopDrawingA3Frame({
   elements = [],
   underlay = [],
   highlightId,
-  approved = false
+  approved = false,
+  drawing,
+  onDraw,
+  onSize
 }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
 
@@ -218,6 +224,9 @@ export default function ShopDrawingA3Frame({
                   elements={elements}
                   underlay={underlay}
                   highlightId={highlightId}
+                  drawing={drawing}
+                  onDraw={onDraw}
+                  onSize={onSize}
                   interactive={interactiveViewer}
                 />
               ) : (

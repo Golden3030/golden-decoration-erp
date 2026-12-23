@@ -30,7 +30,9 @@ import {
   SHOP_DRAWING_STEPS_ORDER,
   compileShopDrawingPrompt
 } from "@/data/shopDrawingsPrompts";
-import { KIND_LABELS, toSizedDataUrl } from "@/lib/cadTypes";
+import { KIND_LABELS, toSizedDataUrl, type CadElement } from "@/lib/cadTypes";
+import { ARC_KINDS, findConflicts, type ArcItem } from "@/lib/arcItems";
+import ArcPanel from "@/components/shop-drawings/ArcPanel";
 import type { ShopDrawingsState, ShopDrawingStepState } from "@/lib/shopDrawingsTypes";
 
 // إحداثيات الرسم مرتبطة بصورة المسقط، فتغييرها يلغي نتائج كل اللوحات
@@ -89,6 +91,11 @@ export default function ShopDrawingsHubPage() {
   const [customPromptInput, setCustomPromptInput] = useState("");
   const [notesByStep, setNotesByStep] = useState<Record<string, string>>({});
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [tool, setTool] = useState<string | null>(null); // معرف البند الجاري رسمه أو "scale"
+  const [items, setItems] = useState<ArcItem[]>([]);
+  const [wallHeight, setWallHeight] = useState("");
+  const [planSize, setPlanSize] = useState<{ w: number; h: number } | null>(null);
+  const [metersPerPx, setMetersPerPx] = useState<number | null>(null);
   const [areaMismatchNote, setAreaMismatchNote] = useState("");
 
   useEffect(() => {
@@ -467,6 +474,98 @@ export default function ShopDrawingsHubPage() {
     }
   };
 
+  useEffect(() => {
+    setMetersPerPx(null);
+    setItems([]);
+    setTool(null);
+  }, [state.project.floorPlanImage]);
+  useEffect(() => setTool(null), [currentStepCode]);
+
+  const pixelLength = (points: CadElement["points"]) =>
+    planSize
+      ? Math.hypot(((points[1].x - points[0].x) / 1000) * planSize.w, ((points[1].y - points[0].y) / 1000) * planSize.h)
+      : 0;
+
+  const elementId = (item: ArcItem) => `GD-ARC-00-${item.id}`;
+  const elementOf = (item: ArcItem) => state.steps["GD-ARC-00"]?.elements?.find((e) => e.id === elementId(item));
+  // undefined = لم يُرسم، null = لا يوجد مقياس
+  const measured = (item: ArcItem) => {
+    const element = elementOf(item);
+    if (!element) return undefined;
+    return metersPerPx ? pixelLength(element.points) * metersPerPx : null;
+  };
+  const arcIssues = [
+    ...findConflicts(items, measured),
+    ...(items.length && !metersPerPx ? ["لم يُضبط المقياس، فالأطوال غير محسوبة."] : [])
+  ];
+  const activeItem = items.find((i) => i.id === tool);
+  const activeKind = tool === "scale" ? "new" : activeItem?.kind;
+
+  const setArcElements = (change: (elements: CadElement[]) => CadElement[]) =>
+    setState((prev) => {
+      const step = prev.steps["GD-ARC-00"];
+      const elements = change(step.elements || []);
+      return {
+        ...prev,
+        steps: {
+          ...prev.steps,
+          "GD-ARC-00": {
+            ...step,
+            status: elements.length ? "generated" : "not_started",
+            approvedAt: null,
+            resultImage: prev.project.floorPlanImage,
+            elements
+          }
+        }
+      };
+    });
+
+  const eraseItem = (item: ArcItem) => {
+    if (tool === item.id) setTool(null);
+    setArcElements((list) => list.filter((e) => e.id !== elementId(item)));
+  };
+
+  const handleDraw = (points: CadElement["points"]) => {
+    if (pixelLength(points) === 0) return;
+    if (tool === "scale") {
+      const answer = window.prompt("طول المسافة دي بالمتر؟ (مثلاً 5.6)") || "";
+      const meters = Number(answer.replace(",", "."));
+      if (meters > 0) setMetersPerPx(meters / pixelLength(points));
+      setTool(null);
+      return;
+    }
+    if (!activeItem) return;
+    const element: CadElement = {
+      id: elementId(activeItem),
+      tag: activeItem.tag,
+      type: activeItem.kind === "door" || activeItem.kind === "window" ? "opening" : "wall",
+      kind: activeItem.kind,
+      points,
+      thickness: 10
+    };
+    setArcElements((list) => [...list.filter((e) => e.id !== element.id), element]);
+    setTool(null);
+  };
+
+  // جدول التعديلات من البنود والقياسات الفعلية
+  const sheetTables = () => {
+    if (currentStepCode !== "GD-ARC-00") return currentStepState.tables || [];
+    const height = Number(wallHeight.replace(",", "."));
+    const rows = items.map((item) => {
+      const length = measured(item);
+      const isWall = item.kind === "demolition" || item.kind === "new";
+      return [
+        item.tag,
+        ARC_KINDS[item.kind].label,
+        item.location || "-",
+        length ? length.toFixed(2) : item.written ? `${item.written} (مكتوب)` : "-",
+        height > 0 ? height.toFixed(2) : "-",
+        isWall && length && height > 0 ? (length * height).toFixed(2) : "-"
+      ];
+    });
+    return [{ title: "جدول التعديلات المعمارية", headers: ["البند", "النوع", "المكان", "الطول م.ط", "الارتفاع", "م²"], rows }];
+  };
+
   const removeElement = (id: string) => {
     setHighlightId(null);
     setState((prev) => ({
@@ -484,6 +583,7 @@ export default function ShopDrawingsHubPage() {
   };
 
   const handleApproveStep = () => {
+    if (currentStepCode === "GD-ARC-00" && arcIssues.length && !window.confirm(`فيه تنبيهات:\n${arcIssues.join("\n")}\n\nتعتمد برضه؟`)) return;
     setState((prev) => ({
       ...prev,
       steps: {
@@ -819,6 +919,7 @@ export default function ShopDrawingsHubPage() {
             </div>
 
             <div className="pt-2 flex flex-col gap-2">
+              {currentStepCode !== "GD-ARC-00" && (
               <button
                 type="button"
                 onClick={handleGenerateDrawing}
@@ -835,6 +936,7 @@ export default function ShopDrawingsHubPage() {
                   </>
                 )}
               </button>
+              )}
 
               {currentStepState.status === "generated" && (
                 <button
@@ -848,6 +950,22 @@ export default function ShopDrawingsHubPage() {
             </div>
           </div>
 
+          {currentStepCode === "GD-ARC-00" && state.project.floorPlanImage && (
+            <ArcPanel
+              notes={notesByStep["GD-ARC-00"] || ""}
+              items={items}
+              setItems={setItems}
+              tool={tool}
+              setTool={setTool}
+              drawn={(item) => Boolean(elementOf(item))}
+              onErase={eraseItem}
+              hasScale={metersPerPx !== null}
+              height={wallHeight}
+              setHeight={setWallHeight}
+              issues={arcIssues}
+            />
+          )}
+
           {Boolean(currentStepState.warnings?.length) && (
             <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 text-[11px] text-amber-200 space-y-1">
               <span className="font-bold block">نقاط تحتاج مراجعة:</span>
@@ -855,7 +973,7 @@ export default function ShopDrawingsHubPage() {
             </div>
           )}
 
-          {Boolean(currentStepState.elements?.length) && (
+          {currentStepCode !== "GD-ARC-00" && Boolean(currentStepState.elements?.length) && (
             <div className="bg-[#07132a] border border-[#243556] rounded-2xl p-4 shadow-xl space-y-2">
               <h3 className="text-xs font-bold text-[#D4AF37]">العناصر المرسومة (احذف الخاطئ قبل الاعتماد):</h3>
               <ul className="space-y-1 max-h-56 overflow-y-auto">
@@ -909,7 +1027,10 @@ export default function ShopDrawingsHubPage() {
             revision={`0${currentStepState.revision}`}
             imageSrc={state.project.floorPlanImage}
             notes={currentStepDef?.description}
-            tables={currentStepState.tables || []}
+            tables={sheetTables()}
+            drawing={currentStepCode === "GD-ARC-00" && activeKind ? { type: activeKind === "door" || activeKind === "window" ? "opening" : "wall", kind: activeKind } : null}
+            onDraw={handleDraw}
+            onSize={setPlanSize}
             elements={currentStepState.elements || []}
             underlay={underlay}
             highlightId={highlightId}

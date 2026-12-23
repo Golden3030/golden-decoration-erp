@@ -1,7 +1,7 @@
 "use client";
 
 import React, { forwardRef, useId } from "react";
-import type { CadElement } from "@/lib/cadTypes";
+import { elementTag, type CadElement } from "@/lib/cadTypes";
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -108,8 +108,7 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
     const upright = angle > 90 || angle <= -90 ? angle + 180 : angle;
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 
-    switch (el.type) {
-      case "wall": {
+    function wallShape() {
         const t = (el.thickness || 10) * u;
         const demolition = el.kind === "demolition";
         const color = demolition ? "#dc2626" : "#15803d";
@@ -124,13 +123,12 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
                 <rect {...rect} fill="#fff" fillOpacity={0.75} />
                 <rect {...rect} fill={`url(#${uid}-${el.kind})`} stroke={color} strokeWidth={2 * u}
                   strokeDasharray={demolition ? `${8 * u} ${5 * u}` : undefined} />
-                {el.text && text(a.x + len / 2, a.y - t - 7 * u, el.text, color)}
               </>
             )}
           </g>
         );
       }
-      case "opening": {
+    function openingShape() {
         const color = asBuilt ? "#374151" : "#c026d3";
         const t = 10 * u;
         return (
@@ -145,6 +143,21 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
               <path d={`M${a.x},${a.y} h${len}`} />
             )}
           </g>
+        );
+      }
+
+    switch (el.type) {
+      case "wall":
+      case "opening": {
+        const tag = !asBuilt && el.id !== "draft" ? elementTag(el, elements) : "";
+        const off = 16 * u;
+        const nx = len ? Math.abs((b.y - a.y) / len) : 0;
+        const ny = len ? Math.abs((b.x - a.x) / len) : 1;
+        return (
+          <>
+            {el.type === "wall" ? wallShape() : openingShape()}
+            {tag && text(mid.x + nx * off, mid.y - ny * off, tag, el.type === "opening" ? "#c026d3" : el.kind === "demolition" ? "#dc2626" : "#15803d", 11)}
+          </>
         );
       }
       case "furniture": {
