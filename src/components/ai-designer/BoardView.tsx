@@ -11,7 +11,7 @@ const CELL_ICONS = { light: Sun, colors: Palette, style: Home, area: Maximize2 }
 // يظهر اللوحة بس وقت الطباعة (مع الحفاظ على الألوان)
 const PRINT_CSS = `
 @media print {
-  @page { size: A4 landscape; margin: 8mm; }
+  @page { size: A3 landscape; margin: 8mm; }
   body * { visibility: hidden !important; }
   #design-board, #design-board * { visibility: visible !important; }
   #design-board { position: fixed; inset: 0; width: 100%; border: none !important; border-radius: 0 !important; }

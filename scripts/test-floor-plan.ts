@@ -1,5 +1,5 @@
 // اختبار تحليل المخطط (تنقية ومساحات ومقارنة ودمج). التشغيل: npx tsx scripts/test-floor-plan.ts (القيم المتوقعة محسوبة بالإيد)
-import { buildPlanPath, comparePlan, planMimeFromPath, planRoomSync, roomArea, sanitizePlanAnalysis, validatePlanFile } from "../src/lib/floorPlan";
+import { adoptValues, buildPlanPath, comparePlan, normalizeFloorPlan, planMimeFromPath, planRoomSync, roomArea, sanitizePlanAnalysis, validatePlanFile } from "../src/lib/floorPlan";
 import { emptyForm } from "../src/lib/designProjectsLogic";
 
 let fails = 0;
@@ -15,9 +15,26 @@ eq("names unique, unknown type → other, 250 m rejected", a.rooms.map((r) => [r
 ]);
 eq("areas 6.5x3.8, 2x2.8, missing", [roomArea(a.rooms[0]), roomArea(a.rooms[1]), roomArea(a.rooms[2])], [24.7, 5.6, null]);
 // المساحة = 24.7 + 5.6 + 14 = 44.3
-const c = comparePlan(a, { ...emptyForm(), roomsCount: "2", bathroomsCount: "2", receptionsCount: "1", areaM2: "120" });
-eq("compare rows", c.rows.map((r) => [r.plan, r.data, r.match]), [[1, 2, false], [2, 2, true], [0, null, null], [1, 1, true], [44.3, 120, null]]);
+// المخطط مكتوب عليه 150 والبيانات 150، ومجموع الفراغات 24.7 + 5.6 + 14 = 44.3 → الفرق 105.7 = 70.5%
+const w = sanitizePlanAnalysis({ rooms: a.rooms, written: { total_area_m2: 150, ceiling_height_m: null } })!;
+const c = comparePlan(w, { ...emptyForm(), areaM2: "150", ceilingHeightM: "3", roomsCount: "2", bathroomsCount: "2", kitchensCount: "1" });
+eq("statuses", c.rows.map((r) => [r.key, r.plan, r.data, r.status]), [
+  ["areaM2", 150, 150, "match"], ["ceilingHeightM", null, 3, "data_only"], ["roomsCount", 1, 2, "conflict"],
+  ["bathroomsCount", 2, 2, "match"], ["kitchensCount", 0, 1, "conflict"], ["receptionsCount", 1, null, "plan_only"],
+]);
+eq("area gap", c.gap, { reference: 150, computed: 44.3, diff: 105.7, pct: 70.5 });
 eq("missing dims", c.missingDims, 2);
+// مثال 150 مقابل 130: غرفة 13 × 10 → الفرق 20 = 13.3%
+const g = comparePlan(sanitizePlanAnalysis({ rooms: [{ name: "x", type: "living", length_m: 13, width_m: 10 }], written: { total_area_m2: 150 } })!, emptyForm());
+eq("150 vs 130", [g.gap, g.rows[0].status], [{ reference: 150, computed: 130, diff: 20, pct: 13.3 }, "plan_only"]);
+const none = adoptValues(c.rows, {});
+eq("conflicts stay until picked", [none.patch, none.unresolved], [{ receptionsCount: "1" }, ["roomsCount", "kitchensCount"]]);
+const picked = adoptValues(c.rows, { roomsCount: "plan", kitchensCount: "data" });
+eq("picked values", [picked.patch, picked.sources.roomsCount, picked.sources.kitchensCount, picked.sources.ceilingHeightM, picked.sources.areaM2], [
+  { roomsCount: "1", receptionsCount: "1" }, { value: 1, from: "plan" }, { value: 1, from: "data" }, { value: 3, from: "data" }, { value: 150, from: "both" },
+]);
+eq("out-of-range written values dropped", sanitizePlanAnalysis({ rooms: [], written: { total_area_m2: 9000, ceiling_height_m: 30 } })!.written, { total_area_m2: null, ceiling_height_m: null });
+eq("stored sources survive, junk dropped", normalizeFloorPlan({ path: "design/p/plan-u.png", sources: { areaM2: { value: 150, from: "plan" }, x: { value: 1, from: "plan" } } })!.sources, { areaM2: { value: 150, from: "plan" } });
 eq("not an analysis", [sanitizePlanAnalysis("hello"), sanitizePlanAnalysis({ rooms: "x" })], [null, null]);
 
 const s = planRoomSync(a.rooms, [

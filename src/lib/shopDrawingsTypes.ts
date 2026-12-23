@@ -1,5 +1,7 @@
 // تعريفات وهياكل بيانات اللوحات التنفيذية لشركة Golden Decoration
 
+import type { CadElement } from "@/lib/cadTypes";
+
 export interface ShopDrawingProject {
   projectName: string;
   clientName: string;
@@ -60,6 +62,8 @@ export interface ShopDrawingStepState {
   generatedAt: string | null;
   approvedAt: string | null;
   revision: number;
+  elements?: CadElement[];
+  warnings?: string[];
   // جداول وبيانات فنية مساندة
   tables?: {
     title: string;

@@ -1,6 +1,7 @@
 import { withGeminiFallback } from "@/lib/aiConfig";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextResponse } from "next/server";
+import { DRAWING_SPECS, KIND_LABELS, normalizeElements, normalizeTables, type CadElement } from "@/lib/cadTypes";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
@@ -44,7 +45,10 @@ export async function POST(req: Request) {
       referenceLayoutImageBase64,
       furnitureReferenceImageBase64,
       prompt,
-      projectData
+      projectData,
+      drawingCode,
+      userNotes,
+      baseElements
     } = body;
 
     if (
@@ -174,33 +178,78 @@ ${referenceLayoutImageBase64 ? "\nملاحظة صارمة: الصورة الثا
       return NextResponse.json({ proposal: result.response.text() });
     }
 
-    // 3. استشارة عامة وتوليد جداول هندسية لأي لوحة
+    // 3. توليد عناصر الرسم المتجهي وجداول اللوحة
     if (action === "generate_drawing_data") {
-      const userPrompt = prompt || "قم بإعداد جداول الملاحظات والمواصفات التنفيذية للوحة المحددة.";
-      const parts: any[] = [userPrompt];
-
-      if (imageBase64) {
-        parts.push("الصورة 1: المسقط المعماري الأساسي (Base Floor Plan):", toInlineImagePart(imageBase64));
+      const spec = DRAWING_SPECS[drawingCode];
+      if (!spec || !imageBase64) {
+        return NextResponse.json({ error: "يرجى تحديد اللوحة وإرفاق صورة المسقط المعماري." }, { status: 400 });
       }
+
+      const parts: any[] = [prompt || "أعد اللوحة التنفيذية المحددة."];
+      parts.push("الصورة 1: المسقط المعماري الأساسي (كل الإحداثيات منسوبة لهذه الصورة فقط):", toInlineImagePart(imageBase64));
       if (referenceLayoutImageBase64) {
-        parts.push(
-          "الصورة 2: نموذج لوحة مرجعية (Reference Layout Style) — قلّد أسلوب الإخراج وتوزيع الجداول والرموز فقط دون نقل جدران أو أبعاد منها:",
-          toInlineImagePart(referenceLayoutImageBase64)
-        );
+        parts.push("الصورة 2: لوحة مرجعية للأسلوب فقط، يُمنع نقل أي جدران أو أبعاد منها:", toInlineImagePart(referenceLayoutImageBase64));
       }
       if (furnitureReferenceImageBase64) {
-        parts.push(
-          "الصورة 3: صورة مرجعية لقطع الأثاث (Furniture Reference) — للاسترشاد بنوع وطراز القطع فقط:",
-          toInlineImagePart(furnitureReferenceImageBase64)
-        );
+        parts.push("الصورة 3: مرجع طراز الأثاث فقط:", toInlineImagePart(furnitureReferenceImageBase64));
+      }
+      if (Array.isArray(baseElements) && baseElements.length) {
+        const compact = (baseElements as CadElement[]).slice(0, 200).map((e) => ({
+          type: e.type, kind: e.kind, points: e.points.map((p) => [Math.round(p.y), Math.round(p.x)])
+        }));
+        parts.push(`عناصر معتمدة من لوحات سابقة (بنفس نظام الإحداثيات [y,x]). التزم بها ولا تعد رسمها: ${JSON.stringify(compact)}`);
       }
 
+      const allowed = Object.entries(spec)
+        .map(([type, kinds]) => `- ${type}: ${kinds!.map((k) => (KIND_LABELS[k] ? `${k} (${KIND_LABELS[k]})` : k)).join("، ")}`)
+        .join("\n");
+
+      parts.push(`
+تعليمات الإخراج (تلغي أي تعليمات سابقة عن صيغة الملفات):
+أعد JSON فقط بهذا الشكل:
+{"elements":[{"type":"wall","kind":"demolition","points":[[y,x],[y,x]],"thickness":10,"text":"هدم 1.20 م"}],
+ "tables":[{"title":"...","headers":["..."],"rows":[["..."]]}],
+ "warnings":["..."]}
+- points بصيغة [y,x] أعداداً من 0 إلى 1000 منسوبة لارتفاع وعرض الصورة 1.
+- wall/opening/dimension: نقطتان هما طرفا المحور. thickness سمك الحائط كما يظهر بالصورة.
+- opening من نوع door: النقطة الأولى المفصلة، وrotation=180 يعكس جهة الفتح.
+- furniture: نقطتان [ymin,xmin] ثم [ymax,xmax]، وrotation (0/90/180/270) حيث 0 ظهر القطعة لأعلى.
+- symbol/label: نقطة واحدة. run: مسار من نقطتين أو أكثر على امتداد الحوائط.
+- zone: ركنان متقابلان أو مضلع. للبلاط أضف cols وrows بعدد البلاطات حسب أبعاد الفراغ ومقاس البلاطة.
+العناصر المسموحة في ${drawingCode} فقط:
+${allowed}
+قواعد:
+- لا تخمن. إذا كان موقع أو طول تعديل غير واضح فلا ترسمه واذكره في warnings.
+- لا تمس الأعمدة الإنشائية.
+- لا تخترع أبعاداً غير مقروءة من المسقط أو الملاحظات، وما تقدّره اكتب بجانبه "تقريبي".
+${drawingCode === "GD-ARC-00" ? `- ارسم الهدم والبناء والفتحات المطلوبة حرفياً في ملاحظات المستخدم فقط: ${JSON.stringify(userNotes || "")}` : ""}`);
+
       const result = await withGeminiFallback(async (modelName) => {
-        const model = genAI.getGenerativeModel({ model: modelName });
+        const model = genAI.getGenerativeModel({
+          model: modelName,
+          generationConfig: { responseMimeType: "application/json", temperature: 0.1 }
+        });
         return await model.generateContent(parts);
       });
 
-      return NextResponse.json({ result: result.response.text() });
+      let parsed: any;
+      try {
+        parsed = JSON.parse(result.response.text().replace(/```json|```/g, "").trim());
+      } catch {
+        return NextResponse.json({ error: "رد الذكاء الاصطناعي غير مكتمل. أعد المحاولة." }, { status: 502 });
+      }
+
+      let { elements, rejected } = normalizeElements(parsed.elements, drawingCode);
+      const warnings: string[] = Array.isArray(parsed.warnings) ? parsed.warnings.map(String) : [];
+
+      // لا تعديل معماري بدون ملاحظات صريحة من المستخدم
+      if (drawingCode === "GD-ARC-00" && !String(userNotes || "").trim()) {
+        elements = elements.filter((e) => e.type !== "wall" && e.type !== "opening");
+        warnings.push("لم تُكتب ملاحظات تعديل، لذلك لم يُرسم أي هدم أو بناء.");
+      }
+      if (rejected) warnings.push(`تم تجاهل ${rejected} عنصر غير صالح أو غير مسموح في هذه اللوحة.`);
+
+      return NextResponse.json({ elements, tables: normalizeTables(parsed.tables), warnings });
     }
 
     return NextResponse.json({ error: "إجراء غير معروف." }, { status: 400 });

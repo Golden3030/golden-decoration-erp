@@ -1,6 +1,6 @@
 "use client";
 
-// كارت «مخطط المشروع»: رفع المخطط، تحليله، مقارنته ببيانات المشروع، وإضافة الفراغات لتبويب «الغرف» تلقائياً.
+// كارت «مخطط المشروع»: رفع المخطط، تحليله، مقارنته ببيانات المشروع، وإضافة الفراغات لتبويب «تصميم الوحدة» تلقائياً.
 import { useState } from "react";
 import { FileText, Sparkles, Upload } from "lucide-react";
 import GoldButton from "@/components/ui/GoldButton";
@@ -9,7 +9,7 @@ import { designImageUrl } from "@/lib/designImagesApi";
 import { DesignApiError } from "@/lib/designProjectsApi";
 import type { DesignProjectForm } from "@/lib/designProjectsLogic";
 import { ERRORS } from "@/lib/designerLabels";
-import { ROOM_TYPE_LABELS, comparePlan, roomArea, type FloorPlan } from "@/lib/floorPlan";
+import { ROOM_TYPE_LABELS, adoptValues, comparePlan, roomArea, type CompareRow, type FloorPlan, type Picks } from "@/lib/floorPlan";
 import { requestPlanAnalysis, saveFloorPlan, syncPlanRooms, uploadFloorPlan } from "@/lib/floorPlanApi";
 
 interface Props {
@@ -24,10 +24,11 @@ export default function FloorPlanCard({ projectId, plan, form, onPlanChange, onC
   const [busy, setBusy] = useState<"upload" | "analyze" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [picks, setPicks] = useState<Picks>({});
 
   async function analyze(target: FloorPlan) {
     if (!projectId) return;
-    setBusy("analyze"); setError(null); setNotice(null);
+    setBusy("analyze"); setError(null); setNotice(null); setPicks({});
     try {
       const analysis = await requestPlanAnalysis(projectId, target.path);
       const next: FloorPlan = { ...target, analysis, analyzed_at: new Date().toISOString() };
@@ -35,7 +36,7 @@ export default function FloorPlanCard({ projectId, plan, form, onPlanChange, onC
       onPlanChange(next);
       if (analysis.rooms.length === 0) { setNotice("ماطلعش من الملف أي فراغات."); return; }
       const r = await syncPlanRooms(projectId, analysis.rooms);
-      setNotice(`اتضاف ${r.added} فراغ لتبويب «الغرف»${r.completed ? `، واتكمّلت بيانات ${r.completed}` : ""}.`);
+      setNotice(`اتضاف ${r.added} فراغ لتبويب «تصميم الوحدة»${r.completed ? `، واتكمّلت بيانات ${r.completed}` : ""}.`);
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : ERRORS.generic);
     } finally {
@@ -61,8 +62,43 @@ export default function FloorPlanCard({ projectId, plan, form, onPlanChange, onC
 
   const compared = plan?.analysis && plan.analysis.rooms.length > 0 ? comparePlan(plan.analysis, form) : null;
 
+  async function adopt() {
+    if (!projectId || !plan || !compared) return;
+    const { patch, sources, unresolved } = adoptValues(compared.rows, picks);
+    setError(null); setNotice(null);
+    try {
+      const next: FloorPlan = { ...plan, sources };
+      await saveFloorPlan(projectId, next);
+      onPlanChange(next);
+      onChange(patch);
+      setNotice(unresolved.length
+        ? `اتعتمدت القيم ما عدا ${unresolved.length} مختلف لسه ماخترتش فيه. اضغط «حفظ» عشان البيانات تتسجل.`
+        : "اتعتمدت القيم في بيانات المشروع. اضغط «حفظ» عشان تتسجل.");
+    } catch (e) {
+      setError(e instanceof DesignApiError ? e.message : ERRORS.generic);
+    }
+  }
+
+  // القيمة المعتمدة من مصدر: تظهر طول ما البيانات لسه نفس الرقم
+  const statusText = (r: CompareRow) => {
+    const src = plan?.sources?.[r.key];
+    if (src && src.value === r.data) return src.from === "both" ? "معتمد: الاتنين متفقين" : src.from === "plan" ? "معتمد من المخطط" : "معتمد من البيانات";
+    return r.status === "match" ? "متفقين" : r.status === "plan_only" ? "من المخطط بس" : r.status === "data_only" ? "من البيانات بس" : r.status === "conflict" ? "مختلفين، اختار" : "مش موجود";
+  };
+  const choice = (r: CompareRow, side: "plan" | "data") => {
+    const value = side === "plan" ? r.plan : r.data;
+    if (r.status !== "conflict") return <span>{value ?? "-"}</span>;
+    const on = picks[r.key] === side;
+    return (
+      <button type="button" aria-pressed={on} onClick={() => setPicks((p) => ({ ...p, [r.key]: side }))}
+        className={`min-w-12 rounded-lg border px-2 py-1 cursor-pointer ${on ? "border-[#D4AF37] bg-[#D4AF37]/15 text-[#D4AF37]" : "border-[#243556] text-[#F0E6D2] hover:border-[#D4AF37]/60"}`}>
+        {value}
+      </button>
+    );
+  };
+
   return (
-    <Card title="مخطط المشروع" hint="ارفع المخطط (صورة أو PDF). البرنامج يقرا الفراغات والمقاسات المكتوبة عليه، ويقارنها بالبيانات، ويضيف الفراغات لتبويب «الغرف».">
+    <Card title="مخطط المشروع" hint="ارفع المخطط (صورة أو PDF). البرنامج يقرا الفراغات والمقاسات المكتوبة عليه، ويقارنها بالبيانات، ويضيف الفراغات لتبويب «تصميم الوحدة».">
       {!projectId ? (
         <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول (الاسم يكفي)، وبعدها ارفع المخطط.</p>
       ) : (
@@ -90,22 +126,29 @@ export default function FloorPlanCard({ projectId, plan, form, onPlanChange, onC
       {compared && plan?.analysis && (
         <div className="space-y-3 border-t border-[#243556] pt-3">
           <table className="w-full text-[11px] text-[#F0E6D2]">
-            <thead className="text-gray-400"><tr><th className="text-right py-1">البند</th><th>المخطط</th><th>البيانات</th></tr></thead>
+            <thead className="text-gray-400"><tr><th className="text-right py-1">البند</th><th>المخطط</th><th>البيانات</th><th className="text-right">الحالة</th></tr></thead>
             <tbody>
               {compared.rows.map((r) => (
-                <tr key={r.key} className={r.match === false ? "text-amber-300 font-bold" : ""}>
-                  <td className="py-1">{r.label}</td>
-                  <td className="text-center">{r.plan}</td>
-                  <td className="text-center">{r.data ?? "فاضي"}</td>
+                <tr key={r.key} className="border-t border-[#243556]/60">
+                  <td className="py-1.5">{r.label}</td>
+                  <td className="text-center">{choice(r, "plan")}</td>
+                  <td className="text-center">{choice(r, "data")}</td>
+                  <td className={r.status === "conflict" ? "text-amber-300 font-bold" : "text-gray-400"}>{statusText(r)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <button type="button" className="text-[11px] font-bold text-[#D4AF37] cursor-pointer hover:underline"
-            onClick={() => onChange(Object.fromEntries(compared.rows.filter((r) => r.key !== "areaM2").map((r) => [r.key, String(r.plan)])))}>
-            استخدم أعداد المخطط في البيانات
-          </button>
-          <p className="text-[10px] text-gray-500">مساحة المخطط هنا مجموع صافي الفراغات اللي مقاساتها مقروءة، فعادةً أقل من مساحة الوحدة.</p>
+          {compared.computed !== null && (
+            <div className="rounded-xl border border-[#243556] bg-[#020B1C] p-3 text-[11px] text-[#F0E6D2] space-y-1">
+              <p>مجموع صافي الفراغات المقروءة: <b>{compared.computed} م²</b></p>
+              {compared.gap && compared.gap.diff > 0 && <p>أقل من المساحة الكلية ({compared.gap.reference} م²) بـ <b>{compared.gap.diff} م²</b> ({compared.gap.pct}%). طبيعي جزء منه حوائط وخدمات.</p>}
+              {compared.gap && compared.gap.diff < 0 && <p className="text-amber-300 font-bold">أكبر من المساحة الكلية ({compared.gap.reference} م²) بـ {-compared.gap.diff} م². راجع المقاسات أو المساحة.</p>}
+              {compared.missingDims > 0 && <p className="text-amber-300 font-bold">{compared.missingDims} فراغ مقاساته مش مقروءة ومش داخل المجموع، اكتبها من تبويب «تصميم الوحدة».</p>}
+              <p className="text-gray-500">المجموع للمراجعة بس، ومابيتكتبش مكان المساحة الكلية.</p>
+            </div>
+          )}
+          {!plan.analysis.written && <p className="text-[11px] font-bold text-amber-300">التحليل ده قديم، اضغط «إعادة التحليل» عشان يقرا المساحة والارتفاع المكتوبين.</p>}
+          <GoldButton size="fill" disabled={busy !== null} onClick={adopt}>اعتماد القيم</GoldButton>
           <ul className="space-y-1 text-[11px] text-gray-300">
             {plan.analysis.rooms.map((r) => (
               <li key={r.name} className="flex justify-between gap-2">
@@ -114,7 +157,6 @@ export default function FloorPlanCard({ projectId, plan, form, onPlanChange, onC
               </li>
             ))}
           </ul>
-          {compared.missingDims > 0 && <p className="text-[11px] font-bold text-amber-300">{compared.missingDims} فراغ مقاساته مش مقروءة، اكتبها من تبويب «الغرف».</p>}
           {plan.analysis.notes.map((n) => <p key={n} className="text-[11px] text-gray-400">{n}</p>)}
         </div>
       )}

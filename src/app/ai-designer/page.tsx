@@ -1,6 +1,6 @@
 "use client";
 
-// Golden AI Designer: مستشار الألوان والتصميم الداخلي (المرحلة الأولى: بيانات المشروع، الطراز، الألوان).
+// Golden AI Designer: مستشار الألوان والتصميم الداخلي (بيانات المشروع، تصميم الوحدة، الخامات).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Palette, Plus, Save, Trash2 } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
@@ -8,10 +8,8 @@ import Header from "@/components/layout/Header";
 import GoldButton from "@/components/ui/GoldButton";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import ProjectDataTab from "@/components/ai-designer/ProjectDataTab";
-import ColorsTab from "@/components/ai-designer/ColorsTab";
 import MaterialsTab from "@/components/ai-designer/MaterialsTab";
-import RoomsTab from "@/components/ai-designer/RoomsTab";
-import PreviewTab from "@/components/ai-designer/PreviewTab";
+import UnitDesignTab from "@/components/ai-designer/UnitDesignTab";
 import { Card, Swatch } from "@/components/ai-designer/fields";
 import {
   DesignApiError, createDesignProject, deleteDesignProject, getCurrentUserRole, listCustomerProjects, listCustomersForLink,
@@ -26,13 +24,11 @@ import { ERRORS, STATUS_LABELS } from "@/lib/designerLabels";
 import { resolveStyle } from "@/lib/designStyles";
 import { normalizeFloorPlan } from "@/lib/floorPlan";
 
-type TabKey = "data" | "colors" | "rooms" | "materials" | "preview" | "comparison" | "report";
+type TabKey = "data" | "unit" | "materials" | "comparison" | "report";
 const TABS = [
   { key: "data" as const, label: "بيانات المشروع" },
-  { key: "colors" as const, label: "الألوان" },
-  { key: "rooms" as const, label: "الغرف" },
+  { key: "unit" as const, label: "تصميم الوحدة" },
   { key: "materials" as const, label: "الخامات" },
-  { key: "preview" as const, label: "المعاينة" },
   { key: "comparison" as const, label: "المقارنة", disabled: true },
   { key: "report" as const, label: "التقرير", disabled: true },
 ];
@@ -343,44 +339,21 @@ export default function AiDesignerPage() {
           onPlanChange={(plan) => setSaved((s) => (s && s.id === saved?.id ? { ...s, floor_plan: plan } : s))}
         />
       )}
-      {tab === "colors" &&
+      {tab === "unit" &&
         (saved ? (
-          <ColorsTab
-            project={saved}
-            formDirty={dirty}
-            onAnchorSaved={(hex) => { setSaved((s) => (s ? { ...s, anchor_hex: hex } : s)); patchForm({ anchorHex: hex }); }}
-            onProposalsGenerated={() => setSaved((s) => (s ? { ...s, status: "proposals_ready" } : s))}
-          />
+          <UnitDesignTab project={saved} />
         ) : (
-          <Card title="الألوان">
-            <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها حدد لون الأرضية هنا وولّد المقترحات.</p>
-          </Card>
-        ))}
-
-      {tab === "rooms" &&
-        (saved ? (
-          <RoomsTab project={saved} />
-        ) : (
-          <Card title="الغرف">
-            <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها تقدر تضيف الفراغات (الريسبشن وغيره) وتجهّز البرومت لكل اقتراح.</p>
-          </Card>
-        ))}
-
-      {tab === "preview" &&
-        (saved ? (
-          <PreviewTab project={saved} />
-        ) : (
-          <Card title="المعاينة">
-            <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول وجهّز الفراغ والبرومت من تبويب «الغرف»، وبعدها ارفع نتيجة Gemini هنا.</p>
+          <Card title="تصميم الوحدة">
+            <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها ارفع المخطط أو أضف الفراغات.</p>
           </Card>
         ))}
 
       {tab === "materials" &&
         (saved ? (
-          <MaterialsTab project={saved} canManage={canManagePaintCatalog(me.role)} />
+          <MaterialsTab canManage={canManagePaintCatalog(me.role)} />
         ) : (
           <Card title="الخامات">
-            <p className="text-xs text-[#F0E6D2]">احفظ المشروع وولّد المقترحات الأول، وبعدها تقدر تختار الدهانات من الكتالوج.</p>
+            <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها تقدر تدير كتالوج الدهانات.</p>
           </Card>
         ))}
 

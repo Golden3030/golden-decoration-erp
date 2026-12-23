@@ -7,6 +7,7 @@ import ProjectDataTab from "../src/components/ai-designer/ProjectDataTab";
 import ColorsTab from "../src/components/ai-designer/ColorsTab";
 import MaterialsTab, { FilePickButton, PaintElementCard } from "../src/components/ai-designer/MaterialsTab";
 import RoomsTab, { ImagePick } from "../src/components/ai-designer/RoomsTab";
+import UnitDesignTab from "../src/components/ai-designer/UnitDesignTab";
 import PreviewTab from "../src/components/ai-designer/PreviewTab";
 import BoardView from "../src/components/ai-designer/BoardView";
 import { buildBoardData } from "../src/lib/boardData";
@@ -108,7 +109,7 @@ has("paint card: empty catalog message for managers", renderToString(
   <PaintElementCard label="دهان الحوائط" elementLabel="الحوائط" targetHex="#E9E6E2" catalogEmpty canManage matches={[]} selected={undefined} busy={false} onChoose={() => {}} />
 ), "استورد ألوان الدهانات");
 has("file pick button is a visible labeled control with a hidden file input", renderToString(<FilePickButton label="اختيار ملف CSV من الجهاز" onPick={() => {}} />), "اختيار ملف CSV من الجهاز", 'type="file"', "hidden", ".csv");
-has("materials tab: loading state first", renderToString(<MaterialsTab project={{ ...project, anchor_hex: "#D8C8B0" }} canManage={false} />), "جاري التحميل");
+has("materials tab: loading state first", renderToString(<MaterialsTab canManage={false} />), "جاري التحميل");
 
 // ---- لوحة المودبورد والمعاينة ----
 const boardData = buildBoardData({
@@ -125,6 +126,7 @@ lacks("board image-only: no details panel and no bottom bar", imageOnlyHtml, "ت
 has("preview tab: loading state first", renderToString(<PreviewTab project={{ ...project, anchor_hex: "#D8C8B0" }} />), "جاري التحميل");
 
 // ---- تبويب الغرف ----
+has("unit design tab: loading state first", renderToString(<UnitDesignTab project={project} />), "جاري التحميل");
 has("rooms tab: loading state first", renderToString(<RoomsTab project={{ ...project, anchor_hex: "#D8C8B0" }} />), "جاري التحميل");
 has("image pick: empty state offers upload", renderToString(<ImagePick label="شكل البلاطة (اختياري)" value={null} busy={false} onPick={() => {}} onClear={() => {}} />), "شكل البلاطة (اختياري)", "رفع", 'type="file"', "image/jpeg");
 has("image pick: chosen image shows name, change and delete", renderToString(<ImagePick label="شكل البلاطة (اختياري)" value={{ path: "design/p1/floor-u1.jpg", name: "tile.jpg" }} busy={false} onPick={() => {}} onClear={() => {}} />), "tile.jpg", "تغيير", "حذف الصورة", "/storage/v1/object/public/project-photos/design/p1/floor-u1.jpg");

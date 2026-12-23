@@ -3,7 +3,9 @@
 import React, { useRef } from "react";
 import { Printer, Download } from "lucide-react";
 import GoldButton from "@/components/ui/GoldButton";
-import ImagePanZoomViewer from "./ImagePanZoomViewer";
+import CadSheet from "./CadSheet";
+import CadViewer, { type CadViewerHandle } from "./CadViewer";
+import { KIND_LABELS, toSizedDataUrl, type CadElement } from "@/lib/cadTypes";
 
 interface TableDef {
   title: string;
@@ -30,6 +32,31 @@ interface Props {
   notes?: string;
   tables?: TableDef[];
   interactiveViewer?: boolean;
+  elements?: CadElement[];
+  underlay?: CadElement[];
+  highlightId?: string | null;
+  approved?: boolean;
+}
+
+// عينة صغيرة لمفتاح الرموز بنفس شكل العنصر على اللوحة
+function LegendSwatch({ element }: { element: CadElement }) {
+  const p = (x: number, y: number) => ({ x, y });
+  const points =
+    element.type === "furniture" || element.type === "zone" ? [p(100, 150), p(900, 850)]
+    : element.type === "symbol" || element.type === "label" ? [p(500, 500)]
+    : element.type === "opening" && element.kind === "door" ? [p(300, 900), p(640, 900)]
+    : [p(60, 500), p(940, 500)];
+  return (
+    <CadSheet
+      imageSrc=""
+      width={40}
+      height={20}
+      unit={0.5}
+      elements={[{ ...element, points, text: undefined, thickness: 30, cols: 3, rows: 2, rotation: 0 }]}
+      viewBox={{ x: 0, y: 0, w: 40, h: 20 }}
+      className="w-8 h-4"
+    />
+  );
 }
 
 export default function ShopDrawingA3Frame({
@@ -50,9 +77,41 @@ export default function ShopDrawingA3Frame({
   imageSrc,
   notes,
   tables = [],
-  interactiveViewer = true
+  interactiveViewer = true,
+  elements = [],
+  underlay = [],
+  highlightId,
+  approved = false
 }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
+
+  const viewerRef = useRef<CadViewerHandle>(null);
+  const kinds = Array.from(new Set(elements.filter((e) => KIND_LABELS[e.kind]).map((e) => e.kind)));
+
+  // تصدير SVG متجهي (الصورة مضمنة داخله) قابل للفتح في برامج التصميم
+  const handleExportSvg = async () => {
+    const node = viewerRef.current?.getSvg();
+    if (!node || !imageSrc) return;
+    try {
+      const svg = node.cloneNode(true) as SVGSVGElement;
+      svg.removeAttribute("class");
+      const [, , w, h] = (svg.getAttribute("viewBox") || "").split(" ");
+      svg.setAttribute("width", w);
+      svg.setAttribute("height", h);
+      if (!imageSrc.startsWith("data:")) {
+        svg.querySelector("image")?.setAttribute("href", await toSizedDataUrl(imageSrc, 4000));
+      }
+      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${drawingCode}-${projectName || "project"}.svg`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      console.error(err);
+      alert("تعذر تصدير ملف SVG.");
+    }
+  };
 
   const handlePrint = () => {
     window.print();
@@ -67,33 +126,50 @@ export default function ShopDrawingA3Frame({
             size: A3 landscape;
             margin: 0;
           }
-          body {
+          html, body {
+            height: 297mm !important;
+            overflow: hidden !important;
             background: white !important;
-            color: black !important;
             margin: 0 !important;
             padding: 0 !important;
           }
-          header, aside, .print\\:hidden {
-            display: none !important;
+          /* globals.css يخفي كل عناصر الصفحة عند الطباعة، فنُظهر اللوحة صراحةً */
+          .a3-sheet-container, .a3-sheet-container * {
+            visibility: visible !important;
           }
           .a3-sheet-container {
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
             width: 420mm !important;
-            height: 297mm !important;
-            max-width: 420mm !important;
-            max-height: 297mm !important;
-            margin: 0 auto !important;
+            height: 296mm !important;
+            min-height: 0 !important;
             padding: 8mm !important;
             box-sizing: border-box !important;
-            page-break-after: always !important;
-            page-break-inside: avoid !important;
             background: white !important;
-            color: #111 !important;
             border: 2px solid #000 !important;
+            border-radius: 0 !important;
           }
           .a3-sheet-container * {
             color: #111 !important;
             border-color: #444 !important;
+            background-color: transparent !important;
+            box-shadow: none !important;
           }
+          .a3-body {
+            grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+            grid-template-rows: minmax(0, 1fr) !important;
+            min-height: 0 !important;
+          }
+          .a3-plan, .a3-side {
+            min-height: 0 !important;
+            max-height: none !important;
+            overflow: hidden !important;
+          }
+          .a3-plan { grid-column: span 8 !important; }
+          .a3-side { grid-column: span 4 !important; }
+          .a3-canvas { height: auto !important; min-height: 0 !important; flex: 1 1 0 !important; }
+          .a3-title { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
         }
       `}</style>
 
@@ -110,13 +186,13 @@ export default function ShopDrawingA3Frame({
 
         <div className="flex items-center gap-2">
           {imageSrc && (
-            <a
-              href={imageSrc}
-              download={`${drawingCode}-${projectName || "project"}.png`}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#243556] text-gray-300 hover:text-[#D4AF37] hover:border-[#D4AF37]/50 text-xs font-bold transition-all"
+            <button
+              type="button"
+              onClick={handleExportSvg}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#243556] text-gray-300 hover:text-[#D4AF37] hover:border-[#D4AF37]/50 text-xs font-bold transition-all cursor-pointer"
             >
-              <Download size={14} /> تنزيل الصورة
-            </a>
+              <Download size={14} /> تنزيل SVG
+            </button>
           )}
           <GoldButton onClick={handlePrint} size="md">
             <Printer size={15} /> طباعة / تصدير PDF (A3)
@@ -131,17 +207,19 @@ export default function ShopDrawingA3Frame({
         style={{ minHeight: "560px" }}
       >
         <div className="absolute inset-2 border border-[#D4AF37]/30 pointer-events-none rounded-xl" />
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[460px] pb-3">
+        <div className="a3-body flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[460px] pb-3">
           {/* الجانب الأيسر: المسقط المعماري */}
-          <div className="lg:col-span-8 flex flex-col h-full">
-            <div className="flex-1 w-full h-[460px] lg:h-full relative rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C]/90">
+          <div className="a3-plan lg:col-span-8 flex flex-col h-full gap-2">
+            <div className="a3-canvas flex-1 w-full h-[460px] lg:h-full relative rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C]/90">
               {imageSrc ? (
-                interactiveViewer ? (
-                  <ImagePanZoomViewer src={imageSrc} alt={drawingTitleAr} className="w-full h-full" />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={imageSrc} alt={drawingTitleAr} className="w-full h-full object-contain" />
-                )
+                <CadViewer
+                  ref={viewerRef}
+                  imageSrc={imageSrc}
+                  elements={elements}
+                  underlay={underlay}
+                  highlightId={highlightId}
+                  interactive={interactiveViewer}
+                />
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-gray-500 space-y-3">
                   <div className="w-16 h-16 rounded-2xl border-2 border-dashed border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37] text-2xl font-mono">
@@ -151,9 +229,23 @@ export default function ShopDrawingA3Frame({
                 </div>
               )}
             </div>
+            {kinds.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-gray-300">
+                <span className="font-bold text-[#D4AF37]">مفتاح الرموز:</span>
+                {kinds.map((k) => {
+                  const sample = elements.find((e) => e.kind === k)!;
+                  return (
+                    <span key={k} className="inline-flex items-center gap-1.5">
+                      <LegendSwatch element={sample} />
+                      {KIND_LABELS[k]}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          <div className="lg:col-span-4 flex flex-col gap-3 overflow-y-auto max-h-[520px] pr-1">
+          <div className="a3-side lg:col-span-4 flex flex-col gap-3 overflow-y-auto max-h-[520px] pr-1">
             <div className="bg-[#020B1C] border border-[#D4AF37]/40 rounded-xl p-3 flex items-center justify-between">
               <div>
                 <h4 className="text-xs font-black text-[#D4AF37] tracking-wider">GOLDEN DECORATION</h4>
@@ -203,7 +295,7 @@ export default function ShopDrawingA3Frame({
         </div>
 
         {/* خرطوشة اللوحة الهندسية السفلية (The Engineering Title Block) */}
-        <div className="bg-[#020B1C] border border-[#D4AF37]/60 rounded-xl p-3 grid grid-cols-2 md:grid-cols-6 gap-2 text-right text-[10px]">
+        <div className="a3-title bg-[#020B1C] border border-[#D4AF37]/60 rounded-xl p-3 grid grid-cols-2 md:grid-cols-6 gap-2 text-right text-[10px]">
           <div className="border-l border-[#243556] pl-2 space-y-0.5">
             <span className="text-gray-500 block text-[9px]">المكتب الاستشاري والمنفذ:</span>
             <span className="text-[#D4AF37] font-black text-[11px] block">GOLDEN DECORATION</span>
@@ -234,14 +326,16 @@ export default function ShopDrawingA3Frame({
 
           <div className="border-l border-[#243556] pl-2 space-y-0.5 font-mono">
             <span className="text-gray-500 block text-[9px]">SCALE / REV / DATE:</span>
-            <span className="text-gray-300 font-bold block">1:50 @ A3</span>
+            <span className="text-gray-300 font-bold block">NTS @ A3</span>
             <span className="text-gray-400 text-[9px] block">REV: {revision} • {dateStr}</span>
           </div>
 
 
           <div className="space-y-0.5 flex flex-col justify-between">
             <span className="text-gray-500 block text-[9px]">الاعتماد الفني:</span>
-            <span className="text-emerald-400 font-bold text-[10px] block">✓ معتمد للتنفيذ</span>
+            <span className={`font-bold text-[10px] block ${approved ? "text-emerald-400" : "text-amber-400"}`}>
+              {approved ? "✓ معتمد للتنفيذ" : "مسودة - قيد المراجعة"}
+            </span>
             <span className="text-gray-400 text-[8px] block font-mono">ENG. APPROVAL</span>
           </div>
         </div>

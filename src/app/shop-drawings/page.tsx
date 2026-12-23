@@ -30,7 +30,18 @@ import {
   SHOP_DRAWING_STEPS_ORDER,
   compileShopDrawingPrompt
 } from "@/data/shopDrawingsPrompts";
+import { KIND_LABELS, toSizedDataUrl } from "@/lib/cadTypes";
 import type { ShopDrawingsState, ShopDrawingStepState } from "@/lib/shopDrawingsTypes";
+
+// إحداثيات الرسم مرتبطة بصورة المسقط، فتغييرها يلغي نتائج كل اللوحات
+function resetResults(steps: Record<string, ShopDrawingStepState>) {
+  return Object.fromEntries(
+    Object.entries(steps).map(([code, step]) => [
+      code,
+      { ...step, status: "not_started" as const, elements: [], warnings: [], tables: [], notes: "", resultImage: null, generatedAt: null, approvedAt: null }
+    ])
+  );
+}
 
 export default function ShopDrawingsHubPage() {
   const router = useRouter();
@@ -76,7 +87,8 @@ export default function ShopDrawingsHubPage() {
   const [analyzingPlan, setAnalyzingPlan] = useState(false);
   const [generatingDrawing, setGeneratingDrawing] = useState(false);
   const [customPromptInput, setCustomPromptInput] = useState("");
-  const [customNotesInput, setCustomNotesInput] = useState("");
+  const [notesByStep, setNotesByStep] = useState<Record<string, string>>({});
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   const [areaMismatchNote, setAreaMismatchNote] = useState("");
 
   useEffect(() => {
@@ -139,8 +151,10 @@ export default function ShopDrawingsHubPage() {
     const projectName = p.project_name || "مشروع بدون اسم";
     const clientName = p.client_name || p.customers?.name || "العميل الرئيسي";
     setAreaMismatchNote("");
+    setNotesByStep({});
     setState((prev) => ({
       ...prev,
+      steps: resetResults(prev.steps),
       project: {
         ...prev.project,
         projectName,
@@ -217,6 +231,7 @@ export default function ShopDrawingsHubPage() {
       const resultStr = reader.result as string;
       setState((prev) => ({
         ...prev,
+        steps: field === "floorPlanImage" ? resetResults(prev.steps) : prev.steps,
         project: {
           ...prev.project,
           [field]: resultStr,
@@ -234,6 +249,7 @@ export default function ShopDrawingsHubPage() {
   ) => {
     setState((prev) => ({
       ...prev,
+      steps: field === "floorPlanImage" ? resetResults(prev.steps) : prev.steps,
       project: {
         ...prev.project,
         [field]: null,
@@ -293,8 +309,10 @@ export default function ShopDrawingsHubPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "analyze_floorplan",
-          imageBase64: state.project.floorPlanImage,
-          referenceLayoutImageBase64: state.project.referenceLayoutImage || null,
+          imageBase64: await toSizedDataUrl(state.project.floorPlanImage),
+          referenceLayoutImageBase64: state.project.referenceLayoutImage
+            ? await toSizedDataUrl(state.project.referenceLayoutImage, 1200)
+            : null,
           projectData: getLightProjectMeta()
         })
       });
@@ -368,26 +386,51 @@ export default function ShopDrawingsHubPage() {
     }
   };
 
+  // الأساس المعتمد: تعديلات GD-ARC-00 ثم فرش GD-FUR-01 تظهر تحت اللوحات التالية
+  const underlayFor = (code: string) => {
+    const index = SHOP_DRAWING_STEPS_ORDER.indexOf(code);
+    return ["GD-ARC-00", "GD-FUR-01"].flatMap((baseCode) => {
+      const base = state.steps[baseCode];
+      if (SHOP_DRAWING_STEPS_ORDER.indexOf(baseCode) >= index || base?.status !== "approved") return [];
+      return (base.elements || []).filter((e) =>
+        baseCode === "GD-ARC-00" ? e.type === "wall" || e.type === "opening" : e.type === "furniture"
+      );
+    });
+  };
+  const underlay = underlayFor(currentStepCode);
+
   const handleGenerateDrawing = async () => {
+    const code = currentStepCode;
+    const plan = state.project.floorPlanImage;
+    if (!plan) {
+      alert("يرجى إرفاق صورة المسقط المعماري أولاً.");
+      return;
+    }
+    const userNotes = notesByStep[code] || "";
+
     setGeneratingDrawing(true);
     try {
       const promptToUse = customPromptInput || compileShopDrawingPrompt(
-        currentStepCode,
+        code,
         state.project,
-        customNotesInput,
+        userNotes,
         currentStepState.userPrompt
       );
+      const { referenceLayoutImage, furnitureReferenceImage } = state.project;
 
       const res = await fetch("/api/ai/shop-drawings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "generate_drawing_data",
+          drawingCode: code,
+          userNotes,
+          baseElements: underlay,
           prompt: promptToUse,
-          imageBase64: state.project.floorPlanImage || null,
-          referenceLayoutImageBase64: state.project.referenceLayoutImage || null,
+          imageBase64: await toSizedDataUrl(plan),
+          referenceLayoutImageBase64: referenceLayoutImage ? await toSizedDataUrl(referenceLayoutImage, 1200) : null,
           furnitureReferenceImageBase64:
-            currentStepCode === "GD-FUR-01" ? state.project.furnitureReferenceImage || null : null,
+            code === "GD-FUR-01" && furnitureReferenceImage ? await toSizedDataUrl(furnitureReferenceImage, 1200) : null,
           projectData: getLightProjectMeta()
         })
       });
@@ -395,27 +438,49 @@ export default function ShopDrawingsHubPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "فشل التوليد.");
 
-      setState((prev) => ({
-        ...prev,
-        steps: {
-          ...prev.steps,
-          [currentStepCode]: {
-            ...currentStepState,
-            status: "generated",
-            notes: data.result || currentStepState.notes,
-            resultImage: prev.project.floorPlanImage,
-            generatedAt: new Date().toISOString()
+      setState((prev) => {
+        if (prev.project.floorPlanImage !== plan) return prev; // تغير المسقط أثناء التوليد
+        return {
+          ...prev,
+          steps: {
+            ...prev.steps,
+            [code]: {
+              ...prev.steps[code],
+              status: "generated",
+              elements: data.elements || [],
+              tables: data.tables || [],
+              warnings: data.warnings || [],
+              resultImage: plan,
+              generatedAt: new Date().toISOString(),
+              approvedAt: null
+            }
           }
-        }
-      }));
+        };
+      });
 
-      alert(`🎨 تم توليد لوحة (${currentStepDef?.titleAr}) بنجاح واعتمادها في المنظومة التنفيذية!`);
+      alert(`تم توليد لوحة (${SHOP_DRAWINGS_PROMPTS[code]?.titleAr}): ${data.elements?.length || 0} عنصر مرسوم. راجعها قبل الاعتماد.`);
     } catch (err: any) {
       console.error(err);
       alert(`خطأ: ${err.message}`);
     } finally {
       setGeneratingDrawing(false);
     }
+  };
+
+  const removeElement = (id: string) => {
+    setHighlightId(null);
+    setState((prev) => ({
+      ...prev,
+      steps: {
+        ...prev.steps,
+        [currentStepCode]: {
+          ...prev.steps[currentStepCode],
+          status: "generated",
+          approvedAt: null,
+          elements: (prev.steps[currentStepCode].elements || []).filter((e) => e.id !== id)
+        }
+      }
+    }));
   };
 
   const handleApproveStep = () => {
@@ -746,8 +811,8 @@ export default function ShopDrawingsHubPage() {
             <div className="space-y-1.5 pt-2">
               <label className="block text-[11px] font-bold text-[#D4AF37]">✍️ ملاحظات خاصة لهذه اللوحة:</label>
               <textarea
-                value={customNotesInput}
-                onChange={(e) => setCustomNotesInput(e.target.value)}
+                value={notesByStep[currentStepCode] || ""}
+                onChange={(e) => setNotesByStep((prev) => ({ ...prev, [currentStepCode]: e.target.value }))}
                 placeholder="أدخل أي متطلبات أو مقاسات خاصة يعتمدها المكتب الفني..."
                 className="w-full h-20 bg-[#020B1C] border border-[#243556] rounded-xl p-2.5 text-xs text-gray-200 outline-none focus:border-[#D4AF37]"
               />
@@ -783,6 +848,35 @@ export default function ShopDrawingsHubPage() {
             </div>
           </div>
 
+          {Boolean(currentStepState.warnings?.length) && (
+            <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 text-[11px] text-amber-200 space-y-1">
+              <span className="font-bold block">نقاط تحتاج مراجعة:</span>
+              {currentStepState.warnings!.map((w, i) => <p key={i}>• {w}</p>)}
+            </div>
+          )}
+
+          {Boolean(currentStepState.elements?.length) && (
+            <div className="bg-[#07132a] border border-[#243556] rounded-2xl p-4 shadow-xl space-y-2">
+              <h3 className="text-xs font-bold text-[#D4AF37]">العناصر المرسومة (احذف الخاطئ قبل الاعتماد):</h3>
+              <ul className="space-y-1 max-h-56 overflow-y-auto">
+                {currentStepState.elements!.map((el) => (
+                  <li
+                    key={el.id}
+                    onMouseEnter={() => setHighlightId(el.id)}
+                    onMouseLeave={() => setHighlightId(null)}
+                    onClick={() => setHighlightId(el.id)}
+                    className="flex items-center justify-between gap-2 text-[11px] text-gray-300 bg-[#020B1C] px-3 py-1.5 rounded-lg border border-[#243556]/60"
+                  >
+                    <span className="truncate">{KIND_LABELS[el.kind] || (el.type === "dimension" ? "بُعد" : "تسمية")}{el.text ? ` - ${el.text}` : ""}</span>
+                    <button type="button" title="حذف العنصر" onClick={() => removeElement(el.id)} className="text-red-400 cursor-pointer">
+                      <Trash2 size={13} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="bg-[#07132a] border border-[#243556] rounded-2xl p-4 shadow-xl space-y-2">
             <h3 className="text-xs font-bold text-[#D4AF37] flex items-center gap-1.5">
               <FileText size={14} /> الجداول الفنية المطلوبة في هذه اللوحة:
@@ -814,18 +908,12 @@ export default function ShopDrawingsHubPage() {
             titleBlockOwner={state.project.titleBlockOwner}
             revision={`0${currentStepState.revision}`}
             imageSrc={state.project.floorPlanImage}
-            notes={currentStepState.notes || currentStepDef?.description}
-            tables={[
-              {
-                title: "جدول حصر الكميات والمواصفات الفنية المعتمدة",
-                headers: ["البند / الفراغ", "المقاس / الأبعاد", "العدد", "ملاحظات المكتب الفني"],
-                rows: [
-                  ["الريسبشن الرئيسي", "6.00 × 5.00 م", "1", "مطابق لمسقط الأثاث"],
-                  ["غرفة النوم الرئيسية", "4.50 × 4.00 م", "1", "محاذاة مع تكييف 2.25 حصان"],
-                  ["المطبخ المعماري", "3.00 × 2.50 م", "1", "مخارج التغذية والصرف جاهزة"]
-                ]
-              }
-            ]}
+            notes={currentStepDef?.description}
+            tables={currentStepState.tables || []}
+            elements={currentStepState.elements || []}
+            underlay={underlay}
+            highlightId={highlightId}
+            approved={currentStepState.status === "approved"}
           />
         </div>
       </div>

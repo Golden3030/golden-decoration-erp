@@ -1,22 +1,19 @@
 "use client";
 
-// تبويب «الخامات» (دهانات): مطابقة لون كل عنصر بأقرب ألوان حقيقية من كتالوج الشركة، واختيار دهان لكل عنصر،
-// واستيراد وإدارة الكتالوج (للإدارة فقط). كل لون معروض سجل فعلي من الكتالوج، ومفيش أي دهان مخترع.
+// تبويب «الخامات» (دهانات): استيراد وإدارة كتالوج دهانات الشركة (الإدارة) وعرضه. اختيار الألوان في «تصميم الوحدة».
+// كل لون معروض سجل فعلي من الكتالوج، ومفيش أي دهان مخترع.
 import { useEffect, useMemo, useState } from "react";
 import GoldButton from "@/components/ui/GoldButton";
-import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import { Card, INPUT_CLASS, Swatch } from "./fields";
-import { TIER_IDS, type PaletteHex, type TierId } from "@/lib/colorAdvisor";
 import { deltaE76, findNearestColors, hexToLab, matchQuality } from "@/lib/colorMatch";
 import { colorNameAr } from "@/lib/colorNames";
 import {
   PAINT_ELEMENTS, PAINT_IMPORT_TEMPLATE_HEADER, paintDisplayName, parsePaintImport, toPaintSelection,
   type ImportResult, type MaterialsMap, type PaintColorRow, type PaintElement,
 } from "@/lib/paintCatalog";
-import type { DesignProjectRow, ProposalRow } from "@/lib/designProjectsLogic";
-import { DesignApiError, listProposals } from "@/lib/designProjectsApi";
-import { deletePaintColor, importPaintColors, listPaintColors, updateProposalMaterials } from "@/lib/paintCatalogApi";
-import { ELEMENT_LABELS, ERRORS, PAINT_LABELS, TIER_LABELS } from "@/lib/designerLabels";
+import { DesignApiError } from "@/lib/designProjectsApi";
+import { deletePaintColor, importPaintColors, listPaintColors } from "@/lib/paintCatalogApi";
+import { ELEMENT_LABELS, ERRORS, PAINT_LABELS } from "@/lib/designerLabels";
 
 const PAINT_IMPORT_MAX_FILE_BYTES = 3 * 1024 * 1024; // 3 ميجا (2000 صف بيكونوا أقل من 1 ميجا)
 
@@ -42,14 +39,11 @@ export function FilePickButton({ label, onPick }: { label: string; onPick: (file
 const errMsg = (e: unknown) => (e instanceof DesignApiError ? e.message : ERRORS.generic);
 
 interface Props {
-  project: DesignProjectRow;
   canManage: boolean; // admin / owner / manager
 }
 
-export default function MaterialsTab({ project, canManage }: Props) {
-  const [proposals, setProposals] = useState<ProposalRow[] | null>(null);
+export default function MaterialsTab({ canManage }: Props) {
   const [catalog, setCatalog] = useState<PaintColorRow[] | null>(null);
-  const [tier, setTier] = useState<TierId>("economic_elegant");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -66,40 +60,15 @@ export default function MaterialsTab({ project, canManage }: Props) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [p, c] = await Promise.allSettled([listProposals(project.id), listPaintColors()]);
-      if (cancelled) return;
-      setProposals(p.status === "fulfilled" ? p.value : []);
-      setCatalog(c.status === "fulfilled" ? c.value : []);
-      const failed = [p, c].find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
-      if (failed) setError(errMsg(failed.reason));
+      try {
+        const rows = await listPaintColors();
+        if (!cancelled) setCatalog(rows);
+      } catch (e) {
+        if (!cancelled) { setCatalog([]); setError(errMsg(e)); }
+      }
     })();
     return () => { cancelled = true; };
-  }, [project.id]);
-
-  const current = proposals?.find((p) => p.tier === tier) ?? null;
-  const matches = useMemo(() => {
-    const out: Partial<Record<PaintElement, ReturnType<typeof findNearestColors<PaintColorRow>>>> = {};
-    if (!current || !catalog || catalog.length === 0) return out;
-    for (const el of PAINT_ELEMENTS) out[el] = findNearestColors(current.colors[el], catalog, 3);
-    return out;
-  }, [current, catalog]);
-
-  async function choose(el: PaintElement, paint: PaintColorRow | null, de: number) {
-    if (!current) return;
-    const next: MaterialsMap = { ...current.materials };
-    if (paint) next[el] = toPaintSelection(paint, de);
-    else delete next[el];
-    setBusy(true);
-    setError(null);
-    try {
-      const saved = await updateProposalMaterials(current.id, next);
-      setProposals((list) => (list ?? []).map((p) => (p.id === saved.id ? saved : p)));
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  }, []);
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -157,40 +126,11 @@ export default function MaterialsTab({ project, canManage }: Props) {
       .slice(0, 50);
   }, [catalog, query]);
 
-  if (proposals === null || catalog === null) return <p className="text-xs text-gray-400 p-4">جاري التحميل...</p>;
+  if (catalog === null) return <p className="text-xs text-gray-400 p-4">جاري التحميل...</p>;
 
   return (
     <div className="space-y-4">
       {error && <p className="text-[11px] font-bold text-rose-400">{error}</p>}
-
-      {proposals.length === 0 ? (
-        <Card title="دهانات المقترحات">
-          <p className="text-xs text-[#F0E6D2] leading-relaxed">{PAINT_LABELS.needProposals}</p>
-        </Card>
-      ) : (
-        <>
-          <SegmentedTabs ariaLabel="المقترحات" options={TIER_IDS.map((t) => ({ key: t, label: TIER_LABELS[t].name }))} value={tier} onChange={setTier} />
-          {current ? (
-            PAINT_ELEMENTS.map((el) => (
-              <PaintElementCard
-                key={el}
-                label={PAINT_LABELS.elements[el]}
-                elementLabel={ELEMENT_LABELS[el]}
-                targetHex={current.colors[el as keyof PaletteHex]}
-                catalogEmpty={catalog.length === 0}
-                canManage={canManage}
-                matches={matches[el] ?? []}
-                selected={current.materials?.[el]}
-                busy={busy}
-                onChoose={(paint, de) => choose(el, paint, de)}
-              />
-            ))
-          ) : (
-            <p className="text-xs text-gray-400">المقترح ده مش موجود. أعد التوليد من تبويب الألوان.</p>
-          )}
-          <p className="text-[10px] text-gray-500 leading-relaxed">{PAINT_LABELS.screenDisclaimer}</p>
-        </>
-      )}
 
       {canManage && (
         <Card title={PAINT_LABELS.importTitle} hint={PAINT_LABELS.importHint}>

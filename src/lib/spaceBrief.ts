@@ -47,6 +47,7 @@ export interface SpaceRow {
   site_photos: unknown;
   briefs: unknown;
   renders: unknown;
+  unit_design?: unknown; // jsonb: تصميم الفراغ في «تصميم الوحدة»
   created_by: string;
   created_at: string;
   updated_at: string;

@@ -23,7 +23,7 @@ export async function createSpace(designProjectId: string, payload: { name: stri
   return data as SpaceRow;
 }
 
-export interface SpaceUpdate { name: string; length_m: number | null; width_m: number | null; site_photos: ImageRef[]; briefs: SpaceBriefs }
+export interface SpaceUpdate { name: string; length_m: number | null; width_m: number | null; site_photos: ImageRef[]; briefs?: SpaceBriefs; room_type?: string; unit_design?: object }
 
 export async function updateSpace(id: string, patch: SpaceUpdate): Promise<SpaceRow> {
   const { data, error } = await supabase.from("design_spaces").update(patch).eq("id", id).select("*").single();
