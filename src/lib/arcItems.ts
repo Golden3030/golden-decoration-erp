@@ -1,4 +1,4 @@
-// بنود التعديل المعماري: برومت Gemini، قراءة الرد، وكشف التعارضات (بدون أي API)
+// بنود التعديل المعماري: قراءة سطور البنود وكشف التعارضات
 export type ArcKind = "demolition" | "new" | "door" | "window";
 
 export interface ArcItem {
@@ -23,16 +23,6 @@ export function addItem(items: ArcItem[], kind: ArcKind, location = "", written?
   return [...items, { id, tag: `${prefix}${last + 1}`, kind, location, written }];
 }
 
-export function buildGeminiPrompt(notes: string): string {
-  return `أنت مهندس مكتب فني. من ملاحظات التعديل التالية (ومن صورة المسقط المرفقة لفهم أسماء الفراغات فقط) استخرج بنود الهدم والبناء والأبواب والشبابيك.
-لا تضف أي تعديل غير مكتوب، ولا تخمن أي طول: اكتب null لو الطول غير مذكور.
-أعد JSON فقط:
-{"items":[{"type":"demolition | new | door | window","location":"وصف مكان قصير","length_m":1.2}],"unclear":["أي ملاحظة غير واضحة"]}
-
-ملاحظات التعديل:
-${notes || "(اكتب الملاحظات هنا)"}`;
-}
-
 const toLatin = (s: string) => s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/٫/g, ".");
 
 function lineKind(line: string): ArcKind | null {
@@ -43,32 +33,19 @@ function lineKind(line: string): ArcKind | null {
   return opening || (demolish ? "demolition" : build ? "new" : null);
 }
 
-// يقبل JSON من Gemini، أو نصاً عادياً سطراً لكل بند
+// سطر لكل بند، مثل: هدم حائط المطبخ 1.2 م
 export function parseItems(text: string, existing: ArcItem[]): { items: ArcItem[]; skipped: string[] } {
   let items = existing;
   const skipped: string[] = [];
-  const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
-  try {
-    const data = JSON.parse(json);
-    if (!Array.isArray(data.items)) throw new Error("no items");
-    for (const row of data.items) {
-      if (row?.type in ARC_KINDS) {
-        const length = Number(row.length_m);
-        items = addItem(items, row.type, String(row.location || ""), length > 0 ? length : undefined);
-      } else skipped.push(JSON.stringify(row));
+  for (const line of text.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    const kind = lineKind(line);
+    if (!kind) {
+      skipped.push(line);
+      continue;
     }
-    if (Array.isArray(data.unclear)) skipped.push(...data.unclear.map(String));
-  } catch {
-    for (const line of text.split("\n").map((l) => l.trim()).filter(Boolean)) {
-      const kind = lineKind(line);
-      if (!kind) {
-        skipped.push(line);
-        continue;
-      }
-      const match = toLatin(line).match(/(\d+(?:[.,]\d+)?)\s*(سم|متر|m(?![a-z²2])|م(?![\u0600-\u06FF²2]))/i);
-      const value = match ? Number(match[1].replace(",", ".")) / (match[2] === "سم" ? 100 : 1) : undefined;
-      items = addItem(items, kind, line, value);
-    }
+    const match = toLatin(line).match(/(\d+(?:[.,]\d+)?)\s*(سم|متر|m(?![a-z²2])|م(?![\u0600-\u06FF²2]))/i);
+    const value = match ? Number(match[1].replace(",", ".")) / (match[2] === "سم" ? 100 : 1) : undefined;
+    items = addItem(items, kind, line, value);
   }
   return { items, skipped };
 }

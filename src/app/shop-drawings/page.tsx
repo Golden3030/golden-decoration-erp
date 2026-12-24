@@ -95,8 +95,15 @@ export default function ShopDrawingsHubPage() {
   const [items, setItems] = useState<ArcItem[]>([]);
   const [wallHeight, setWallHeight] = useState("");
   const [planSize, setPlanSize] = useState<{ w: number; h: number } | null>(null);
-  const [metersPerPx, setMetersPerPx] = useState<number | null>(null);
+  const [metersPerWidth, setMetersPerWidth] = useState<number | null>(null); // لا يتأثر بتصغير الصورة
+  const metersPerPx = metersPerWidth && planSize ? metersPerWidth / planSize.w : null;
+  const [thickness, setThickness] = useState(10);
+  const [saving, setSaving] = useState(false);
+  const [loadingSaved, setLoadingSaved] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [areaMismatchNote, setAreaMismatchNote] = useState("");
+  const lastPlan = useRef<string | null | undefined>(null);
+  const loadingProject = useRef("");
 
   useEffect(() => {
     const initialSteps: Record<string, ShopDrawingStepState> = {};
@@ -159,6 +166,12 @@ export default function ShopDrawingsHubPage() {
     const clientName = p.client_name || p.customers?.name || "العميل الرئيسي";
     setAreaMismatchNote("");
     setNotesByStep({});
+    setItems([]);
+    setMetersPerWidth(null);
+    setWallHeight("");
+    setThickness(10);
+    setTool(null);
+    loadSaved(p.id);
     setState((prev) => ({
       ...prev,
       steps: resetResults(prev.steps),
@@ -180,6 +193,68 @@ export default function ShopDrawingsHubPage() {
         createdAt: new Date().toISOString()
       }
     }));
+  };
+
+  // استرجاع آخر حفظ للمشروع
+  const loadSaved = async (projectId: string) => {
+    loadingProject.current = projectId;
+    setSavedAt(null);
+    setLoadingSaved(true);
+    try {
+      const res = await fetch(`/api/shop-drawings/state?projectId=${encodeURIComponent(projectId)}`);
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error);
+      if (loadingProject.current !== projectId || !body.saved) return;
+      const saved = body.saved;
+      lastPlan.current = saved.project.floorPlanImage;
+      setItems(saved.items || []);
+      setMetersPerWidth(saved.metersPerWidth ?? null);
+      setWallHeight(saved.wallHeight || "");
+      setThickness(saved.thickness || 10);
+      setNotesByStep(saved.notesByStep || {});
+      setState((prev) => ({
+        ...prev,
+        currentStepIndex: saved.currentStepIndex || 0,
+        project: { ...prev.project, ...saved.project },
+        steps: { ...prev.steps, ...saved.steps }
+      }));
+      setSavedAt(body.updatedAt);
+    } catch (err: any) {
+      console.error(err);
+      alert(`تعذر استرجاع الشغل المحفوظ: ${err.message}`);
+    } finally {
+      if (loadingProject.current === projectId) setLoadingSaved(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (saving || loadingSaved || !selectedProjectId) return;
+    setSaving(true);
+    try {
+      const { floorPlanImage, referenceLayoutImage, furnitureReferenceImage, ...project } = state.project;
+      // الصورة المرفوعة تُحفظ مضغوطة، ورابط المشروع يُحفظ كما هو
+      const plan = floorPlanImage?.startsWith("data:") ? await toSizedDataUrl(floorPlanImage, 3000) : floorPlanImage;
+      const steps = Object.fromEntries(Object.entries(state.steps).map(([code, step]) => [code, { ...step, resultImage: null }]));
+      const res = await fetch("/api/shop-drawings/state", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: selectedProjectId,
+          data: {
+            items, metersPerWidth, wallHeight, thickness, notesByStep, steps,
+            currentStepIndex: state.currentStepIndex,
+            project: { ...project, floorPlanImage: plan }
+          }
+        })
+      });
+      const body = await res.json().catch(() => ({ error: "حجم البيانات أكبر من المسموح." }));
+      if (!res.ok) throw new Error(body.error);
+      setSavedAt(body.updatedAt);
+    } catch (err: any) {
+      alert(`فشل الحفظ: ${err.message}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleProjectSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -474,10 +549,9 @@ export default function ShopDrawingsHubPage() {
     }
   };
 
-  const lastPlan = useRef(state.project.floorPlanImage);
   useEffect(() => {
     if (lastPlan.current && lastPlan.current !== state.project.floorPlanImage) {
-      setMetersPerPx(null);
+      setMetersPerWidth(null);
       setItems([]);
       setTool(null);
     }
@@ -534,7 +608,7 @@ export default function ShopDrawingsHubPage() {
     if (tool === "scale") {
       const answer = window.prompt("طول المسافة دي بالمتر؟ (مثلاً 5.6)") || "";
       const meters = Number(answer.replace(",", "."));
-      if (meters > 0) setMetersPerPx(meters / pixelLength(points));
+      if (meters > 0 && planSize) setMetersPerWidth((meters / pixelLength(points)) * planSize.w);
       setTool(null);
       return;
     }
@@ -559,15 +633,15 @@ export default function ShopDrawingsHubPage() {
       const length = measured(item);
       const isWall = item.kind === "demolition" || item.kind === "new";
       return [
-        item.tag,
-        ARC_KINDS[item.kind].label,
-        item.location || "-",
+        `${item.tag} ${ARC_KINDS[item.kind].label}`,
+        // المكان بدون كلمة النوع والمقاس المكررين في أعمدة أخرى
+        item.location.replace(/^(هدم|إزالة|ازالة|بناء|إنشاء|انشاء)\s+/, "").replace(/\s*[\d٠-٩.,٫]+\s*(سم|متر|م)$/, "") || "-",
         length ? length.toFixed(2) : item.written ? `${item.written} (مكتوب)` : "-",
         height > 0 ? height.toFixed(2) : "-",
         isWall && length && height > 0 ? (length * height).toFixed(2) : "-"
       ];
     });
-    return [{ title: "جدول التعديلات المعمارية", headers: ["البند", "النوع", "المكان", "الطول م.ط", "الارتفاع", "م²"], rows }];
+    return [{ title: "جدول التعديلات المعمارية", headers: ["البند", "المكان", "الطول", "ارتفاع", "م²"], rows }];
   };
 
   const deleteRow = (tableIndex: number, rowIndex: number) => {
@@ -668,6 +742,12 @@ export default function ShopDrawingsHubPage() {
               ))}
             </select>
           </div>
+          <div className="text-center">
+            <GoldButton onClick={handleSave} size="md">
+              {saving ? "جاري الحفظ..." : loadingSaved ? "جاري الاسترجاع..." : "💾 حفظ الشغل"}
+            </GoldButton>
+            {savedAt && <span className="block text-[10px] text-emerald-400 mt-1">آخر حفظ: {new Date(savedAt).toLocaleString("ar-EG")}</span>}
+          </div>
           <GoldButton onClick={() => router.push("/projects")} size="md">
             إدارة المشاريع
           </GoldButton>
@@ -684,25 +764,8 @@ export default function ShopDrawingsHubPage() {
           }
         }}
       />
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-4 space-y-4">
-          {currentStepCode === "GD-ARC-00" && (
-            <ArcPanel
-              notes={notesByStep["GD-ARC-00"] || ""}
-              items={items}
-              setItems={setItems}
-              tool={tool}
-              setTool={setTool}
-              drawn={(item) => Boolean(elementOf(item))}
-              onErase={eraseItem}
-              hasScale={metersPerPx !== null}
-              height={wallHeight}
-              setHeight={setWallHeight}
-              issues={arcIssues}
-            />
-          )}
-
-          <div className="bg-[#07132a] border border-[#D4AF37]/40 rounded-2xl p-4 shadow-xl space-y-3">
+      <div className="bg-[#07132a] border border-[#D4AF37]/40 rounded-2xl p-4 shadow-xl grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
+            <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-[#243556] pb-2">
               <span className="text-xs font-mono font-bold text-[#D4AF37]">
                 المرحلة 0{state.currentStepIndex + 1} • {currentStepCode}
@@ -754,6 +817,9 @@ export default function ShopDrawingsHubPage() {
               </div>
             </div>
 
+            </div>
+
+            <div className="space-y-3">
             {state.currentStepIndex === 0 ? (
               <div className="space-y-3 pt-2 border-t border-[#243556]/80">
                 {/* 1. نموذج لوحة مرجعية (Reference Layout Style) */}
@@ -952,6 +1018,10 @@ export default function ShopDrawingsHubPage() {
               </div>
             )}
 
+            </div>
+
+            <div className="space-y-3">
+            {currentStepCode !== "GD-ARC-00" && (
             <div className="space-y-1.5 pt-2">
               <label className="block text-[11px] font-bold text-[#D4AF37]">✍️ ملاحظات خاصة لهذه اللوحة:</label>
               <textarea
@@ -961,6 +1031,7 @@ export default function ShopDrawingsHubPage() {
                 className="w-full h-20 bg-[#020B1C] border border-[#243556] rounded-xl p-2.5 text-xs text-gray-200 outline-none focus:border-[#D4AF37]"
               />
             </div>
+            )}
 
             <div className="pt-2 flex flex-col gap-2">
               {currentStepCode !== "GD-ARC-00" && (
@@ -992,7 +1063,41 @@ export default function ShopDrawingsHubPage() {
                 </button>
               )}
             </div>
+
+          <div className="bg-[#07132a] border border-[#243556] rounded-2xl p-4 shadow-xl space-y-2">
+            <h3 className="text-xs font-bold text-[#D4AF37] flex items-center gap-1.5">
+              <FileText size={14} /> الجداول الفنية المطلوبة في هذه اللوحة:
+            </h3>
+            <ul className="space-y-1.5">
+              {currentStepDef?.tablesSummary.map((t, i) => (
+                <li key={i} className="text-[11px] text-gray-300 flex items-center gap-2 bg-[#020B1C] px-3 py-2 rounded-xl border border-[#243556]/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
+                  <span>{t}</span>
+                </li>
+              ))}
+            </ul>
           </div>
+            </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-3 space-y-4 lg:max-h-[90vh] lg:overflow-y-auto">
+          {currentStepCode === "GD-ARC-00" && (
+            <ArcPanel
+              items={items}
+              setItems={setItems}
+              tool={tool}
+              setTool={setTool}
+              drawn={(item) => Boolean(elementOf(item))}
+              onErase={eraseItem}
+              hasScale={metersPerPx !== null}
+              height={wallHeight}
+              setHeight={setWallHeight}
+              issues={arcIssues}
+              thickness={thickness}
+              setThickness={setThickness}
+            />
+          )}
 
           {Boolean(currentStepState.warnings?.length) && (
             <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 text-[11px] text-amber-200 space-y-1">
@@ -1022,23 +1127,9 @@ export default function ShopDrawingsHubPage() {
               </ul>
             </div>
           )}
-
-          <div className="bg-[#07132a] border border-[#243556] rounded-2xl p-4 shadow-xl space-y-2">
-            <h3 className="text-xs font-bold text-[#D4AF37] flex items-center gap-1.5">
-              <FileText size={14} /> الجداول الفنية المطلوبة في هذه اللوحة:
-            </h3>
-            <ul className="space-y-1.5">
-              {currentStepDef?.tablesSummary.map((t, i) => (
-                <li key={i} className="text-[11px] text-gray-300 flex items-center gap-2 bg-[#020B1C] px-3 py-2 rounded-xl border border-[#243556]/60">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
-                  <span>{t}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
         </div>
 
-        <div className="lg:col-span-8 space-y-4">
+        <div className="lg:col-span-9 space-y-4">
           <ShopDrawingA3Frame
             drawingCode={currentStepCode}
             drawingTitleAr={currentStepDef?.titleAr || ""}
@@ -1060,8 +1151,9 @@ export default function ShopDrawingsHubPage() {
             drawing={currentStepCode === "GD-ARC-00" && activeKind ? { type: activeKind === "door" || activeKind === "window" ? "opening" : "wall", kind: activeKind } : null}
             onDraw={handleDraw}
             onSize={setPlanSize}
-            elements={currentStepState.elements || []}
-            underlay={underlay}
+            elements={(currentStepState.elements || []).map((e) => (e.type === "wall" ? { ...e, thickness } : e))}
+            underlay={underlay.map((e) => (e.type === "wall" ? { ...e, thickness } : e))}
+            metersPerWidth={metersPerWidth}
             highlightId={highlightId}
             approved={currentStepState.status === "approved"}
           />

@@ -117,7 +117,7 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
           <g transform={`rotate(${angle} ${a.x} ${a.y})`}>
             {asBuilt ? (
               // في اللوحات التالية: الحائط المهدوم يُمحى والجديد يظهر كحائط قائم
-              <rect {...rect} fill={demolition ? "#fff" : "#374151"} />
+              <rect {...rect} {...(demolition ? { y: a.y - t * 0.7, height: t * 1.4 } : {})} fill={demolition ? "#fff" : "#374151"} />
             ) : (
               <>
                 <rect {...rect} fill="#fff" fillOpacity={0.75} />

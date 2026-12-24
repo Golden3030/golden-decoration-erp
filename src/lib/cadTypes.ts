@@ -120,15 +120,23 @@ export async function toSizedDataUrl(src: string, maxSide = 2000): Promise<strin
   if (!blob.type.startsWith("image/")) {
     throw new Error("ملف المسقط ليس صورة (مثلاً PDF). ارفع المسقط كصورة PNG أو JPG.");
   }
-  const bitmap = await createImageBitmap(blob);
-  const ratio = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  // عنصر Image يقرأ كل صيغ الصور (ومنها SVG) ويحترم اتجاه التصوير
+  const url = URL.createObjectURL(blob);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * ratio);
-  canvas.height = Math.round(bitmap.height * ratio);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("تعذر تجهيز الصورة.");
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const ratio = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.round(image.naturalWidth * ratio);
+    canvas.height = Math.round(image.naturalHeight * ratio);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("تعذر تجهيز الصورة.");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
   return canvas.toDataURL("image/jpeg", 0.9);
 }

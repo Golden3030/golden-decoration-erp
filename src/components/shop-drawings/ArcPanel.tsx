@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { ARC_KINDS, addItem, buildGeminiPrompt, parseItems, type ArcItem, type ArcKind } from "@/lib/arcItems";
+import { ARC_KINDS, addItem, parseItems, type ArcItem, type ArcKind } from "@/lib/arcItems";
 
 interface Props {
-  notes: string;
   items: ArcItem[];
   setItems: (items: ArcItem[]) => void;
   tool: string | null; // معرف البند الجاري رسمه أو "scale"
@@ -15,6 +14,8 @@ interface Props {
   height: string;
   setHeight: (value: string) => void;
   issues: string[];
+  thickness: number;
+  setThickness: (value: number) => void;
 }
 
 const card = "bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-2";
@@ -25,15 +26,6 @@ const field = "w-full bg-[#020B1C] border border-[#243556] rounded-lg p-2 text-x
 export default function ArcPanel(p: Props) {
   const [reply, setReply] = useState("");
   const [skipped, setSkipped] = useState<string[]>([]);
-
-  const copyPrompt = async () => {
-    try {
-      await navigator.clipboard.writeText(buildGeminiPrompt(p.notes));
-      alert("تم نسخ البرومت. الصقه في Gemini مع صورة المسقط.");
-    } catch {
-      window.prompt("انسخ البرومت:", buildGeminiPrompt(p.notes));
-    }
-  };
 
   const importReply = () => {
     const result = parseItems(reply, p.items);
@@ -47,14 +39,11 @@ export default function ArcPanel(p: Props) {
 
   return (
     <div className={card}>
-      <h3 className="text-xs font-bold text-[#D4AF37]">1) البنود (الإصدار 3)</h3>
-      <p className="text-[11px] text-gray-400">انسخ البرومت التالي، والصقه في Gemini مع صورة المسقط، ثم الصق رده في الخانة التي تحته. ملاحظاتك من خانة «ملاحظات خاصة» تدخل في البرومت تلقائياً.</p>
-      <textarea readOnly value={buildGeminiPrompt(p.notes)} onFocus={(e) => e.currentTarget.select()} className={`${field} h-24`} />
-      <button type="button" className={button} onClick={copyPrompt}>نسخ برومت Gemini</button>
+      <h3 className="text-xs font-bold text-[#D4AF37]">1) البنود (الإصدار 5)</h3>
       <textarea
         value={reply}
         onChange={(e) => setReply(e.target.value)}
-        placeholder="الصق رد Gemini هنا، أو اكتب بنداً في كل سطر"
+        placeholder="اكتب بنداً في كل سطر، مثل: هدم حائط المطبخ 1.2 م"
         className={`${field} h-20`}
       />
       <div className="flex flex-wrap gap-2">
@@ -79,6 +68,11 @@ export default function ArcPanel(p: Props) {
         </button>
         <input value={p.height} onChange={(e) => p.setHeight(e.target.value)} placeholder="ارتفاع الحائط بالمتر" inputMode="decimal" className={field} />
       </div>
+
+      <label className="block text-[11px] text-gray-400">
+        سمك الحائط على الرسم (اضبطه حتى يطابق حوائط المسقط): {p.thickness}
+        <input type="range" min={4} max={30} value={p.thickness} onChange={(e) => p.setThickness(Number(e.target.value))} className="w-full accent-[#D4AF37]" />
+      </label>
 
       <h3 className="text-xs font-bold text-[#D4AF37] pt-2">3) رسم كل بند</h3>
       <p className="text-[11px] text-gray-400">اضغط «ارسم» ثم انقر البداية والنهاية على المسقط. العجلة للتكبير، السحب للتحريك، Esc للإلغاء.</p>

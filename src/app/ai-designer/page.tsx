@@ -1,6 +1,6 @@
 "use client";
 
-// Golden AI Designer: مستشار الألوان والتصميم الداخلي (بيانات المشروع، تصميم الوحدة، الخامات).
+// Golden AI Designer: مستشار الألوان والتصميم الداخلي (بيانات المشروع، تصميم الوحدة، الخامات، التقرير).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Palette, Plus, Save, Trash2 } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
@@ -10,6 +10,7 @@ import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import ProjectDataTab from "@/components/ai-designer/ProjectDataTab";
 import MaterialsTab from "@/components/ai-designer/MaterialsTab";
 import UnitDesignTab from "@/components/ai-designer/UnitDesignTab";
+import UnitReportTab from "@/components/ai-designer/UnitReportTab";
 import { Card, Swatch } from "@/components/ai-designer/fields";
 import {
   DesignApiError, createDesignProject, deleteDesignProject, getCurrentUserRole, listCustomerProjects, listCustomersForLink,
@@ -24,13 +25,12 @@ import { ERRORS, STATUS_LABELS } from "@/lib/designerLabels";
 import { resolveStyle } from "@/lib/designStyles";
 import { normalizeFloorPlan } from "@/lib/floorPlan";
 
-type TabKey = "data" | "unit" | "materials" | "comparison" | "report";
+type TabKey = "data" | "unit" | "materials" | "report";
 const TABS = [
   { key: "data" as const, label: "بيانات المشروع" },
   { key: "unit" as const, label: "تصميم الوحدة" },
   { key: "materials" as const, label: "الخامات" },
-  { key: "comparison" as const, label: "المقارنة", disabled: true },
-  { key: "report" as const, label: "التقرير", disabled: true },
+  { key: "report" as const, label: "التقرير" },
 ];
 
 const errMsg = (e: unknown) => (e instanceof DesignApiError ? e.message : ERRORS.generic);
@@ -367,6 +367,15 @@ export default function AiDesignerPage() {
         ) : (
           <Card title="الخامات">
             <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها تقدر تدير كتالوج الدهانات.</p>
+          </Card>
+        ))}
+
+      {tab === "report" &&
+        (saved ? (
+          <UnitReportTab project={saved} />
+        ) : (
+          <Card title="التقرير">
+            <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها صمّم الفراغات واعتمدها.</p>
           </Card>
         ))}
 

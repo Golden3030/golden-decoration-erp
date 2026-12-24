@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { Printer, Download } from "lucide-react";
 import GoldButton from "@/components/ui/GoldButton";
 import CadSheet from "./CadSheet";
-import CadViewer, { type CadViewerHandle } from "./CadViewer";
-import { KIND_LABELS, toSizedDataUrl, type CadElement } from "@/lib/cadTypes";
+import CadViewer from "./CadViewer";
+import { KIND_LABELS, type CadElement } from "@/lib/cadTypes";
+import { buildSheetSvg, downloadPng, printSheets, toDataUrl } from "@/lib/sheetExport";
 
 interface TableDef {
   title: string;
@@ -37,6 +38,7 @@ interface Props {
   underlay?: CadElement[];
   highlightId?: string | null;
   approved?: boolean;
+  metersPerWidth?: number | null;
   drawing?: { type: "wall" | "opening"; kind: string } | null;
   onDraw?: (points: CadElement["points"]) => void;
   onSize?: (size: { w: number; h: number }) => void;
@@ -87,42 +89,93 @@ export default function ShopDrawingA3Frame({
   underlay = [],
   highlightId,
   approved = false,
+  metersPerWidth,
   drawing,
   onDraw,
   onSize
 }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
 
-  const viewerRef = useRef<CadViewerHandle>(null);
   const kinds = Array.from(new Set(elements.filter((e) => KIND_LABELS[e.kind]).map((e) => e.kind)));
+  const [planSize, setPlanSize] = useState<{ w: number; h: number } | null>(null);
+  const [variant, setVariant] = useState("modified");
+  const [exporting, setExporting] = useState(false);
+  const sheetsRef = useRef<HTMLDivElement>(null);
+  const isArc = drawingCode === "GD-ARC-00";
 
-  // تصدير SVG متجهي (الصورة مضمنة داخله) قابل للفتح في برامج التصميم
-  const handleExportSvg = async () => {
-    const node = viewerRef.current?.getSvg();
-    if (!node || !imageSrc) return;
-    try {
+  // النهائي: الهدم يُمحى أولاً، ثم الحوائط الجديدة، ثم الفتحات
+  const order = (e: CadElement) => (e.type === "opening" ? 2 : e.kind === "new" ? 1 : 0);
+  const finalPlan = elements.filter((e) => e.type === "wall" || e.type === "opening").sort((a, b) => order(a) - order(b));
+
+  const VARIANTS = [
+    { key: "original", title: "المسقط الأساسي (كما استلم من العميل)", suffix: "01-الأساسي" },
+    { key: "modified", title: isArc ? "مسقط التعديل المعماري (هدم وبناء)" : drawingTitleAr, suffix: "02-المعدل" },
+    { key: "final", title: "المسقط المعماري النهائي بعد التعديل", suffix: "03-النهائي" }
+  ];
+
+  const buildSheets = async () => {
+    if (!imageSrc || !planSize) throw new Error("انتظر تحميل المسقط أولاً.");
+    const picked = !isArc ? [VARIANTS[1]] : variant === "all" ? VARIANTS : VARIANTS.filter((v) => v.key === variant);
+    const plan = await toDataUrl(imageSrc);
+    const logo = await toDataUrl("/logo.png").catch(() => null);
+    const legend = [
+      { kind: "demolition", label: "حوائط مطلوب هدمها", color: "#dc2626", dashed: true },
+      { kind: "new", label: "حوائط جديدة", color: "#15803d" },
+      { kind: "door", label: "أبواب مستحدثة / معدلة", color: "#c026d3" },
+      { kind: "window", label: "شبابيك مستحدثة / معدلة", color: "#c026d3" }
+    ];
+    return picked.map((v) => {
+      const node = sheetsRef.current?.querySelector(`[data-variant="${v.key}"] svg`);
+      if (!node) throw new Error("تعذر تجهيز الرسم.");
       const svg = node.cloneNode(true) as SVGSVGElement;
-      svg.removeAttribute("class");
-      const [, , w, h] = (svg.getAttribute("viewBox") || "").split(" ");
-      svg.setAttribute("width", w);
-      svg.setAttribute("height", h);
-      if (!imageSrc.startsWith("data:")) {
-        svg.querySelector("image")?.setAttribute("href", await toSizedDataUrl(imageSrc, 4000));
-      }
-      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${drawingCode}-${projectName || "project"}.svg`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (err) {
-      console.error(err);
-      alert("تعذر تصدير ملف SVG.");
-    }
+      svg.querySelector("image")?.setAttribute("href", plan);
+      const table = v.key === "modified" ? tables[0] : undefined;
+      const area = (kind: string) =>
+        (table?.rows || []).filter((r) => String(r[0]).includes(kind)).reduce((sum, r) => sum + (Number(r[4]) || 0), 0);
+      const totals = [["هدم", "إجمالي الهدم"], ["بناء", "إجمالي البناء"]]
+        .filter(([kind]) => isArc && area(kind) > 0)
+        .map(([kind, label]) => `${label}: ${area(kind).toFixed(2)} م²`);
+      return {
+        suffix: v.suffix,
+        svg: buildSheetSvg({
+          planSvg: new XMLSerializer().serializeToString(svg),
+          logo,
+          heading: v.title,
+          drawingNo: isArc ? `${drawingCode} / ${v.suffix.slice(0, 2)}` : drawingCode,
+          info: [
+            ["المشروع", titleBlockProject || projectName],
+            ["المالك", titleBlockOwner || clientName],
+            ["الوحدة", [titleBlockBlock, titleBlockModel, unitCode].filter(Boolean).join(" / ")],
+            ["المساحة", unitArea ? `${unitArea} م²` : "-"],
+            ["المكونات", unitComponents || "-"],
+            ["التاريخ", new Date().toLocaleDateString("en-GB")],
+            ["المراجعة", revision]
+          ],
+          table,
+          totals,
+          legend: v.key === "modified" ? legend.filter((l) => !isArc || elements.some((e) => e.kind === l.kind)) : [],
+          scaleBar: metersPerWidth || undefined,
+          planW: planSize.w,
+          planH: planSize.h,
+          approved
+        })
+      };
+    });
   };
 
-  const handlePrint = () => {
-    window.print();
+  const runExport = async (format: "png" | "pdf") => {
+    setExporting(true);
+    try {
+      const sheets = await buildSheets();
+      const name = `${drawingCode}-${projectName || "project"}`;
+      if (format === "pdf") printSheets(sheets.map((s) => s.svg), name);
+      else for (const sheet of sheets) await downloadPng(sheet.svg, isArc ? `${name}-${sheet.suffix}` : name);
+    } catch (err: any) {
+      console.error(err);
+      alert(`تعذر التصدير: ${err.message}`);
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -228,42 +281,63 @@ export default function ShopDrawingA3Frame({
         </div>
 
         <div className="flex items-center gap-2">
-          {imageSrc && (
-            <button
-              type="button"
-              onClick={handleExportSvg}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#243556] text-gray-300 hover:text-[#D4AF37] hover:border-[#D4AF37]/50 text-xs font-bold transition-all cursor-pointer"
+          {isArc && (
+            <select
+              value={variant}
+              onChange={(e) => setVariant(e.target.value)}
+              className="h-9 bg-[#07132a] border border-[#243556] rounded-xl px-2 text-xs text-gray-200"
             >
-              <Download size={14} /> تنزيل SVG
-            </button>
+              <option value="original">1) الأساسي</option>
+              <option value="modified">2) المعدل</option>
+              <option value="final">3) النهائي</option>
+              <option value="all">اللوحات الثلاثة</option>
+            </select>
           )}
-          <GoldButton onClick={handlePrint} size="md">
-            <Printer size={15} /> طباعة / تصدير PDF (A3)
+          <button
+            type="button"
+            disabled={!imageSrc || exporting}
+            onClick={() => runExport("png")}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#243556] text-gray-200 hover:text-[#D4AF37] text-xs font-bold cursor-pointer disabled:opacity-50"
+          >
+            <Download size={14} /> {exporting ? "جاري التجهيز..." : "صورة عالية الجودة"}
+          </button>
+          <GoldButton onClick={() => runExport("pdf")} size="md">
+            <Printer size={14} /> PDF / طباعة A3
           </GoldButton>
         </div>
       </div>
 
       {/* لوحة A3 الهندسية الحية */}
+      {imageSrc && planSize && (
+        <div ref={sheetsRef} className="hidden">
+          <div data-variant="original"><CadSheet imageSrc={imageSrc} width={planSize.w} height={planSize.h} elements={[]} /></div>
+          <div data-variant="modified"><CadSheet imageSrc={imageSrc} width={planSize.w} height={planSize.h} elements={elements} underlay={underlay} /></div>
+          <div data-variant="final"><CadSheet imageSrc={imageSrc} width={planSize.w} height={planSize.h} elements={[]} underlay={finalPlan} /></div>
+        </div>
+      )}
+
       <div
         ref={frameRef}
         className="a3-sheet-container w-full bg-[#07132a] border-2 border-[#D4AF37]/70 rounded-2xl p-4 md:p-6 shadow-2xl flex flex-col justify-between relative overflow-hidden"
         style={{ minHeight: "560px" }}
       >
         <div className="absolute inset-2 border border-[#D4AF37]/30 pointer-events-none rounded-xl" />
-        <div className="a3-body flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[460px] pb-3">
+        <div className="a3-body flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[68vh] min-h-[460px] pb-3">
           {/* الجانب الأيسر: المسقط المعماري */}
-          <div className="a3-plan lg:col-span-8 flex flex-col h-full gap-2">
+          <div className="a3-plan lg:col-span-7 flex flex-col h-full gap-2">
             <div className="a3-canvas flex-1 w-full h-[460px] lg:h-full relative rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C]/90">
               {imageSrc ? (
                 <CadViewer
-                  ref={viewerRef}
                   imageSrc={imageSrc}
                   elements={elements}
                   underlay={underlay}
                   highlightId={highlightId}
                   drawing={drawing}
                   onDraw={onDraw}
-                  onSize={onSize}
+                  onSize={(size) => {
+                    setPlanSize(size);
+                    onSize?.(size);
+                  }}
                   interactive={interactiveViewer}
                 />
               ) : (
@@ -291,7 +365,7 @@ export default function ShopDrawingA3Frame({
             )}
           </div>
 
-          <div className="a3-side lg:col-span-4 flex flex-col gap-3 overflow-y-auto max-h-[520px] pr-1">
+          <div className="a3-side lg:col-span-5 flex flex-col gap-3 overflow-y-auto max-h-[75vh] pr-1">
             <div className="bg-[#020B1C] border border-[#D4AF37]/40 rounded-xl p-3 flex items-center justify-between">
               <div>
                 <h4 className="text-xs font-black text-[#D4AF37] tracking-wider">GOLDEN DECORATION</h4>
@@ -311,18 +385,15 @@ export default function ShopDrawingA3Frame({
                     <table className="w-full text-right border-collapse">
                       <thead>
                         <tr className="border-b border-[#243556] text-gray-400 font-bold">
+                          {onDeleteRow && <th className="print:hidden w-4" />}
                           {table.headers.map((h, hIdx) => (
-                            <th key={hIdx} className="py-1 px-1.5">{h}</th>
+                            <th key={hIdx} className="py-1 px-0.5">{h}</th>
                           ))}
-                          {onDeleteRow && <th className="print:hidden w-5" />}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#1f2d4d]/60">
                         {table.rows.map((row, rIdx) => (
                           <tr key={rIdx} className="hover:bg-[#07132a] text-gray-300">
-                            {row.map((cell, cIdx) => (
-                              <td key={cIdx} className="py-1 px-1.5 font-medium">{cell}</td>
-                            ))}
                             {onDeleteRow && (
                               <td className="print:hidden">
                                 <button
@@ -335,6 +406,9 @@ export default function ShopDrawingA3Frame({
                                 </button>
                               </td>
                             )}
+                            {row.map((cell, cIdx) => (
+                              <td key={cIdx} className="py-1 px-0.5 font-medium">{cell}</td>
+                            ))}
                           </tr>
                         ))}
                       </tbody>
