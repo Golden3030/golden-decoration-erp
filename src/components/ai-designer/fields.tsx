@@ -31,7 +31,7 @@ export function Field({ label, error, children, wide }: { label: string; error?:
 }
 
 export function TextInput(props: {
-  value: string; onChange: (v: string) => void; placeholder?: string; inputMode?: "text" | "numeric" | "decimal" | "tel"; dir?: "rtl" | "ltr"; maxLength?: number;
+  value: string; onChange: (v: string) => void; placeholder?: string; inputMode?: "text" | "numeric" | "decimal" | "tel"; dir?: "rtl" | "ltr"; maxLength?: number; className?: string;
 }) {
   return (
     <input
@@ -42,7 +42,7 @@ export function TextInput(props: {
       inputMode={props.inputMode}
       dir={props.dir}
       maxLength={props.maxLength}
-      className={INPUT_CLASS}
+      className={INPUT_CLASS + (props.className ? " " + props.className : "")}
     />
   );
 }

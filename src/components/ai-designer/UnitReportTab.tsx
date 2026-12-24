@@ -1,6 +1,7 @@
 "use client";
 
 // تبويب «التقرير»: تقرير الوحدة بالفراغات المعتمدة، ويتطبع أو يتحفظ PDF من المتصفح (A4).
+import LoadingScreen from "@/components/ai-designer/LoadingScreen";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer } from "lucide-react";
@@ -173,7 +174,7 @@ export default function UnitReportTab({ project }: { project: DesignProjectRow }
     return () => { cancelled = true; };
   }, [project.id]);
 
-  if (spaces === null) return <p className="text-xs text-gray-400 p-4">جاري التحميل...</p>;
+  if (spaces === null) return <LoadingScreen label="جاري تجهيز التقرير..." />;
   if (error) return <p className="text-xs font-bold text-rose-400 p-4">{error}</p>;
 
   const report = buildUnitReport(project, spaces);

@@ -1,6 +1,7 @@
 "use client";
 
 // تبويب «تصميم الوحدة»: كل فراغ بحالته، وتفتحه فتلاقي بياناته وألوانه والبرومت ونتيجة Gemini والاعتماد وطباعة اللوحة.
+import LoadingScreen from "@/components/ai-designer/LoadingScreen";
 import { useEffect, useRef, useState } from "react";
 import { Copy, Plus, Printer, Trash2, Upload, X } from "lucide-react";
 import GoldButton from "@/components/ui/GoldButton";
@@ -26,7 +27,7 @@ import {
   type ImageRef, type SpaceBrief, type SpaceForm, type SpaceFormErrors, type SpaceRow,
 } from "@/lib/spaceBrief";
 import {
-  UNIT_STATUS_LABELS, approvalBlockers, buildUnitBoard, buildUnitPrompt, isWet, readUnitDesign, spaceType, suggestFromWall, unitStatus, withApprovalRule,
+  UNIT_STATUS_LABELS, approvalBlockers, buildUnitBoard, clientNeeds, buildUnitPrompt, isWet, readUnitDesign, spaceType, suggestFromWall, unitStatus, withApprovalRule,
   type PromptMode, type UnitDesign,
 } from "@/lib/unitDesign";
 
@@ -138,7 +139,7 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
     } catch (e) { setError(errMsg(e)); return null; } finally { setBusy(false); }
   }
 
-  if (spaces === null) return <p className="text-xs text-gray-400 p-4">جاري التحميل...</p>;
+  if (spaces === null) return <LoadingScreen label="جاري تحميل تصميم الوحدة..." />;
 
   const patch = (p: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...p } : d));
   const setDesign = (p: Partial<UnitDesign>) => setDraft((d) => (d ? { ...d, design: { ...d.design, ...p } } : d));
@@ -149,6 +150,7 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
     design: { ...draft.design, brief: { ...draft.design.brief, light_kelvin: parseNumberInput(draft.kelvin).value } },
     sitePhotos: draft.photos,
     styleNameAr: resolveStyle(project.style_key).labelAr,
+    client: clientNeeds(project),
   };
   const result = input ? buildUnitPrompt(input, mode) : null;
   const blockers = draft ? approvalBlockers(draft.design, draft.type, draft.photos.length) : [];

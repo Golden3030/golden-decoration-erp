@@ -52,10 +52,10 @@ export default function ProjectDataTab({
     <div className="space-y-4">
       <Card title="بيانات المشروع" hint="الاسم مطلوب. باقي الحقول اختيارية ويمكن استكمالها لاحقاً.">
         <div className="grid grid-cols-2 gap-3">
-          <Field label="اسم المشروع *" error={errors.title} wide>
+          <Field label="اسم المشروع *" error={errors.title}>
             <TextInput value={form.title} onChange={(v) => onChange({ title: v })} placeholder="مثال: شقة التجمع الخامس" />
           </Field>
-          <Field label="ربط بعميل مسجل (اختياري)" error={customersError ?? undefined} wide>
+          <Field label="ربط بعميل مسجل (اختياري)" error={customersError ?? undefined}>
             <select value={form.customerId} onChange={(e) => onCustomerChange(e.target.value)} className={INPUT_CLASS + " cursor-pointer"}>
               <option value="">بدون ربط (عميل محتمل)</option>
               {customers.map((c) => (
@@ -82,7 +82,7 @@ export default function ProjectDataTab({
             <TextInput value={form.clientName} onChange={(v) => onChange({ clientName: v })} />
           </Field>
           <Field label="رقم الهاتف" error={errors.clientPhone}>
-            <TextInput value={form.clientPhone} onChange={(v) => onChange({ clientPhone: v })} inputMode="tel" dir="ltr" />
+            <TextInput value={form.clientPhone} onChange={(v) => onChange({ clientPhone: v })} inputMode="tel" dir="ltr" className="text-center" />
           </Field>
           <Field label="نوع الوحدة" error={errors.unitType}>
             <SelectInput value={form.unitType} onChange={(v) => onChange({ unitType: v })} options={toOptions(UNIT_TYPE_LABELS)} />
@@ -96,24 +96,24 @@ export default function ProjectDataTab({
           <Field label="ارتفاع السقف (م)" error={errors.ceilingHeightM}>
             <NumberInput value={form.ceilingHeightM} onChange={(v) => onChange({ ceilingHeightM: v })} allowDecimals placeholder="3.2" />
           </Field>
+          <Field label="عدد الريسبشن" error={errors.receptionsCount}>
+            <NumberInput value={form.receptionsCount} onChange={(v) => onChange({ receptionsCount: v })} />
+          </Field>
           <Field label="عدد الغرف" error={errors.roomsCount}>
             <NumberInput value={form.roomsCount} onChange={(v) => onChange({ roomsCount: v })} />
-          </Field>
-          <Field label="عدد الحمامات" error={errors.bathroomsCount}>
-            <NumberInput value={form.bathroomsCount} onChange={(v) => onChange({ bathroomsCount: v })} />
           </Field>
           <Field label="عدد المطابخ" error={errors.kitchensCount}>
             <NumberInput value={form.kitchensCount} onChange={(v) => onChange({ kitchensCount: v })} />
           </Field>
-          <Field label="عدد الريسبشن" error={errors.receptionsCount}>
-            <NumberInput value={form.receptionsCount} onChange={(v) => onChange({ receptionsCount: v })} />
+          <Field label="عدد الحمامات" error={errors.bathroomsCount}>
+            <NumberInput value={form.bathroomsCount} onChange={(v) => onChange({ bathroomsCount: v })} />
           </Field>
         </div>
       </Card>
 
       <FloorPlanCard projectId={designProjectId} ensureProject={ensureProject} plan={floorPlan} form={form} onPlanChange={onPlanChange} onChange={onChange} />
 
-      <Card title="الإضاءة" hint="بتأثر على درجة إضاءة الحوائط: الغرفة الخافتة محتاجة ألوان أفتح.">
+      <Card title="الإضاءة" hint="بتتكتب في برومت كل فراغ.">
         <div className="grid grid-cols-2 gap-3">
           <Field label="اتجاه الشقة" error={errors.unitOrientation}>
             <SelectInput value={form.unitOrientation} onChange={(v) => onChange({ unitOrientation: v })} options={ORIENTATIONS} />
@@ -131,7 +131,7 @@ export default function ProjectDataTab({
             <ToggleSwitch
               checked={form.needsSpaciousFeel}
               onChange={(v) => onChange({ needsSpaciousFeel: v })}
-              label="الغرف محتاجة معالجة لونية لزيادة الإحساس بالاتساع"
+              label="استخدام ألوان تعطي إحساساً بمساحة أوسع"
             />
           </div>
         </div>
@@ -159,10 +159,10 @@ export default function ProjectDataTab({
             error={errors.favoriteColors}
           />
           <div className="col-span-2">
-            <ToggleSwitch checked={form.keepFurniture} onChange={(v) => onChange({ keepFurniture: v })} label="العميل عايز يحتفظ بقطع أثاث موجودة" />
+            <ToggleSwitch checked={form.keepFurniture} onChange={(v) => onChange({ keepFurniture: v })} label="الاحتفاظ بأثاث العميل الحالي" />
           </div>
           {form.keepFurniture && (
-            <Field label="القطع اللي هيحتفظ بيها" error={errors.keepFurnitureNotes} wide>
+            <Field label="قطع الأثاث المطلوب الاحتفاظ بها" error={errors.keepFurnitureNotes} wide>
               <textarea
                 value={form.keepFurnitureNotes}
                 onChange={(e) => onChange({ keepFurnitureNotes: e.target.value })}

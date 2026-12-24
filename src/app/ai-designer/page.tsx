@@ -1,6 +1,7 @@
 "use client";
 
 // Golden AI Designer: مستشار الألوان والتصميم الداخلي (بيانات المشروع، تصميم الوحدة، الخامات، التقرير).
+import LoadingScreen from "@/components/ai-designer/LoadingScreen";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Palette, Plus, Save, Trash2 } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
@@ -231,7 +232,7 @@ export default function AiDesignerPage() {
     </main>
   );
 
-  if (booting) return shell(<p className="text-xs text-gray-400">جاري التحميل...</p>);
+  if (booting) return shell(<LoadingScreen label="جاري تحميل Golden AI Designer..." />);
 
   if (!me || !canUseDesigner(me.role)) {
     return shell(

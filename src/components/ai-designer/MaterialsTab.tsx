@@ -2,6 +2,7 @@
 
 // تبويب «الخامات» (دهانات): استيراد وإدارة كتالوج دهانات الشركة (الإدارة) وعرضه. اختيار الألوان في «تصميم الوحدة».
 // كل لون معروض سجل فعلي من الكتالوج، ومفيش أي دهان مخترع.
+import LoadingScreen from "@/components/ai-designer/LoadingScreen";
 import { useEffect, useMemo, useState } from "react";
 import GoldButton from "@/components/ui/GoldButton";
 import { Card, INPUT_CLASS, Swatch } from "./fields";
@@ -126,7 +127,7 @@ export default function MaterialsTab({ canManage }: Props) {
       .slice(0, 50);
   }, [catalog, query]);
 
-  if (catalog === null) return <p className="text-xs text-gray-400 p-4">جاري التحميل...</p>;
+  if (catalog === null) return <LoadingScreen label="جاري تحميل كتالوج الخامات..." />;
 
   return (
     <div className="space-y-4">

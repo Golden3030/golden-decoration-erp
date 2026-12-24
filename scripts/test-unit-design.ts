@@ -1,5 +1,5 @@
 // اختبار «تصميم الوحدة». التشغيل: npx tsx scripts/test-unit-design.ts (القيم المتوقعة محسوبة بالإيد)
-import { approvalBlockers, buildBoardCards, buildUnitBoard, buildUnitPrompt, readUnitDesign, suggestFromWall, unitStatus, withApprovalRule } from "../src/lib/unitDesign";
+import { clientNeeds, approvalBlockers, buildBoardCards, buildUnitBoard, buildUnitPrompt, readUnitDesign, suggestFromWall, unitStatus, withApprovalRule } from "../src/lib/unitDesign";
 import { defaultBrief } from "../src/lib/spaceBrief";
 
 let fails = 0;
@@ -56,6 +56,11 @@ eq("render only has no template", p.attachments.some((a) => a.path === "/design-
 const cards = buildBoardCards("bathroom", { ...design, fixtures: "أسود مطفي", furniture: "قاعدة معلقة", wood: "بلوط" });
 eq("bathroom cards from entered data only", cards.map((c) => c.title.split(" - ")[0]), ["Porcelain Walls", "Wall Paint", "Porcelain Floor", "Fixtures", "Feature Wall", "Sanitary Ware", "Wood Paneling"]);
 eq("approval blockers", [approvalBlockers({ ...design, wall: null }, "living", 0), approvalBlockers({ ...design, wall: null }, "bathroom", 1), approvalBlockers(design, "living", 1)], [["صورة موقع", "لون دهان الحوائط"], [], []]);
+
+const needs = clientNeeds({ needs_spacious_feel: true, keep_furniture: true, keep_furniture_notes: " سفرة " });
+const withNeeds = buildUnitPrompt({ space: { ...space, type: "living" }, design, sitePhotos: [], styleNameAr: null, client: needs }).prompt;
+eq("client needs reach the prompt", [needs.keptFurniture, withNeeds.includes("بمساحة أوسع"), withNeeds.includes(": سفرة")], ["سفرة", true, true]);
+eq("unchecked needs add nothing", clientNeeds({ keep_furniture: false, keep_furniture_notes: "x" }), { spacious: false, keptFurniture: null, naturalLight: null });
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

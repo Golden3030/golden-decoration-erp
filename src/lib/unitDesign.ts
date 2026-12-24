@@ -5,7 +5,7 @@ import { normalizeFavoritePaints, type FavoritePaint } from "./favoritePaints";
 import { asRoomType, ROOM_TYPE_LABELS, type RoomType } from "./floorPlan";
 import { formatDimensions, type PromptAttachment } from "./renderPrompt";
 import type { BoardData, BoardRow } from "./boardData";
-import { SPACE_LABELS } from "./designerLabels";
+import { LIGHT_LEVEL_LABELS, SPACE_LABELS } from "./designerLabels";
 import {
   defaultBrief, normalizeBriefs, normalizeImageRef, normalizeRenders,
   type ImageRef, type SpaceBrief, type SpaceRow,
@@ -109,6 +109,17 @@ export interface UnitInput {
   design: UnitDesign;
   sitePhotos: ImageRef[];
   styleNameAr: string | null;
+  client?: ClientNeeds;
+}
+
+// احتياجات العميل من «بيانات المشروع» اللي لازم توصل لبرومت كل فراغ
+export interface ClientNeeds { spacious: boolean; keptFurniture: string | null; naturalLight: string | null }
+export function clientNeeds(p: { needs_spacious_feel?: boolean; keep_furniture?: boolean; keep_furniture_notes?: string | null; light_level?: string | null }): ClientNeeds {
+  return {
+    spacious: !!p.needs_spacious_feel,
+    keptFurniture: p.keep_furniture ? p.keep_furniture_notes?.trim() || "قطع أثاث موجودة" : null,
+    naturalLight: p.light_level ? (LIGHT_LEVEL_LABELS as Record<string, string>)[p.light_level] ?? null : null,
+  };
 }
 
 const dash = "غير محدد";
@@ -147,7 +158,7 @@ export function buildBoardCards(type: RoomType, d: UnitDesign): BoardCard[] {
   return cards.slice(0, 8);
 }
 
-export function buildUnitPrompt({ space, design, sitePhotos, styleNameAr }: UnitInput, mode: PromptMode = "render_only") {
+export function buildUnitPrompt({ space, design, sitePhotos, styleNameAr, client }: UnitInput, mode: PromptMode = "render_only") {
   const { brief } = design;
   const wet = isWet(space.type);
   const warnings: string[] = [];
@@ -205,6 +216,9 @@ export function buildUnitPrompt({ space, design, sitePhotos, styleNameAr }: Unit
   lines.push(`- وحدة التلفزيون: ${tv}`, `- درجة الإضاءة: ${kelvin}`);
   lines.push(`- ${wet ? "الأطقم الصحية" : "الأثاث"}: ${design.furniture.trim() || dash}`);
   if (brief.extra_notes.trim()) lines.push(`- ملاحظات إضافية: ${brief.extra_notes.trim()}`);
+  if (client?.naturalLight) lines.push(`- الإضاءة الطبيعية: ${client.naturalLight}`);
+  if (client?.spacious) lines.push("- استخدم معالجة لونية وإضاءة تعطي إحساساً بمساحة أوسع.");
+  if (client?.keptFurniture) lines.push(`- أثاث العميل المطلوب الاحتفاظ به (يظهر في التصميم لو مناسب للفراغ): ${client.keptFurniture}`);
   let templateN = 0, logoN = 0;
   if (mode === "full_board") {
     templateN = attachments.length + 1;
