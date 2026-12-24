@@ -8,7 +8,7 @@ import type { SpaceRow } from "./spaceBrief";
 import { buildUnitBoard, readUnitDesign, spaceType, unitStatus } from "./unitDesign";
 
 export interface ReportSpace {
-  id: string; name: string; typeLabel: string; dims: string | null; imagePath: string;
+  id: string; name: string; typeLabel: string; dims: string | null; imagePath: string; board: boolean; // لوحة كاملة من Gemini بتاخد صفحة لوحدها
   rows: BoardRow[]; notes: string; kelvin: number | null;
 }
 export interface ReportColor { code: string; name: string; hex: string; usedIn: string[] }
@@ -36,7 +36,7 @@ export function buildUnitReport(project: DesignProjectRow, rows: SpaceRow[]): Un
     });
     spaces.push({
       id: row.id, name: row.name, typeLabel: ROOM_TYPE_LABELS[type], dims: formatDimensions(row.length_m, row.width_m),
-      imagePath: design.result.image.path, rows: board.rows, notes: design.brief.extra_notes.trim(), kelvin: design.brief.light_kelvin,
+      imagePath: design.result.image.path, board: design.result.board, rows: board.rows, notes: design.brief.extra_notes.trim(), kelvin: design.brief.light_kelvin,
     });
     for (const p of [design.wall, design.ceiling, design.doors, design.feature, design.accents]) {
       if (!p) continue;

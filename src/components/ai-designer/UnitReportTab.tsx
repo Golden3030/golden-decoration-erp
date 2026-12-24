@@ -66,7 +66,7 @@ export function ReportBody({ report, date }: { report: UnitReport; date: string 
           <p className="text-lg text-[#D4AF37] font-bold">{info("المشروع")}</p>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={designImageUrl(report.spaces[0].imagePath)} alt="غلاف التقرير" className="w-full h-[120mm] object-cover border-y-4 border-[#D4AF37]" />
+        <img src={designImageUrl((report.spaces.find((x) => !x.board) ?? report.spaces[0]).imagePath)} alt="غلاف التقرير" className="w-full h-[120mm] object-cover object-center border-y-4 border-[#D4AF37]" />
         <div className="flex-1 flex items-end justify-between gap-4 px-8 py-8 text-xs">
           <div><p className="text-white/60">مقدم إلى</p><p className="text-base font-black">{info("العميل") ?? "العميل"}</p></div>
           <div className="text-left"><p className="text-white/60">تاريخ الإصدار</p><p className="text-base font-black">{date}</p></div>
@@ -111,10 +111,16 @@ export function ReportBody({ report, date }: { report: UnitReport; date: string 
         </Page>
       )}
 
-      {report.spaces.map((s) => (
+      {report.spaces.flatMap((s) => [
+        s.board && (
+          <section key={s.id + "-board"} className="report-page flex items-center justify-center bg-white">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={designImageUrl(s.imagePath)} alt={`لوحة ${s.name}`} className="w-full max-h-[292mm] object-contain" />
+          </section>
+        ),
         <Page key={s.id} title={s.name} sub={[s.typeLabel, s.dims, s.kelvin === null ? null : `إضاءة ${s.kelvin}K`].filter(Boolean).join(" · ")}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={designImageUrl(s.imagePath)} alt={`تصور ${s.name}`} className="w-full h-[88mm] object-contain bg-[#f7f4ee] rounded-xl" />
+          {!s.board && <img src={designImageUrl(s.imagePath)} alt={`تصور ${s.name}`} className="w-full h-[88mm] object-contain bg-[#f7f4ee] rounded-xl" />}
           <Heading>الخامات والألوان المعتمدة</Heading>
           <table className="w-full text-xs">
             <tbody>
@@ -136,8 +142,8 @@ export function ReportBody({ report, date }: { report: UnitReport; date: string 
             </tbody>
           </table>
           {s.notes && <p className="text-xs rounded-xl bg-[#f7f4ee] p-3"><b>ملاحظات التنفيذ:</b> {s.notes}</p>}
-        </Page>
-      ))}
+        </Page>,
+      ])}
 
       <Page title="الاعتماد" sub={report.approvalText}>
         <ul className="list-disc pr-4 space-y-2 text-xs">

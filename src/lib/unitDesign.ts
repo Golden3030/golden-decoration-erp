@@ -21,7 +21,9 @@ export interface UnitDesign {
   accents: FavoritePaint | null; // الأثاث والستائر والإكسسوارات
   reference: ImageRef | null; // تصميم مرجعي مطلوب عمل مثله
   wallTile: { color: string; size: string; image: ImageRef | null }; // سيراميك حوائط المطبخ والحمام
-  furniture: string;
+  furniture: string; // الأثاث، أو الأطقم الصحية في المطبخ والحمام
+  fixtures: string; // الخلاطات والإكسسوارات
+  wood: string; // التجليد الخشبي
   result: { image: ImageRef; board: boolean } | null;
   approved_at: string | null;
 }
@@ -35,7 +37,7 @@ const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, u
 const paint = (v: unknown) => normalizeFavoritePaints([v])[0] ?? null;
 
 const emptyDesign = (brief: SpaceBrief): UnitDesign => ({
-  brief, wall: null, ceiling: null, doors: null, feature: null, accents: null, reference: null, wallTile: { color: "", size: "", image: null }, furniture: "", result: null, approved_at: null,
+  brief, wall: null, ceiling: null, doors: null, feature: null, accents: null, reference: null, wallTile: { color: "", size: "", image: null }, furniture: "", fixtures: "", wood: "", result: null, approved_at: null,
 });
 
 // بداية التصميم من البيانات القديمة: أول نموذج اتكتب فيه حاجة، وأول صورة نتيجة (المؤكدة الأول)
@@ -67,7 +69,7 @@ export function readUnitDesign(row: Pick<SpaceRow, "briefs" | "renders"> & { uni
     wall: paint(r.wall), ceiling: paint(r.ceiling), doors: paint(r.doors),
     feature: paint(r.feature), accents: paint(r.accents), reference: normalizeImageRef(r.reference),
     wallTile: { color: text(tile.color, 100), size: text(tile.size, 100), image: normalizeImageRef(tile.image) },
-    furniture: text(r.furniture),
+    furniture: text(r.furniture), fixtures: text(r.fixtures), wood: text(r.wood),
     result: image ? { image, board: res.board === true } : null,
     approved_at: image ? text(r.approved_at, 40) || null : null,
   };
@@ -111,6 +113,40 @@ export interface UnitInput {
 
 const dash = "غير محدد";
 
+// أرقام وهوية الشركة في رأس اللوحة (زي اللوحة المرجعية)
+export const BOARD_PHONES = "01065282534 | 01508666792";
+export const BOARD_TEMPLATE_PATH = "/design-board-template.jpg";
+export const BOARD_LOGO_PATH = "/logo.png";
+
+export interface BoardCard { title: string; lines: string[] }
+
+// بطاقات «تفاصيل التصميم» من البيانات المدخلة بس: البند الفاضي مابيظهرش، ومفيش ماركة أو كود بيتألف
+export function buildBoardCards(type: RoomType, d: UnitDesign): BoardCard[] {
+  const { brief } = d;
+  const wet = isWet(type);
+  const cards: BoardCard[] = [];
+  const card = (title: string, ...lines: (string | null | undefined | false)[]) => {
+    const l = lines.filter((x): x is string => !!x && !!x.trim()).map((x) => x.trim());
+    if (l.length) cards.push({ title, lines: l });
+  };
+  const paintLines = (p: FavoritePaint | null) => (p ? [`${p.brand} - ${p.color_name}`, `الكود: ${p.color_code}`] : []);
+  const floorTitle = wet ? "Porcelain Floor - أرضيات" : "Flooring - الأرضيات";
+
+  if (wet) card("Porcelain Walls - سيراميك الحوائط", d.wallTile.color, d.wallTile.size && `المقاس: ${d.wallTile.size}`);
+  card("Wall Paint - دهان الحوائط", ...paintLines(d.wall));
+  card(floorTitle, [SPACE_LABELS.floorMaterial[brief.floor.material], brief.floor.color].filter(Boolean).join(" - "), [brief.floor.size && `المقاس: ${brief.floor.size}`, SPACE_LABELS.floorFinish[brief.floor.finish]].filter(Boolean).join(" - "));
+  if (wet) card("Fixtures - الخلاطات والإكسسوارات", d.fixtures);
+  card("Feature Wall - حائط التمييز", ...paintLines(d.feature), brief.panels && "بانوهات");
+  card(wet ? "Sanitary Ware - الأطقم الصحية" : "Furniture - الأثاث", d.furniture, !wet && d.accents ? `اللون: ${d.accents.color_name}` : null);
+  card("Wood Paneling - التجليد الخشبي", d.wood);
+  if (!wet) card("Ceiling - السقف", SPACE_LABELS.ceilingType[brief.ceiling.type], brief.ceiling.note);
+  if (brief.tv_unit.enabled) card("TV Unit - وحدة التلفزيون", brief.tv_unit.note || "تصميم مودرن");
+  if (!wet) card("Fixtures - الإكسسوارات", d.fixtures);
+  if (brief.hidden_door) card("Doors - الأبواب", "باب مخفي متناسق مع الحائط");
+  else card("Doors - الأبواب", ...paintLines(d.doors));
+  return cards.slice(0, 8);
+}
+
 export function buildUnitPrompt({ space, design, sitePhotos, styleNameAr }: UnitInput, mode: PromptMode = "render_only") {
   const { brief } = design;
   const wet = isWet(space.type);
@@ -135,7 +171,7 @@ export function buildUnitPrompt({ space, design, sitePhotos, styleNameAr }: Unit
   if (!design.wall) warnings.push("لسه ماخترتش لون الحوائط من الكتالوج.");
   const dims = formatDimensions(space.lengthM, space.widthM);
   if (!dims) warnings.push("مقاسات الفراغ ناقصة.");
-  if (mode === "full_board") warnings.push("موديلات الصور كتير بتكتب العربي غلط. لو النص طلع مشوّه استخدم «صورة واقعية فقط».");
+  if (mode === "full_board") warnings.push("راجع النصوص والأرقام في اللوحة قبل الاعتماد، الموديل ممكن يغلط فيها.");
 
   const s = design.wall ? suggestFromWall(design.wall.hex) : null;
   const f = brief.floor;
@@ -162,11 +198,20 @@ export function buildUnitPrompt({ space, design, sitePhotos, styleNameAr }: Unit
   lines.push(`- الأبواب والحلق: ${colorText(design.doors, s?.doors ?? null) ?? dash}`);
   if (design.feature) lines.push(`- حائط التميّز: ${colorText(design.feature, null)}`);
   if (design.accents) lines.push(`- ألوان الأثاث والستائر والإكسسوارات: ${colorText(design.accents, null)}`);
+  if (design.fixtures.trim()) lines.push(`- الخلاطات والإكسسوارات: ${design.fixtures.trim()}`);
+  if (design.wood.trim()) lines.push(`- التجليد الخشبي: ${design.wood.trim()}`);
   lines.push(`- بانوهات: ${brief.panels ? "نعم" : "لا"}`);
   lines.push(`- باب مخفي: ${brief.hidden_door ? "نعم، متناسق مع لون الحائط" : "لا، الأبواب عادية كما في التصميم الإنشائي"}`);
   lines.push(`- وحدة التلفزيون: ${tv}`, `- درجة الإضاءة: ${kelvin}`);
-  lines.push(`- ${wet ? "الأدوات والتجهيزات" : "الأثاث"}: ${design.furniture.trim() || dash}`);
+  lines.push(`- ${wet ? "الأطقم الصحية" : "الأثاث"}: ${design.furniture.trim() || dash}`);
   if (brief.extra_notes.trim()) lines.push(`- ملاحظات إضافية: ${brief.extra_notes.trim()}`);
+  let templateN = 0, logoN = 0;
+  if (mode === "full_board") {
+    templateN = attachments.length + 1;
+    add("قالب شكل اللوحة المطلوبة (للتخطيط فقط)", { path: BOARD_TEMPLATE_PATH, name: "design-board-template.jpg" });
+    logoN = attachments.length + 1;
+    add("لوجو الشركة", { path: BOARD_LOGO_PATH, name: "logo.png" });
+  }
   if (attachments.length) {
     lines.push("", "الصور المرفقة (ارفقها بالترتيب ده):", ...attachments.map((a) => `- الصورة رقم ${a.n}: ${a.label}`));
   }
@@ -181,14 +226,29 @@ export function buildUnitPrompt({ space, design, sitePhotos, styleNameAr }: Unit
   if (mode === "render_only") {
     lines.push("المخرج: صورة واقعية فقط للفراغ بدون أي نصوص أو كتابة أو شعارات على الصورة.");
   } else {
-    lines.push("المخرج: لوحة تصميم (مودبورد) بنسبة 16:9:", "- الجزء الأكبر على اليسار: الصورة الواقعية للفراغ.",
-      "- على اليمين لوحة بعنوان «تفاصيل التصميم والفرش»، فيها صف لكل عنصر (عينة صغيرة + اسم العنصر + وصفه) بالنصوص التالية كما هي بالحرف:");
-    const rows = [`دهان الحوائط: ${design.wall?.color_name ?? dash}`, `الأرضيات: ${SPACE_LABELS.floorMaterial[f.material]} ${f.color.trim()}`.trim(), `السقف والإضاءة: ${SPACE_LABELS.ceilingType[brief.ceiling.type]}`];
-    if (brief.hidden_door) rows.push("باب مخفي: متناسق مع الحائط");
-    if (brief.tv_unit.enabled) rows.push(`وحدة التلفزيون: ${brief.tv_unit.note.trim() || "تصميم مودرن"}`);
-    if (design.furniture.trim()) rows.push(`${wet ? "التجهيزات" : "الأثاث"}: ${design.furniture.trim()}`);
-    rows.forEach((row, i) => lines.push(`  ${i + 1}) ${row}`));
-    lines.push("- شريط سفلي فيه أربع خانات بالنصوص التالية كما هي بالحرف:", `  درجة الإضاءة: ${kelvin}`, `  لون الحوائط: ${design.wall?.color_name ?? dash}`, `  ستايل التصميم: ${styleNameAr ?? dash}`, `  المقاسات: ${dims ?? dash}`);
+    const cards = buildBoardCards(space.type, design);
+    const mainColors = [design.wall?.color_name, design.wallTile.color.trim(), f.color.trim(), design.accents?.color_name]
+      .filter((x, i, all): x is string => !!x && all.indexOf(x) === i).join(" - ");
+    lines.push(
+      `المخرج: لوحة تصميم طولية بنسبة 4:5 بنفس تخطيط الصورة رقم ${templateN} بالظبط.`,
+      `الصورة رقم ${templateN} قالب للشكل والتخطيط والخطوط والألوان فقط: ممنوع تنقل منها تصميم الغرفة أو خاماتها أو نصوصها.`,
+      "",
+      "ترتيب اللوحة من أعلى لأسفل:",
+      `1) شريط رأس داكن: لوجو الشركة (الصورة رقم ${logoN}) كما هو، وبجانبه GOLDEN DECORATION وتحتها ART IN EVERY SPACE، وأيقونة تليفون والأرقام: ${BOARD_PHONES}`,
+      "2) الصورة الواقعية للفراغ بعرض اللوحة، حوالي نصف ارتفاعها.",
+      "3) عنوان على شريط بيج: تفاصيل التصميم",
+      `4) شبكة من عمودين فيها ${cards.length} بطاقات، كل بطاقة: عينة صورة صغيرة للخامة + العنوان بالإنجليزي والعربي + سطور الوصف:`,
+    );
+    cards.forEach((c, i) => lines.push(`   ${i + 1}. ${c.title} | ${c.lines.join(" | ")}`));
+    lines.push(
+      "5) شريط سفلي من أربع خانات بأيقونة لكل خانة:",
+      `   درجة الإضاءة: ${kelvin}`,
+      `   الألوان الأساسية: ${mainColors || dash}`,
+      `   ستايل التصميم: ${styleNameAr ?? dash}${dims ? ` - ${dims}` : ""}`,
+      `   مناسب لـ: ${space.name}`,
+      "",
+      "اكتب النصوص العربية والإنجليزية والأرقام كما هي بالحرف. ممنوع تضيف ماركات أو أكواد أو خامات أو مقاسات غير المكتوبة هنا.",
+    );
   }
   return { prompt: lines.join("\n"), attachments, warnings };
 }
@@ -205,12 +265,14 @@ export function buildUnitBoard({ space, design, styleNameAr }: UnitInput): Board
   row("floor", "الأرضيات", [SPACE_LABELS.floorMaterial[brief.floor.material], brief.floor.color, brief.floor.size].filter(Boolean).join(" · "), null, brief.floor.image);
   row("ceiling", "السقف", [SPACE_LABELS.ceilingType[brief.ceiling.type], design.ceiling ? paintLabel(design.ceiling) : ""].filter(Boolean).join(" · "), design.ceiling?.hex ?? s?.ceiling ?? null, brief.ceiling.image);
   row("door", "الأبواب", design.doors ? paintLabel(design.doors) : s ? "درجة مقترحة" : "غير محدد", design.doors?.hex ?? s?.doors ?? null);
+  if (design.fixtures.trim()) row("fixtures", "الخلاطات والإكسسوارات", design.fixtures.trim());
+  if (design.wood.trim()) row("wood", "التجليد الخشبي", design.wood.trim());
   if (design.feature) row("feature", "حائط التميّز", paintLabel(design.feature), design.feature.hex);
   if (design.accents) row("accents", "الأثاث والستائر", paintLabel(design.accents), design.accents.hex);
   if (brief.panels) row("panels", "بانوهات", "بانوهات", design.wall?.hex ?? null);
   if (brief.tv_unit.enabled) row("tv", "وحدة التلفزيون", brief.tv_unit.note.trim() || "تصميم مودرن", null, brief.tv_unit.image);
   if (brief.hidden_door) row("hidden_door", "باب مخفي", "باب مخفي متناسق مع الحائط", design.wall?.hex ?? null);
-  row("furniture", isWet(space.type) ? "التجهيزات" : "الأثاث", design.furniture.trim());
+  row("furniture", isWet(space.type) ? "الأطقم الصحية" : "الأثاث", design.furniture.trim());
   return {
     heading: "تفاصيل التصميم",
     subtitle: space.name,

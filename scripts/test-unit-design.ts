@@ -1,5 +1,5 @@
 // اختبار «تصميم الوحدة». التشغيل: npx tsx scripts/test-unit-design.ts (القيم المتوقعة محسوبة بالإيد)
-import { approvalBlockers, buildUnitBoard, buildUnitPrompt, readUnitDesign, suggestFromWall, unitStatus, withApprovalRule } from "../src/lib/unitDesign";
+import { approvalBlockers, buildBoardCards, buildUnitBoard, buildUnitPrompt, readUnitDesign, suggestFromWall, unitStatus, withApprovalRule } from "../src/lib/unitDesign";
 import { defaultBrief } from "../src/lib/spaceBrief";
 
 let fails = 0;
@@ -47,7 +47,14 @@ eq("board rows", keys, ["paint", "tile", "floor", "ceiling", "door", "panels", "
 const ref = { ...design, reference: image, brief: { ...design.brief, paint: { ...design.brief.paint, image } } };
 const p = buildUnitPrompt({ space: { ...space, type: "living" }, design: ref, sitePhotos: [image], styleNameAr: null });
 eq("reference and paint sample attached in order", [p.attachments.map((a) => a.n), p.prompt.includes("مماثلاً للصورة رقم 2"), p.prompt.includes("(الصورة رقم 3 تمثّله)")], [[1, 2, 3], true, true]);
-eq("full board mode", [buildUnitPrompt({ space: { ...space, type: "living" }, design, sitePhotos: [], styleNameAr: null }, "full_board").prompt.includes("مودبورد"), p.prompt.includes("مودبورد")], [true, false]);
+// لوحة كاملة: صورة موقع 1، مرجع 2، عينة 3، القالب 4، اللوجو 5
+const b = buildUnitPrompt({ space: { ...space, type: "living" }, design: ref, sitePhotos: [image], styleNameAr: null }, "full_board");
+eq("template and logo attached last", b.attachments.map((a) => a.path).slice(3), ["/design-board-template.jpg", "/logo.png"]);
+eq("board layout text", ["بنفس تخطيط الصورة رقم 4", "الصورة رقم 5", "01065282534 | 01508666792", "تفاصيل التصميم"].map((x) => b.prompt.includes(x)), [true, true, true, true]);
+eq("render only has no template", p.attachments.some((a) => a.path === "/design-board-template.jpg"), false);
+// حمام: سيراميك، دهان، أرضية، خلاطات، بانوهات، أطقم، خشب، أبواب (مفيش دهان أبواب فمتظهرش) = 7
+const cards = buildBoardCards("bathroom", { ...design, fixtures: "أسود مطفي", furniture: "قاعدة معلقة", wood: "بلوط" });
+eq("bathroom cards from entered data only", cards.map((c) => c.title.split(" - ")[0]), ["Porcelain Walls", "Wall Paint", "Porcelain Floor", "Fixtures", "Feature Wall", "Sanitary Ware", "Wood Paneling"]);
 eq("approval blockers", [approvalBlockers({ ...design, wall: null }, "living", 0), approvalBlockers({ ...design, wall: null }, "bathroom", 1), approvalBlockers(design, "living", 1)], [["صورة موقع", "لون دهان الحوائط"], [], []]);
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);

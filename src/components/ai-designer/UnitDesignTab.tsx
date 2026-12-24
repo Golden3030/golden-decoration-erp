@@ -58,7 +58,7 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
   const [formErrors, setFormErrors] = useState<SpaceFormErrors>({});
   const [checked, setChecked] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [mode, setMode] = useState<PromptMode>("render_only");
+  const [mode, setMode] = useState<PromptMode>("full_board");
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
   const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
@@ -264,7 +264,9 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
                     </>
                   )}
               <Field label={`الإضاءة (كلفن ${KELVIN_MIN} إلى ${KELVIN_MAX})`} wide><NumberInput value={draft.kelvin} onChange={(kelvin) => patch({ kelvin })} placeholder="4000" /></Field>
-              <Field label={wet ? "الأدوات والتجهيزات" : "الأثاث"} wide><TextInput value={draft.design.furniture} onChange={(furniture) => setDesign({ furniture })} /></Field>
+              <Field label="الخلاطات والإكسسوارات" wide><TextInput value={draft.design.fixtures} onChange={(fixtures) => setDesign({ fixtures })} /></Field>
+              <Field label="التجليد الخشبي" wide><TextInput value={draft.design.wood} onChange={(wood) => setDesign({ wood })} /></Field>
+              <Field label={wet ? "الأطقم الصحية" : "الأثاث"} wide><TextInput value={draft.design.furniture} onChange={(furniture) => setDesign({ furniture })} /></Field>
               <Field label="ملاحظات إضافية" wide>
                 <textarea value={brief.extra_notes} onChange={(e) => setBrief({ extra_notes: e.target.value })} rows={3} className={INPUT_CLASS.replace("h-11", "min-h-20") + " py-2"} />
               </Field>
@@ -277,8 +279,8 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
 
           <Card title="3) البرومت" hint="انسخه في Gemini وارفق الصور بالترتيب.">
             <Field label="المطلوب من Gemini" wide>
-              <SelectInput value={mode} onChange={(v) => setMode(v === "full_board" ? "full_board" : "render_only")} emptyLabel="صورة واقعية فقط"
-                options={[{ value: "render_only", label: "صورة واقعية فقط (مستحسن)" }, { value: "full_board", label: "لوحة كاملة بالتفاصيل" }]} />
+              <SelectInput value={mode} onChange={(v) => setMode(v === "full_board" ? "full_board" : "render_only")} emptyLabel="لوحة كاملة بالتفاصيل"
+                options={[{ value: "full_board", label: "لوحة كاملة بالتفاصيل (زي القالب)" }, { value: "render_only", label: "صورة واقعية فقط" }]} />
             </Field>
             {result.warnings.length > 0 && <ul className="list-disc pr-4 space-y-1 text-[11px] font-bold text-amber-300">{result.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
             <textarea ref={promptRef} readOnly value={result.prompt} rows={10} aria-label="البرومت" className={INPUT_CLASS.replace("h-11", "min-h-40") + " py-2 leading-relaxed"} />
@@ -288,7 +290,7 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
                 {result.attachments.map((a) => (
                   <li key={a.n} className="flex items-center gap-2 text-[11px] text-gray-200">
                     <span className="font-black text-[#D4AF37]">{a.n}</span><span className="flex-1">{a.label}</span>
-                    <a href={designImageUrl(a.path)} target="_blank" rel="noreferrer" className="font-bold text-[#D4AF37] cursor-pointer">فتح</a>
+                    <a href={a.path.startsWith("/") ? a.path : designImageUrl(a.path)} target="_blank" rel="noreferrer" className="font-bold text-[#D4AF37] cursor-pointer">فتح</a>
                   </li>
                 ))}
               </ul>
