@@ -26,8 +26,8 @@ import {
   type ImageRef, type SpaceBrief, type SpaceForm, type SpaceFormErrors, type SpaceRow,
 } from "@/lib/spaceBrief";
 import {
-  UNIT_STATUS_LABELS, buildUnitBoard, buildUnitPrompt, isWet, readUnitDesign, spaceType, suggestFromWall, unitStatus, withApprovalRule,
-  type UnitDesign,
+  UNIT_STATUS_LABELS, approvalBlockers, buildUnitBoard, buildUnitPrompt, isWet, readUnitDesign, spaceType, suggestFromWall, unitStatus, withApprovalRule,
+  type PromptMode, type UnitDesign,
 } from "@/lib/unitDesign";
 
 const errMsg = (e: unknown) => (e instanceof DesignApiError ? e.message : ERRORS.generic);
@@ -58,6 +58,7 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
   const [formErrors, setFormErrors] = useState<SpaceFormErrors>({});
   const [checked, setChecked] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [mode, setMode] = useState<PromptMode>("render_only");
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
   const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
@@ -149,7 +150,8 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
     sitePhotos: draft.photos,
     styleNameAr: resolveStyle(project.style_key).labelAr,
   };
-  const result = input ? buildUnitPrompt(input) : null;
+  const result = input ? buildUnitPrompt(input, mode) : null;
+  const blockers = draft ? approvalBlockers(draft.design, draft.type, draft.photos.length) : [];
   const favorites = normalizeFavoritePaints((project as { favorite_paints?: unknown }).favorite_paints);
   const suggestion = draft?.design.wall ? suggestFromWall(draft.design.wall.hex) : null;
   const statuses = spaces.map((s) => unitStatus(readUnitDesign(s)));
@@ -222,9 +224,16 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
 
           <Card title="2) الألوان والخامات" hint="ألوان العميل المفضلة بتظهر أول القايمة.">
             <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2 space-y-1">
+                <ImagePick label="تصميم مرجعي (عايز تصميم مماثل له)" value={draft.design.reference} busy={busy} onPick={(f) => void upload("reference", f, (d, r) => ({ ...d, design: { ...d.design, reference: r } }))} onClear={() => setDesign({ reference: null })} />
+              </div>
               <PaintPick label="دهان الحوائط" value={draft.design.wall} catalog={catalog} favorites={favorites} onChange={(wall) => setDesign({ wall })} />
               <PaintPick label="دهان السقف" value={draft.design.ceiling} catalog={catalog} favorites={favorites} suggestionHex={suggestion?.ceiling} onChange={(ceiling) => setDesign({ ceiling })} />
               <PaintPick label="لون الأبواب والحلق" value={draft.design.doors} catalog={catalog} favorites={favorites} suggestionHex={suggestion?.doors} onChange={(doors) => setDesign({ doors })} />
+
+              <div className="col-span-2"><ImagePick label="عينة لون الدهان (اختياري)" value={brief.paint.image} busy={busy} onPick={(f) => void upload("paint", f, (d, r) => ({ ...d, design: { ...d.design, brief: { ...d.design.brief, paint: { ...d.design.brief.paint, image: r } } } }))} onClear={() => setBrief({ paint: { ...brief.paint, image: null } })} /></div>
+              <PaintPick label="حائط التميّز (اختياري)" value={draft.design.feature} catalog={catalog} favorites={favorites} onChange={(feature) => setDesign({ feature })} />
+              <PaintPick label="لون الأثاث والستائر (اختياري)" value={draft.design.accents} catalog={catalog} favorites={favorites} onChange={(accents) => setDesign({ accents })} />
 
               {wet && (
                 <>
@@ -267,6 +276,10 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
           {notice && <p className="text-[11px] font-bold text-emerald-400">{notice}</p>}
 
           <Card title="3) البرومت" hint="انسخه في Gemini وارفق الصور بالترتيب.">
+            <Field label="المطلوب من Gemini" wide>
+              <SelectInput value={mode} onChange={(v) => setMode(v === "full_board" ? "full_board" : "render_only")} emptyLabel="صورة واقعية فقط"
+                options={[{ value: "render_only", label: "صورة واقعية فقط (مستحسن)" }, { value: "full_board", label: "لوحة كاملة بالتفاصيل" }]} />
+            </Field>
             {result.warnings.length > 0 && <ul className="list-disc pr-4 space-y-1 text-[11px] font-bold text-amber-300">{result.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
             <textarea ref={promptRef} readOnly value={result.prompt} rows={10} aria-label="البرومت" className={INPUT_CLASS.replace("h-11", "min-h-40") + " py-2 leading-relaxed"} />
             <GoldButton size="fill" onClick={copyPrompt}><Copy size={14} /> نسخ البرومت</GoldButton>
@@ -291,7 +304,7 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
                   void upload("render", file, (d) => d).then((image) => {
                     if (!image) return;
                     setChecked(false);
-                    void persist({ ...draft, design: { ...draft.design, result: { image, board: false } } }, "اترفعت الصورة واتحفظ الفراغ.");
+                    void persist({ ...draft, design: { ...draft.design, result: { image, board: mode === "full_board" } } }, "اترفعت الصورة واتحفظ الفراغ.");
                   });
                 }} />
             </label>
@@ -301,9 +314,10 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
             {draft.design.result && status !== "approved" && (
               <>
                 <ToggleSwitch checked={checked} onChange={setChecked} label="راجعت الصورة: الحوائط والفتحات مطابقة للموقع" />
-                <GoldButton size="fill" disabled={busy || dirty || !checked || draft.photos.length === 0}
+                <GoldButton size="fill" disabled={busy || dirty || !checked || blockers.length > 0}
                   onClick={() => persist({ ...draft, design: { ...draft.design, approved_at: new Date().toISOString() } }, "تم اعتماد الفراغ.")}>اعتماد الفراغ</GoldButton>
-                {(dirty || draft.photos.length === 0) && <p className="text-[10px] text-gray-500">الاعتماد محتاج صورة موقع وكل التعديلات محفوظة.</p>}
+                {blockers.length > 0 && <p className="text-[11px] font-bold text-amber-300">ناقص للاعتماد: {blockers.join("، ")}.</p>}
+                {dirty && <p className="text-[10px] text-gray-500">احفظ التعديلات قبل الاعتماد.</p>}
               </>
             )}
             {status === "approved" && !dirty && (

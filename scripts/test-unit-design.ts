@@ -1,5 +1,5 @@
 // اختبار «تصميم الوحدة». التشغيل: npx tsx scripts/test-unit-design.ts (القيم المتوقعة محسوبة بالإيد)
-import { buildUnitBoard, buildUnitPrompt, readUnitDesign, suggestFromWall, unitStatus, withApprovalRule } from "../src/lib/unitDesign";
+import { approvalBlockers, buildUnitBoard, buildUnitPrompt, readUnitDesign, suggestFromWall, unitStatus, withApprovalRule } from "../src/lib/unitDesign";
 import { defaultBrief } from "../src/lib/spaceBrief";
 
 let fails = 0;
@@ -42,6 +42,13 @@ eq("living: panels, no tile, warns about site photo", [living.prompt.includes("�
 const full = { ...design, brief: { ...design.brief, hidden_door: true, tv_unit: { enabled: true, note: "خشب", image: null } } };
 const keys = buildUnitBoard({ space: { ...space, type: "bathroom" }, design: full, sitePhotos: [], styleNameAr: null }).rows.map((x) => x.key);
 eq("board rows", keys, ["paint", "tile", "floor", "ceiling", "door", "panels", "tv", "hidden_door"]);
+
+// المرجع بياخد رقم 2 بعد صورة الموقع، وعينة الدهان 3
+const ref = { ...design, reference: image, brief: { ...design.brief, paint: { ...design.brief.paint, image } } };
+const p = buildUnitPrompt({ space: { ...space, type: "living" }, design: ref, sitePhotos: [image], styleNameAr: null });
+eq("reference and paint sample attached in order", [p.attachments.map((a) => a.n), p.prompt.includes("مماثلاً للصورة رقم 2"), p.prompt.includes("(الصورة رقم 3 تمثّله)")], [[1, 2, 3], true, true]);
+eq("full board mode", [buildUnitPrompt({ space: { ...space, type: "living" }, design, sitePhotos: [], styleNameAr: null }, "full_board").prompt.includes("مودبورد"), p.prompt.includes("مودبورد")], [true, false]);
+eq("approval blockers", [approvalBlockers({ ...design, wall: null }, "living", 0), approvalBlockers({ ...design, wall: null }, "bathroom", 1), approvalBlockers(design, "living", 1)], [["صورة موقع", "لون دهان الحوائط"], [], []]);
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

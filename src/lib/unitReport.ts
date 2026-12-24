@@ -38,7 +38,7 @@ export function buildUnitReport(project: DesignProjectRow, rows: SpaceRow[]): Un
       id: row.id, name: row.name, typeLabel: ROOM_TYPE_LABELS[type], dims: formatDimensions(row.length_m, row.width_m),
       imagePath: design.result.image.path, rows: board.rows, notes: design.brief.extra_notes.trim(), kelvin: design.brief.light_kelvin,
     });
-    for (const p of [design.wall, design.ceiling, design.doors]) {
+    for (const p of [design.wall, design.ceiling, design.doors, design.feature, design.accents]) {
       if (!p) continue;
       const c = palette.get(p.paint_id) ?? { code: `${p.brand} ${p.color_code}`, name: p.color_name, hex: p.hex, usedIn: [] };
       if (!c.usedIn.includes(row.name)) c.usedIn.push(row.name);

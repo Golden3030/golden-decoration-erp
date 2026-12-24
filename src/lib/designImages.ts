@@ -1,7 +1,7 @@
 // رفع صور التصميم: التحقق من الملف وبناء مسار التخزين (كود بحت). الرفع الفعلي في designImagesApi.ts
 export const IMAGE_MAX_BYTES = 8 * 1024 * 1024; // 8 ميجا للصورة
 export const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-export type ImageKind = "site" | "paint" | "floor" | "ceiling" | "tv" | "render";
+export type ImageKind = "site" | "paint" | "floor" | "ceiling" | "tv" | "reference" | "render";
 
 export function validateImageFile(f: { type: string; size: number }): string | null {
   if (!IMAGE_TYPES[f.type]) return "نوع الصورة غير مدعوم. استخدم JPG أو PNG أو WEBP (صور الأيفون HEIC حوّلها لـ JPG الأول).";

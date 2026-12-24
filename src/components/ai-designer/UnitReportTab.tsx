@@ -18,73 +18,139 @@ import { buildUnitReport, type UnitReport } from "@/lib/unitReport";
 const PRINT_CSS = `
 #unit-report-print { display: none; }
 @media print {
-  @page { size: A4 portrait; margin: 10mm; }
+  @page { size: A4 portrait; margin: 0; }
   html, body { background: #fff !important; }
   body > *:not(#unit-report-print) { display: none !important; }
   #unit-report-print { display: block; }
   #unit-report-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  #unit-report-print section { break-before: page; }
+  #unit-report-print .report-page { min-height: 296mm; break-after: page; }
+  #unit-report-print .report-page:last-child { break-after: auto; }
   #unit-report-print tr, #unit-report-print li { break-inside: avoid; }
 }`;
 
-function ReportBody({ report, date }: { report: UnitReport; date: string }) {
+const NAVY = "#07132a";
+
+// صفحة داخلية: ترويسة بالشعار وعنوان القسم، وتذييل ثابت
+function Page({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <div dir="rtl" className="bg-white text-[#1d1a15] text-right p-4 space-y-4">
-      <header className="flex items-center justify-between gap-3 border-b-2 border-[#D4AF37] pb-3">
+    <section className="report-page flex flex-col bg-white border-b-8 border-[#D4AF37]">
+      <header className="flex items-center justify-between gap-3 px-8 py-4 text-white" style={{ backgroundColor: NAVY }}>
         <div>
-          <h2 className="text-lg font-black">تقرير تصميم الوحدة</h2>
-          <p className="text-[11px] text-[#6b5d44]">تاريخ الإصدار: {date}</p>
+          <h3 className="text-base font-black text-[#D4AF37]">{title}</h3>
+          {sub && <p className="text-[11px] text-white/80">{sub}</p>}
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="Golden Decoration" className="h-12 w-auto" />
+        <img src="/logo.png" alt="Golden Decoration" className="h-10 w-auto" />
       </header>
-      <table className="w-full text-xs">
-        <tbody>
-          {[...report.info, ["حالة الاعتماد", report.approvalText]].map(([k, v]) => (
-            <tr key={k} className="border-b border-[#eee6d6]"><th className="py-1 text-right w-32 text-[#6b5d44]">{k}</th><td>{v}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      {report.pending.length > 0 && <p className="text-xs font-bold text-[#9a3412]">غير داخلة في التقرير (لسه ما اتعتمدتش): {report.pending.join("، ")}</p>}
+      <div className="flex-1 px-8 py-4 space-y-3">{children}</div>
+      <footer className="flex justify-between px-8 py-3 text-[9px] text-[#8a7c63] border-t border-[#eee6d6]">
+        <span dir="ltr">GOLDEN DECORATION · ART IN EVERY SPACE</span>
+        <span>تقرير تصميم داخلي</span>
+      </footer>
+    </section>
+  );
+}
+
+const Heading = ({ children }: { children: React.ReactNode }) => <h4 className="text-sm font-black border-r-4 border-[#D4AF37] pr-2">{children}</h4>;
+
+export function ReportBody({ report, date }: { report: UnitReport; date: string }) {
+  const info = (label: string) => report.info.find(([k]) => k === label)?.[1];
+  return (
+    <div dir="rtl" className="bg-white text-[#1d1a15] text-right">
+      <section className="report-page flex flex-col text-white" style={{ backgroundColor: NAVY }}>
+        <div className="flex flex-col items-center gap-3 px-8 pt-12 pb-6 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="Golden Decoration" className="h-24 w-auto" />
+          <p dir="ltr" className="text-[10px] tracking-[0.4em] text-[#D4AF37]">ART IN EVERY SPACE</p>
+          <h2 className="text-3xl font-black mt-4">ملف التصميم الداخلي</h2>
+          <p className="text-lg text-[#D4AF37] font-bold">{info("المشروع")}</p>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={designImageUrl(report.spaces[0].imagePath)} alt="غلاف التقرير" className="w-full h-[120mm] object-cover border-y-4 border-[#D4AF37]" />
+        <div className="flex-1 flex items-end justify-between gap-4 px-8 py-8 text-xs">
+          <div><p className="text-white/60">مقدم إلى</p><p className="text-base font-black">{info("العميل") ?? "العميل"}</p></div>
+          <div className="text-left"><p className="text-white/60">تاريخ الإصدار</p><p className="text-base font-black">{date}</p></div>
+        </div>
+      </section>
+
+      <Page title="ملخص المشروع" sub={report.approvalText}>
+        <Heading>بيانات المشروع</Heading>
+        <table className="w-full text-xs">
+          <tbody>
+            {report.info.map(([k, v]) => (
+              <tr key={k} className="border-b border-[#eee6d6]"><th className="py-2 text-right w-40 text-[#8a7c63]">{k}</th><td className="font-bold">{v}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <Heading>الفراغات</Heading>
+        <table className="w-full text-xs">
+          <thead className="text-white" style={{ backgroundColor: NAVY }}><tr><th className="p-2 text-right">#</th><th className="p-2 text-right">الفراغ</th><th className="p-2 text-right">النوع</th><th className="p-2 text-right">المقاسات</th></tr></thead>
+          <tbody>
+            {report.spaces.map((s, i) => (
+              <tr key={s.id} className="border-b border-[#eee6d6]"><td className="p-2">{i + 1}</td><td className="p-2 font-bold">{s.name}</td><td className="p-2">{s.typeLabel}</td><td className="p-2">{s.dims ?? "غير محدد"}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        {report.pending.length > 0 && <p className="text-[11px] font-bold text-[#9a3412]">غير داخلة في التقرير (لسه ما اتعتمدتش): {report.pending.join("، ")}</p>}
+      </Page>
+
       {report.palette.length > 0 && (
-        <div>
-          <h3 className="text-sm font-black mb-2">لوحة الألوان</h3>
-          <ul className="grid grid-cols-2 gap-2">
+        <Page title="لوحة الألوان" sub="درجات دهان الوحدة وأكوادها">
+          <ul className="grid grid-cols-3 gap-4">
             {report.palette.map((c) => (
-              <li key={c.code + c.hex} className="flex items-center gap-2 border border-[#eee6d6] rounded-lg p-2">
-                <span className="h-9 w-9 rounded-md border border-black/10 shrink-0" style={{ backgroundColor: c.hex }} />
-                <span className="text-[11px]"><b>{c.name}</b> <span dir="ltr">{c.code} · {c.hex}</span><br />{c.usedIn.join("، ")}</span>
+              <li key={c.code + c.hex} className="border border-[#eee6d6] rounded-xl overflow-hidden">
+                <div className="h-28" style={{ backgroundColor: c.hex }} />
+                <div className="p-2 text-[11px] space-y-0.5">
+                  <p className="font-black">{c.name}</p>
+                  <p dir="ltr" className="text-right text-[#8a7c63]">{c.code} · {c.hex}</p>
+                  <p>{c.usedIn.join("، ")}</p>
+                </div>
               </li>
             ))}
           </ul>
-        </div>
+        </Page>
       )}
+
       {report.spaces.map((s) => (
-        <section key={s.id} className="space-y-2 pt-3 border-t-2 border-[#D4AF37]">
-          <h3 className="text-sm font-black">{s.name} <span className="font-normal text-[#6b5d44]">({s.typeLabel}{s.dims ? `، ${s.dims}` : ""})</span></h3>
+        <Page key={s.id} title={s.name} sub={[s.typeLabel, s.dims, s.kelvin === null ? null : `إضاءة ${s.kelvin}K`].filter(Boolean).join(" · ")}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={designImageUrl(s.imagePath)} alt={`تصور ${s.name}`} className="w-full max-h-[120mm] object-contain" />
+          <img src={designImageUrl(s.imagePath)} alt={`تصور ${s.name}`} className="w-full h-[88mm] object-contain bg-[#f7f4ee] rounded-xl" />
+          <Heading>الخامات والألوان المعتمدة</Heading>
           <table className="w-full text-xs">
             <tbody>
               {s.rows.map((r) => (
                 <tr key={r.key} className="border-b border-[#eee6d6]">
-                  <th className="py-1 text-right w-32">{r.title}</th>
-                  <td>{r.text}</td>
-                  <td className="w-24 text-left" dir="ltr">
-                    {r.swatchHex && <span className="inline-flex items-center gap-1">{r.swatchHex}<span className="h-4 w-4 rounded border border-black/10" style={{ backgroundColor: r.swatchHex }} /></span>}
+                  <td className="py-1 w-14">
+                    {r.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={designImageUrl(r.image.path)} alt={r.title} className="h-7 w-12 rounded object-cover" />
+                    ) : (
+                      <span className="block h-7 w-12 rounded border border-black/10" style={{ backgroundColor: r.swatchHex ?? "#f1ece0" }} />
+                    )}
                   </td>
+                  <th className="text-right w-32">{r.title}</th>
+                  <td>{r.text}</td>
+                  <td className="w-20 text-left text-[#8a7c63]" dir="ltr">{r.swatchHex}</td>
                 </tr>
               ))}
-              {s.kelvin !== null && <tr><th className="py-1 text-right">درجة الإضاءة</th><td>{s.kelvin}K</td><td /></tr>}
             </tbody>
           </table>
-          {s.notes && <p className="text-xs"><b>ملاحظات التنفيذ:</b> {s.notes}</p>}
-        </section>
+          {s.notes && <p className="text-xs rounded-xl bg-[#f7f4ee] p-3"><b>ملاحظات التنفيذ:</b> {s.notes}</p>}
+        </Page>
       ))}
-      <footer className="border-t border-[#eee6d6] pt-3 space-y-4 text-[11px]">
-        <p className="text-[#6b5d44]">الصور تصورات تصميمية وليست رسومات تنفيذية معتمدة، ودرجات الألوان على الشاشة والطباعة تقريبية.</p>
-        <p className="font-bold">اعتماد العميل: ........................ التوقيع: ........................ التاريخ: ........................</p>
-      </footer>
+
+      <Page title="الاعتماد" sub={report.approvalText}>
+        <ul className="list-disc pr-4 space-y-2 text-xs">
+          <li>الصور تصورات تصميمية وليست رسومات تنفيذية معتمدة.</li>
+          <li>درجات الألوان على الشاشة والطباعة تقريبية، وتُراجع على عينة فعلية قبل التنفيذ.</li>
+          <li>المقاسات تُراجع على الطبيعة قبل توريد الخامات.</li>
+        </ul>
+        <div className="grid grid-cols-2 gap-8 pt-16 text-xs font-bold">
+          {["اعتماد العميل", "عن Golden Decoration"].map((who) => (
+            <div key={who} className="space-y-8"><p>{who}</p><p className="border-t border-[#1d1a15] pt-1">الاسم والتوقيع والتاريخ</p></div>
+          ))}
+        </div>
+      </Page>
     </div>
   );
 }
