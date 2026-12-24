@@ -1,9 +1,9 @@
 "use client";
 
 // كارت «مخطط المشروع»: رفع المخطط، تحليله، مقارنته ببيانات المشروع، وإضافة الفراغات لتبويب «تصميم الوحدة» تلقائياً.
+import { ActionButton } from "@/components/ai-designer/ui";
 import { useState } from "react";
 import { FileText, Sparkles, Upload } from "lucide-react";
-import GoldButton from "@/components/ui/GoldButton";
 import { Card } from "./fields";
 import { designImageUrl } from "@/lib/designImagesApi";
 import { DesignApiError } from "@/lib/designProjectsApi";
@@ -115,9 +115,9 @@ export default function FloorPlanCard({ projectId, ensureProject, plan, form, on
             </a>
           )}
           {plan && (
-            <GoldButton size="fill" disabled={busy !== null} onClick={() => analyze(plan)}>
+            <ActionButton disabled={busy !== null} onClick={() => analyze(plan)}>
               <Sparkles size={14} /> {busy === "analyze" ? "جاري التحليل..." : plan.analysis ? "إعادة التحليل" : "حلّل المخطط"}
-            </GoldButton>
+            </ActionButton>
           )}
       {error && <p className="text-[11px] font-bold text-rose-400">{error}</p>}
       {notice && <p className="text-[11px] font-bold text-emerald-400">{notice}</p>}
@@ -147,7 +147,7 @@ export default function FloorPlanCard({ projectId, ensureProject, plan, form, on
             </div>
           )}
           {!plan.analysis.written && <p className="text-[11px] font-bold text-amber-300">التحليل ده قديم، اضغط «إعادة التحليل» عشان يقرا المساحة والارتفاع المكتوبين.</p>}
-          <GoldButton size="fill" disabled={busy !== null} onClick={adopt}>اعتماد القيم</GoldButton>
+          <ActionButton disabled={busy !== null} onClick={adopt}>اعتماد القيم</ActionButton>
           <ul className="space-y-1 text-[11px] text-gray-300">
             {plan.analysis.rooms.map((r) => (
               <li key={r.name} className="flex justify-between gap-2">

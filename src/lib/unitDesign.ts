@@ -26,6 +26,7 @@ export interface UnitDesign {
   wood: string; // التجليد الخشبي
   result: { image: ImageRef; board: boolean } | null;
   approved_at: string | null;
+  history: ImageRef[]; // نتائج سابقة (الأحدث الأول)
 }
 export type UnitStatus = "todo" | "review" | "approved";
 export const UNIT_STATUS_LABELS: Record<UnitStatus, string> = { todo: "لم يبدأ", review: "تحت المراجعة", approved: "معتمد" };
@@ -37,7 +38,7 @@ const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, u
 const paint = (v: unknown) => normalizeFavoritePaints([v])[0] ?? null;
 
 const emptyDesign = (brief: SpaceBrief): UnitDesign => ({
-  brief, wall: null, ceiling: null, doors: null, feature: null, accents: null, reference: null, wallTile: { color: "", size: "", image: null }, furniture: "", fixtures: "", wood: "", result: null, approved_at: null,
+  brief, wall: null, ceiling: null, doors: null, feature: null, accents: null, reference: null, wallTile: { color: "", size: "", image: null }, furniture: "", fixtures: "", wood: "", result: null, approved_at: null, history: [],
 });
 
 // بداية التصميم من البيانات القديمة: أول نموذج اتكتب فيه حاجة، وأول صورة نتيجة (المؤكدة الأول)
@@ -58,6 +59,20 @@ function fromLegacy(row: Pick<SpaceRow, "briefs" | "renders">): UnitDesign {
   return d;
 }
 
+export const HISTORY_MAX = 5;
+
+// نتيجة جديدة (أو استرجاع قديمة): الحالية بتنزل في السجل بدل ما تضيع
+export function setResult(d: UnitDesign, image: ImageRef, board: boolean): UnitDesign {
+  const history = [d.result?.image, ...d.history].filter((x): x is ImageRef => !!x && x.path !== image.path).slice(0, HISTORY_MAX);
+  return { ...d, result: { image, board }, history, approved_at: null };
+}
+
+// نسخ الأرضية والسقف والدهانات والإضاءة لفراغ تاني. صوره ونتيجته وأثاثه بيفضلوا، والاعتماد بيتلغي
+export function copyFinishes(from: UnitDesign, to: UnitDesign): UnitDesign {
+  const { floor, ceiling, light_kelvin } = from.brief;
+  return { ...to, brief: { ...to.brief, floor, ceiling, light_kelvin }, wall: from.wall, ceiling: from.ceiling, doors: from.doors, approved_at: null };
+}
+
 export function readUnitDesign(row: Pick<SpaceRow, "briefs" | "renders"> & { unit_design?: unknown }): UnitDesign {
   if (!row.unit_design || typeof row.unit_design !== "object") return fromLegacy(row);
   const r = obj(row.unit_design);
@@ -72,6 +87,7 @@ export function readUnitDesign(row: Pick<SpaceRow, "briefs" | "renders"> & { uni
     furniture: text(r.furniture), fixtures: text(r.fixtures), wood: text(r.wood),
     result: image ? { image, board: res.board === true } : null,
     approved_at: image ? text(r.approved_at, 40) || null : null,
+    history: (Array.isArray(r.history) ? r.history : []).map(normalizeImageRef).filter((x): x is ImageRef => !!x).slice(0, HISTORY_MAX),
   };
 }
 

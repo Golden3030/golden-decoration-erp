@@ -2,9 +2,9 @@
 
 // تبويب «المعاينة»: رفع نتيجة Gemini لكل اقتراح، ومقارنتها بصورة الموقع (التصميم الإنشائي)، وتأكيد المطابقة،
 // وتركيب لوحة «تفاصيل التصميم والفرش» بالخامات الحقيقية، وطباعة/حفظ PDF. الاقتراح مايبقاش «جاهز للعميل» إلا بعد تأكيد المطابقة.
+import { ActionButton } from "@/components/ai-designer/ui";
 import { useEffect, useMemo, useState } from "react";
 import { Printer, Trash2 } from "lucide-react";
-import GoldButton from "@/components/ui/GoldButton";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import { Card } from "./fields";
@@ -177,7 +177,7 @@ export default function PreviewTab({ project }: Props) {
                 <p className="text-[11px] font-bold text-amber-300">لسه مش مؤكد المطابقة: غير جاهز للعميل.</p>
                 <ToggleSwitch checked={checkWalls} onChange={setCheckWalls} label="الحوائط والفتحات (أبواب ونوافذ وبلكونة) في نفس أماكنها ونسبها" />
                 <ToggleSwitch checked={checkNoExtra} onChange={setCheckNoExtra} label="مفيش مساحات أو عناصر إنشائية مضافة أو متشالة" />
-                <GoldButton size="fill" disabled={busy || !canConfirm} onClick={confirmMatch}>تأكيد المطابقة مع التصميم الإنشائي</GoldButton>
+                <ActionButton disabled={busy || !canConfirm} onClick={confirmMatch}>تأكيد المطابقة مع التصميم الإنشائي</ActionButton>
               </div>
             )}
           </Card>
@@ -186,13 +186,13 @@ export default function PreviewTab({ project }: Props) {
 
           {warnings.length > 0 && <ul className="list-disc pr-4 space-y-1 text-[11px] font-bold text-amber-300">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
 
-          <GoldButton size="fill" disabled={!entry.confirmed} onClick={() => window.print()}><Printer size={14} /> طباعة / حفظ PDF</GoldButton>
+          <ActionButton disabled={!entry.confirmed} onClick={() => window.print()}><Printer size={14} /> طباعة / حفظ PDF</ActionButton>
           {!entry.confirmed && <p className="text-[10px] text-gray-500">الطباعة بتتفتح بعد تأكيد المطابقة. في نافذة الطباعة اختار «حفظ كـ PDF».</p>}
 
           {confirmRemove ? (
             <div className="grid grid-cols-2 gap-2">
-              <GoldButton size="fill" disabled={busy} onClick={removeRender}>تأكيد حذف النتيجة</GoldButton>
-              <GoldButton toggle active={false} size="fill" onClick={() => setConfirmRemove(false)}>إلغاء</GoldButton>
+              <ActionButton disabled={busy} onClick={removeRender}>تأكيد حذف النتيجة</ActionButton>
+              <ActionButton variant="secondary" onClick={() => setConfirmRemove(false)}>إلغاء</ActionButton>
             </div>
           ) : (
             <div className="flex items-center justify-between">

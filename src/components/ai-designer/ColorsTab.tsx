@@ -2,9 +2,9 @@
 
 // تبويب «الألوان»: توليد المقترحات الثلاثة (بمحرك القواعد المحلي، بدون AI)، لوحة ألوان تفاعلية،
 // تعديل لون عنصر واحد مع إعادة التحقق التلقائي وبدائل مقترحة، والمفضلة.
+import { ActionButton } from "@/components/ai-designer/ui";
 import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, Save, Sparkles, Star } from "lucide-react";
-import GoldButton from "@/components/ui/GoldButton";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import { Card, ColorField, INPUT_CLASS, Swatch } from "./fields";
 import {
@@ -154,7 +154,7 @@ export default function ColorsTab({ project, formDirty, onProposalsGenerated, on
   const floorCard = (
     <Card title="لون الأرضية" hint="المقترحات بتتبني حواليه (مؤقتاً هنا لحد ما اختيار الألوان يتنقل لكل فراغ).">
       <ColorField value={floorDraft} onChange={setFloorDraft} />
-      <GoldButton size="fill" disabled={busy !== null || !floorDraft.trim() || normalizeHex(floorDraft) === anchor} onClick={saveFloor}>حفظ لون الأرضية</GoldButton>
+      <ActionButton disabled={busy !== null || !floorDraft.trim() || normalizeHex(floorDraft) === anchor} onClick={saveFloor}>حفظ لون الأرضية</ActionButton>
       {error && !anchor && <p className="text-[11px] font-bold text-rose-400">{error}</p>}
     </Card>
   );
@@ -185,23 +185,23 @@ export default function ColorsTab({ project, formDirty, onProposalsGenerated, on
           <p className="text-[11px] font-bold text-amber-300">في تعديلات غير محفوظة في بيانات المشروع. احفظها الأول عشان المقترحات تتبني على آخر تعديل.</p>
         )}
         {!hasProposals ? (
-          <GoldButton size="fill" disabled={formDirty || busy !== null} onClick={generate}>
+          <ActionButton disabled={formDirty || busy !== null} onClick={generate}>
             <Sparkles size={14} /> {busy === "generate" ? "جاري التوليد..." : "توليد المقترحات الثلاثة"}
-          </GoldButton>
+          </ActionButton>
         ) : confirmRegen ? (
           <div className="space-y-2">
             <p className="text-[11px] font-bold text-amber-300">إعادة التوليد هتستبدل المقترحات الحالية وتمسح تعديلاتك عليها. متأكد؟</p>
             <div className="grid grid-cols-2 gap-2">
-              <GoldButton size="fill" disabled={formDirty || busy !== null} onClick={generate}>
+              <ActionButton disabled={formDirty || busy !== null} onClick={generate}>
                 {busy === "generate" ? "جاري التوليد..." : "أيوه، أعد التوليد"}
-              </GoldButton>
-              <GoldButton toggle active={false} size="fill" onClick={() => setConfirmRegen(false)}>إلغاء</GoldButton>
+              </ActionButton>
+              <ActionButton variant="secondary" onClick={() => setConfirmRegen(false)}>إلغاء</ActionButton>
             </div>
           </div>
         ) : (
-          <GoldButton toggle active={false} size="fill" disabled={formDirty || busy !== null} onClick={() => setConfirmRegen(true)}>
+          <ActionButton variant="secondary" disabled={formDirty || busy !== null} onClick={() => setConfirmRegen(true)}>
             <Sparkles size={14} /> إعادة توليد المقترحات
-          </GoldButton>
+          </ActionButton>
         )}
         {error && <p className="text-[11px] font-bold text-rose-400">{error}</p>}
       </Card>
@@ -255,9 +255,9 @@ export default function ColorsTab({ project, formDirty, onProposalsGenerated, on
               )}
 
               {dirty && (
-                <GoldButton size="fill" disabled={busy !== null} onClick={saveColors}>
+                <ActionButton disabled={busy !== null} onClick={saveColors}>
                   <Save size={14} /> {busy === "save" ? "جاري الحفظ..." : "حفظ تعديلات الألوان"}
-                </GoldButton>
+                </ActionButton>
               )}
             </>
           ) : (

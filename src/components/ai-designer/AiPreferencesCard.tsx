@@ -2,9 +2,9 @@
 
 // كارت «فهم تفضيلات العميل بالذكاء الاصطناعي»: ملاحظات حرة ← اقتراحات تراجعها وتختار منها قبل التطبيق.
 // بيستدعي الخدمة بضغطة زرار صريحة فقط، ومفيش حاجة بتتطبق أو بتتحفظ تلقائياً.
+import { ActionButton } from "@/components/ai-designer/ui";
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
-import GoldButton from "@/components/ui/GoldButton";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import { Card, INPUT_CLASS, SwatchRow } from "./fields";
 import { requestColorPreferences } from "@/lib/designAiClient";
@@ -83,9 +83,9 @@ export default function AiPreferencesCard({ form, designProjectId, errorText, on
         <span dir="ltr">{AI_PREFS.counter(notes.length, COLOR_PREFS_MAX_NOTES)}</span>
         {remaining !== null && <span>{AI_PREFS.remaining(remaining)}</span>}
       </div>
-      <GoldButton size="fill" disabled={busy || notes.trim().length === 0} onClick={analyze}>
+      <ActionButton disabled={busy || notes.trim().length === 0} onClick={analyze}>
         <Sparkles size={14} /> {busy ? AI_PREFS.busy : AI_PREFS.button}
-      </GoldButton>
+      </ActionButton>
       {error && <p className="text-[11px] font-bold text-rose-400">{error}</p>}
 
       {suggestion && (
@@ -107,7 +107,7 @@ export default function AiPreferencesCard({ form, designProjectId, errorText, on
                   {valueText(f, suggestion) && <div className="text-xs font-bold text-[#F0E6D2] pr-1">{valueText(f, suggestion)}</div>}
                 </div>
               ))}
-              <GoldButton size="fill" disabled={selected.length === 0} onClick={apply}>{AI_PREFS.apply}</GoldButton>
+              <ActionButton disabled={selected.length === 0} onClick={apply}>{AI_PREFS.apply}</ActionButton>
               {applied && <p className="text-[11px] font-bold text-emerald-400">{AI_PREFS.applied}</p>}
             </div>
           )}

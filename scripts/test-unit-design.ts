@@ -1,5 +1,5 @@
 // اختبار «تصميم الوحدة». التشغيل: npx tsx scripts/test-unit-design.ts (القيم المتوقعة محسوبة بالإيد)
-import { clientNeeds, approvalBlockers, buildBoardCards, buildUnitBoard, buildUnitPrompt, readUnitDesign, suggestFromWall, unitStatus, withApprovalRule } from "../src/lib/unitDesign";
+import { copyFinishes, setResult, clientNeeds, approvalBlockers, buildBoardCards, buildUnitBoard, buildUnitPrompt, readUnitDesign, suggestFromWall, unitStatus, withApprovalRule } from "../src/lib/unitDesign";
 import { defaultBrief } from "../src/lib/spaceBrief";
 
 let fails = 0;
@@ -61,6 +61,16 @@ const needs = clientNeeds({ needs_spacious_feel: true, keep_furniture: true, kee
 const withNeeds = buildUnitPrompt({ space: { ...space, type: "living" }, design, sitePhotos: [], styleNameAr: null, client: needs }).prompt;
 eq("client needs reach the prompt", [needs.keptFurniture, withNeeds.includes("بمساحة أوسع"), withNeeds.includes(": سفرة")], ["سفرة", true, true]);
 eq("unchecked needs add nothing", clientNeeds({ keep_furniture: false, keep_furniture_notes: "x" }), { spacious: false, keptFurniture: null, naturalLight: null });
+
+const img = (n: number) => ({ path: `design/p/render-${n}.png`, name: `${n}` });
+let h = setResult(empty, img(1), false);
+h = setResult(h, img(2), false);
+eq("old result kept", [h.result?.image.name, h.history.map((x) => x.name)], ["2", ["1"]]);
+eq("restore swaps", [setResult(h, img(1), false).result?.image.name, setResult(h, img(1), false).history.map((x) => x.name)], ["1", ["2"]]);
+for (let i = 3; i <= 9; i++) h = setResult(h, img(i), false);
+eq("history capped at 5", h.history.map((x) => x.name), ["8", "7", "6", "5", "4"]);
+const copied = copyFinishes(saved, { ...h, furniture: "سرير" });
+eq("copy finishes keeps room's own result and furniture, resets approval", [copied.wall?.color_code, copied.furniture, copied.result?.image.name, copied.approved_at], ["0552", "سرير", "9", null]);
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

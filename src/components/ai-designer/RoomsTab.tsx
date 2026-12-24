@@ -2,9 +2,9 @@
 
 // تبويب «الغرف»: الفراغات (الريسبشن مثلاً) بأبعادها وصور الموقع (التصميم الإنشائي)، ونموذج التصميم لكل اقتراح من الثلاثة،
 // ومولّد البرومت اللي بيتلصق في Gemini مع الصور بالترتيب. مفيش استدعاء تلقائي لأي خدمة ذكاء اصطناعي هنا (بدون تكلفة).
+import { ActionButton } from "@/components/ai-designer/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Plus, Trash2, Upload, X } from "lucide-react";
-import GoldButton from "@/components/ui/GoldButton";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import { Card, Field, INPUT_CLASS, NumberInput, SelectInput, TextInput } from "./fields";
@@ -226,7 +226,7 @@ export default function RoomsTab({ project }: Props) {
             </Field>
             <Field label="الطول (م)" error={newErrors.lengthM}><NumberInput value={newForm.lengthM} onChange={(v) => setNewForm({ ...newForm, lengthM: v })} allowDecimals placeholder="6.5" /></Field>
             <Field label="العرض (م)" error={newErrors.widthM}><NumberInput value={newForm.widthM} onChange={(v) => setNewForm({ ...newForm, widthM: v })} allowDecimals placeholder="3.8" /></Field>
-            <div className="col-span-2"><GoldButton size="fill" disabled={busy !== null} onClick={addSpace}>{busy === "create" ? "جاري الإضافة..." : "إضافة الفراغ"}</GoldButton></div>
+            <div className="col-span-2"><ActionButton disabled={busy !== null} onClick={addSpace}>{busy === "create" ? "جاري الإضافة..." : "إضافة الفراغ"}</ActionButton></div>
           </div>
         )}
         {spaces.length === 0 && !adding && <p className="text-xs text-gray-400">مفيش فراغات لسه. ارفع المخطط من «بيانات المشروع» أو ابدأ بفراغ جديد.</p>}
@@ -325,7 +325,7 @@ export default function RoomsTab({ project }: Props) {
             </div>
           </Card>
 
-          <GoldButton size="fill" disabled={busy !== null || !dirty} onClick={save}>{busy === "save" ? "جاري الحفظ..." : dirty ? "حفظ الفراغ" : "محفوظ"}</GoldButton>
+          <ActionButton disabled={busy !== null || !dirty} onClick={save}>{busy === "save" ? "جاري الحفظ..." : dirty ? "حفظ الفراغ" : "محفوظ"}</ActionButton>
           {notice && <p className="text-[11px] font-bold text-emerald-400">{notice}</p>}
 
           <Card title="البرومت لـ Gemini" hint="الصق البرومت في Gemini وارفق الصور بنفس الترتيب المكتوب تحت. البرومت بيتحدّث فوراً مع أي تعديل في النموذج.">
@@ -336,7 +336,7 @@ export default function RoomsTab({ project }: Props) {
             {result && (
               <>
                 <textarea ref={promptRef} readOnly value={result.prompt} rows={14} className={INPUT_CLASS.replace("h-11", "min-h-60") + " py-2 leading-relaxed"} aria-label="البرومت" />
-                <GoldButton size="fill" onClick={copyPrompt}><Copy size={14} /> {copied ? "اتنسخ" : "نسخ البرومت"}</GoldButton>
+                <ActionButton onClick={copyPrompt}><Copy size={14} /> {copied ? "اتنسخ" : "نسخ البرومت"}</ActionButton>
                 {result.attachments.length > 0 && (
                   <div className="space-y-2">
                     <div className="text-[11px] font-black text-[#D4AF37]">الصور اللي هترفقها في Gemini بالترتيب:</div>
@@ -360,8 +360,8 @@ export default function RoomsTab({ project }: Props) {
 
           {confirmDelete ? (
             <div className="grid grid-cols-2 gap-2">
-              <GoldButton size="fill" disabled={busy !== null} onClick={removeSpace}>تأكيد حذف الفراغ</GoldButton>
-              <GoldButton toggle active={false} size="fill" onClick={() => setConfirmDelete(false)}>إلغاء</GoldButton>
+              <ActionButton disabled={busy !== null} onClick={removeSpace}>تأكيد حذف الفراغ</ActionButton>
+              <ActionButton variant="secondary" onClick={() => setConfirmDelete(false)}>إلغاء</ActionButton>
             </div>
           ) : (
             <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-400 cursor-pointer hover:underline"><Trash2 size={13} /> حذف الفراغ</button>

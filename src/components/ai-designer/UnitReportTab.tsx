@@ -1,11 +1,11 @@
 "use client";
 
 // تبويب «التقرير»: تقرير الوحدة بالفراغات المعتمدة، ويتطبع أو يتحفظ PDF من المتصفح (A4).
+import { ActionButton } from "@/components/ai-designer/ui";
 import LoadingScreen from "@/components/ai-designer/LoadingScreen";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer } from "lucide-react";
-import GoldButton from "@/components/ui/GoldButton";
 import { Card } from "./fields";
 import { DesignApiError } from "@/lib/designProjectsApi";
 import type { DesignProjectRow } from "@/lib/designProjectsLogic";
@@ -186,7 +186,7 @@ export default function UnitReportTab({ project }: { project: DesignProjectRow }
   return (
     <div className="space-y-3">
       <style>{PRINT_CSS}</style>
-      <GoldButton size="fill" onClick={() => window.print()}><Printer size={14} /> طباعة التقرير / حفظ PDF</GoldButton>
+      <ActionButton onClick={() => window.print()}><Printer size={14} /> طباعة التقرير / حفظ PDF</ActionButton>
       <div className="rounded-2xl overflow-hidden border border-[#D4AF37]/50"><ReportBody report={report} date={date} /></div>
       {createPortal(<div id="unit-report-print"><ReportBody report={report} date={date} /></div>, document.body)}
     </div>

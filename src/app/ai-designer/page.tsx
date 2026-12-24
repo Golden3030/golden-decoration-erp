@@ -1,12 +1,12 @@
 "use client";
 
 // Golden AI Designer: مستشار الألوان والتصميم الداخلي (بيانات المشروع، تصميم الوحدة، الخامات، التقرير).
+import { ActionButton } from "@/components/ai-designer/ui";
 import LoadingScreen from "@/components/ai-designer/LoadingScreen";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Palette, Plus, Save, Trash2 } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
-import GoldButton from "@/components/ui/GoldButton";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import ProjectDataTab from "@/components/ai-designer/ProjectDataTab";
 import MaterialsTab from "@/components/ai-designer/MaterialsTab";
@@ -48,6 +48,7 @@ export default function AiDesignerPage() {
   const [form, setForm] = useState<DesignProjectForm>(emptyForm());
   const [errors, setErrors] = useState<FormErrors>({});
   const [tab, setTab] = useState<TabKey>("data");
+  const [unitDirty, setUnitDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -256,9 +257,9 @@ export default function AiDesignerPage() {
     return shell(
       <>
         {title}
-        <GoldButton size="fill" onClick={() => openEditor(null)}>
+        <ActionButton onClick={() => openEditor(null)}>
           <Plus size={14} /> مشروع تصميم جديد
-        </GoldButton>
+        </ActionButton>
         {listError && <p className="text-xs font-bold text-rose-400">{listError}</p>}
         {listLoading && <p className="text-xs text-gray-400">جاري التحميل...</p>}
         {!listLoading && !listError && projects.length === 0 && (
@@ -286,8 +287,8 @@ export default function AiDesignerPage() {
               {canDeleteDesign(me.role) &&
                 (confirmDeleteId === p.id ? (
                   <div className="grid grid-cols-2 gap-2">
-                    <GoldButton size="fill" onClick={() => remove(p.id)}>تأكيد الحذف</GoldButton>
-                    <GoldButton toggle active={false} size="fill" onClick={() => setConfirmDeleteId(null)}>إلغاء</GoldButton>
+                    <ActionButton onClick={() => remove(p.id)}>تأكيد الحذف</ActionButton>
+                    <ActionButton variant="secondary" onClick={() => setConfirmDeleteId(null)}>إلغاء</ActionButton>
                   </div>
                 ) : (
                   <button
@@ -325,15 +326,15 @@ export default function AiDesignerPage() {
         <div className="rounded-xl border border-amber-400/60 bg-[#07132a] p-3 space-y-2">
           <p className="text-xs font-bold text-amber-300">في تعديلات غير محفوظة هتضيع لو خرجت.</p>
           <div className="grid grid-cols-2 gap-2">
-            <GoldButton size="fill" onClick={leaveEditor}>خروج بدون حفظ</GoldButton>
-            <GoldButton toggle active={false} size="fill" onClick={() => setConfirmLeave(false)}>رجوع للتعديل</GoldButton>
+            <ActionButton onClick={leaveEditor}>خروج بدون حفظ</ActionButton>
+            <ActionButton variant="secondary" onClick={() => setConfirmLeave(false)}>رجوع للتعديل</ActionButton>
           </div>
         </div>
       )}
 
       <h1 className="text-lg font-black text-[#D4AF37]">{form.title.trim() || "مشروع تصميم جديد"}</h1>
 
-      <SegmentedTabs ariaLabel="أقسام مشروع التصميم" options={TABS} value={tab} onChange={setTab} />
+      <SegmentedTabs ariaLabel="أقسام مشروع التصميم" options={TABS} value={tab} onChange={(t: TabKey) => { if (!unitDirty || window.confirm("فيه تعديلات غير محفوظة في الفراغ. تسيبها؟")) setTab(t); }} />
 
       {tab === "data" && (
         <ProjectDataTab
@@ -355,7 +356,7 @@ export default function AiDesignerPage() {
       )}
       {tab === "unit" &&
         (saved ? (
-          <UnitDesignTab project={saved} />
+          <UnitDesignTab project={saved} onDirtyChange={setUnitDirty} />
         ) : (
           <Card title="تصميم الوحدة">
             <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها ارفع المخطط أو أضف الفراغات.</p>
@@ -380,9 +381,9 @@ export default function AiDesignerPage() {
           </Card>
         ))}
 
-      <GoldButton size="fill" disabled={saving || !dirty} onClick={save}>
+      <ActionButton disabled={saving || !dirty} onClick={save}>
         <Save size={14} /> {saving ? "جاري الحفظ..." : saved ? "حفظ التعديلات" : "حفظ المشروع"}
-      </GoldButton>
+      </ActionButton>
       {notice && <p className={`text-xs font-bold ${notice.ok ? "text-emerald-400" : "text-rose-400"}`}>{notice.text}</p>}
     </>
   );

@@ -2,9 +2,9 @@
 
 // تبويب «الخامات» (دهانات): استيراد وإدارة كتالوج دهانات الشركة (الإدارة) وعرضه. اختيار الألوان في «تصميم الوحدة».
 // كل لون معروض سجل فعلي من الكتالوج، ومفيش أي دهان مخترع.
+import { ActionButton } from "@/components/ai-designer/ui";
 import LoadingScreen from "@/components/ai-designer/LoadingScreen";
 import { useEffect, useMemo, useState } from "react";
-import GoldButton from "@/components/ui/GoldButton";
 import { Card, INPUT_CLASS, Swatch } from "./fields";
 import { deltaE76, findNearestColors, hexToLab, matchQuality } from "@/lib/colorMatch";
 import { colorNameAr } from "@/lib/colorNames";
@@ -156,9 +156,9 @@ export default function MaterialsTab({ canManage }: Props) {
           <FilePickButton label={PAINT_LABELS.chooseFile} onPick={onFile} />
           {fileName && <p className="text-[11px] text-gray-300">{PAINT_LABELS.fileChosen(fileName)}</p>}
           <p className="text-[10px] text-gray-500">{PAINT_LABELS.excelHint}</p>
-          <GoldButton size="fill" disabled={busy || importText.trim() === ""} onClick={() => setPreview(parsePaintImport(importText, brand))}>
+          <ActionButton disabled={busy || importText.trim() === ""} onClick={() => setPreview(parsePaintImport(importText, brand))}>
             {PAINT_LABELS.check}
-          </GoldButton>
+          </ActionButton>
           {preview && (
             <div className="space-y-2">
               <p className="text-xs text-[#F0E6D2]">
@@ -172,9 +172,9 @@ export default function MaterialsTab({ canManage }: Props) {
                 </ul>
               )}
               {preview.rows.length > 0 && (
-                <GoldButton size="fill" disabled={busy} onClick={runImport}>
+                <ActionButton disabled={busy} onClick={runImport}>
                   {busy ? PAINT_LABELS.importing : PAINT_LABELS.doImport(preview.rows.length)}
-                </GoldButton>
+                </ActionButton>
               )}
             </div>
           )}

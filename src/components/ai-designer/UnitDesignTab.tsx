@@ -4,8 +4,8 @@
 import LoadingScreen from "@/components/ai-designer/LoadingScreen";
 import { useEffect, useRef, useState } from "react";
 import { Copy, Plus, Printer, Trash2, Upload, X } from "lucide-react";
-import GoldButton from "@/components/ui/GoldButton";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
+import { ActionButton, Section } from "./ui";
 import { Card, Field, INPUT_CLASS, NumberInput, SelectInput, TextInput } from "./fields";
 import { ImagePick } from "./RoomsTab";
 import PaintPick from "./PaintPick";
@@ -27,7 +27,7 @@ import {
   type ImageRef, type SpaceBrief, type SpaceForm, type SpaceFormErrors, type SpaceRow,
 } from "@/lib/spaceBrief";
 import {
-  UNIT_STATUS_LABELS, approvalBlockers, buildUnitBoard, clientNeeds, buildUnitPrompt, isWet, readUnitDesign, spaceType, suggestFromWall, unitStatus, withApprovalRule,
+  UNIT_STATUS_LABELS, approvalBlockers, buildUnitBoard, clientNeeds, buildUnitPrompt, isWet, readUnitDesign, spaceType, suggestFromWall, unitStatus, withApprovalRule, copyFinishes, setResult,
   type PromptMode, type UnitDesign,
 } from "@/lib/unitDesign";
 
@@ -44,7 +44,8 @@ const draftOf = (row: SpaceRow): Draft => {
   };
 };
 
-export default function UnitDesignTab({ project }: { project: DesignProjectRow }) {
+export default function UnitDesignTab({ project, onDirtyChange }: { project: DesignProjectRow; onDirtyChange?: (d: boolean) => void }) {
+  const [copyTo, setCopyTo] = useState("all");
   const [spaces, setSpaces] = useState<SpaceRow[] | null>(null);
   const [catalog, setCatalog] = useState<PaintColorRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -63,6 +64,49 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
   const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
+
+  // تنبيه قبل ضياع التعديلات (تحديث الصفحة أو تغيير التاب)
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  async function copyDesign() {
+    if (!saved || !spaces) return;
+    const targets = spaces.filter((x) => x.id !== selectedId && (copyTo === "all" || x.id === copyTo));
+    setBusy(true); setError(null); setNotice(null);
+    let done = 0;
+    try {
+      for (const t of targets) {
+        const row = await updateSpace(t.id, {
+          name: t.name, length_m: t.length_m, width_m: t.width_m, site_photos: normalizeSitePhotos(t.site_photos),
+          unit_design: copyFinishes(saved.design, readUnitDesign(t)),
+        });
+        setSpaces((l) => (l ?? []).map((x) => (x.id === row.id ? row : x)));
+        done++;
+      }
+      setNotice(`اتنسخ التصميم لـ ${done} فراغ.`);
+    } catch (e) { setError(`${errMsg(e)} (اتنسخ ${done} من ${targets.length})`); } finally { setBusy(false); }
+  }
+
+  // تحميل صور البرومت مرقمة بنفس ترتيبها
+  async function downloadAll(list: { n: number; path: string }[]) {
+    setBusy(true); setError(null);
+    try {
+      for (const a of list) {
+        const res = await fetch(a.path.startsWith("/") ? a.path : designImageUrl(a.path));
+        if (!res.ok) throw new Error("download");
+        const url = URL.createObjectURL(await res.blob());
+        const link = document.createElement("a");
+        link.href = url; link.download = `${a.n}.${a.path.split(".").pop()}`; link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      }
+    } catch { setError("تعذّر تحميل بعض الصور، افتحها واحدة واحدة."); } finally { setBusy(false); }
+  }
 
   function open(row: SpaceRow) {
     const d = draftOf(row);
@@ -190,7 +234,7 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
             <Field label="اسم الفراغ *" error={newErrors.name} wide><TextInput value={newForm.name} onChange={(v) => setNewForm({ ...newForm, name: v })} /></Field>
             <Field label="الطول (م)" error={newErrors.lengthM}><NumberInput value={newForm.lengthM} onChange={(v) => setNewForm({ ...newForm, lengthM: v })} allowDecimals /></Field>
             <Field label="العرض (م)" error={newErrors.widthM}><NumberInput value={newForm.widthM} onChange={(v) => setNewForm({ ...newForm, widthM: v })} allowDecimals /></Field>
-            <div className="col-span-2"><GoldButton size="fill" disabled={busy} onClick={addSpace}>إضافة الفراغ</GoldButton></div>
+            <div className="col-span-2"><ActionButton disabled={busy} onClick={addSpace}>إضافة الفراغ</ActionButton></div>
           </div>
         )}
         {spaces.length === 0 && !adding && <p className="text-xs text-gray-400">مفيش فراغات لسه. ارفع المخطط من «بيانات المشروع» أو أضف فراغ.</p>}
@@ -198,7 +242,7 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
 
       {draft && brief && result && input && (
         <>
-          <Card title="1) بيانات الفراغ">
+          <Section title="1) بيانات الفراغ">
             <div className="grid grid-cols-2 gap-3">
               <Field label="اسم الفراغ *" error={formErrors.name}><TextInput value={draft.form.name} onChange={(v) => patch({ form: { ...draft.form, name: v } })} /></Field>
               <Field label="نوع الفراغ"><SelectInput value={draft.type} onChange={(v) => patch({ type: asRoomType(v) })} options={opts(ROOM_TYPE_LABELS)} emptyLabel={ROOM_TYPE_LABELS.other} /></Field>
@@ -222,9 +266,9 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
                 </label>
               )}
             </div>
-          </Card>
+          </Section>
 
-          <Card title="2) الألوان والخامات" hint="ألوان العميل المفضلة بتظهر أول القايمة.">
+          <Section title="2) الألوان والخامات" open>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2 space-y-1">
                 <ImagePick label="تصميم مرجعي (عايز تصميم مماثل له)" value={draft.design.reference} busy={busy} onPick={(f) => void upload("reference", f, (d, r) => ({ ...d, design: { ...d.design, reference: r } }))} onClear={() => setDesign({ reference: null })} />
@@ -273,20 +317,28 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
                 <textarea value={brief.extra_notes} onChange={(e) => setBrief({ extra_notes: e.target.value })} rows={3} className={INPUT_CLASS.replace("h-11", "min-h-20") + " py-2"} />
               </Field>
             </div>
-          </Card>
+          </Section>
 
-          <GoldButton size="fill" disabled={busy || !dirty} onClick={() => persist(draft, "تم الحفظ.")}>{busy ? "جاري التنفيذ..." : dirty ? "حفظ الفراغ" : "محفوظ"}</GoldButton>
-          {dirty && saved && <button type="button" onClick={() => { setDraft(saved); setError(null); }} className="text-[11px] font-bold text-amber-300 cursor-pointer hover:underline">تجاهل التعديلات</button>}
-          {notice && <p className="text-[11px] font-bold text-emerald-400">{notice}</p>}
+          {spaces.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#F0E6D2]">
+              <span>انسخ الأرضية والسقف والدهانات إلى</span>
+              <select aria-label="الفراغ المنسوخ إليه" value={copyTo} onChange={(e) => setCopyTo(e.target.value)} className={INPUT_CLASS + " !w-auto cursor-pointer"}>
+                <option value="all">كل الفراغات</option>
+                {spaces.filter((x) => x.id !== selectedId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+              <ActionButton variant="secondary" disabled={busy || dirty} onClick={copyDesign}>نسخ</ActionButton>
+            </div>
+          )}
 
-          <Card title="3) البرومت" hint="انسخه في Gemini وارفق الصور بالترتيب.">
+          <Section title="3) البرومت" open>
             <Field label="المطلوب من Gemini" wide>
               <SelectInput value={mode} onChange={(v) => setMode(v === "full_board" ? "full_board" : "render_only")} emptyLabel="لوحة كاملة بالتفاصيل"
                 options={[{ value: "full_board", label: "لوحة كاملة بالتفاصيل (زي القالب)" }, { value: "render_only", label: "صورة واقعية فقط" }]} />
             </Field>
             {result.warnings.length > 0 && <ul className="list-disc pr-4 space-y-1 text-[11px] font-bold text-amber-300">{result.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
             <textarea ref={promptRef} readOnly value={result.prompt} rows={10} aria-label="البرومت" className={INPUT_CLASS.replace("h-11", "min-h-40") + " py-2 leading-relaxed"} />
-            <GoldButton size="fill" onClick={copyPrompt}><Copy size={14} /> نسخ البرومت</GoldButton>
+            <ActionButton onClick={copyPrompt}><Copy size={14} /> نسخ البرومت</ActionButton>
+            {result.attachments.length > 0 && <ActionButton variant="secondary" disabled={busy} onClick={() => downloadAll(result.attachments)}>تحميل كل الصور</ActionButton>}
             {result.attachments.length > 0 && (
               <ul className="space-y-1">
                 {result.attachments.map((a) => (
@@ -297,9 +349,9 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
                 ))}
               </ul>
             )}
-          </Card>
+          </Section>
 
-          <Card title="4) النتيجة والاعتماد">
+          <Section title="4) النتيجة والاعتماد" open>
             <label className="flex items-center justify-center w-full h-11 rounded-xl border border-[#D4AF37]/60 text-[#D4AF37] text-xs font-bold cursor-pointer hover:bg-[#D4AF37]/10">
               {draft.design.result ? "استبدال صورة النتيجة (بيلغي الاعتماد)" : "رفع صورة النتيجة من Gemini"}
               <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={busy}
@@ -308,31 +360,49 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
                   void upload("render", file, (d) => d).then((image) => {
                     if (!image) return;
                     setChecked(false);
-                    void persist({ ...draft, design: { ...draft.design, result: { image, board: mode === "full_board" } } }, "اترفعت الصورة واتحفظ الفراغ.");
+                    void persist({ ...draft, design: setResult(draft.design, image, mode === "full_board") }, "اترفعت الصورة واتحفظ الفراغ.");
                   });
                 }} />
             </label>
             {draft.design.result && (
               <BoardView data={buildUnitBoard(input)} renderImagePath={draft.design.result.image.path} imageOnly={draft.design.result.board} />
             )}
+            {draft.design.history.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {draft.design.history.map((h) => (
+                  <button key={h.path} type="button" disabled={busy} title="استرجاع النتيجة دي" onClick={() => persist({ ...draft, design: setResult(draft.design, h, draft.design.result?.board ?? false) }, "رجعت النتيجة السابقة.")} className="h-16 w-20 overflow-hidden rounded-lg border border-[#243556] cursor-pointer hover:border-[#D4AF37]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={designImageUrl(h.path)} alt="نتيجة سابقة" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
             {draft.design.result && status !== "approved" && (
               <>
                 <ToggleSwitch checked={checked} onChange={setChecked} label="راجعت الصورة: الحوائط والفتحات مطابقة للموقع" />
-                <GoldButton size="fill" disabled={busy || dirty || !checked || blockers.length > 0}
-                  onClick={() => persist({ ...draft, design: { ...draft.design, approved_at: new Date().toISOString() } }, "تم اعتماد الفراغ.")}>اعتماد الفراغ</GoldButton>
+                <ActionButton disabled={busy || dirty || !checked || blockers.length > 0}
+                  onClick={() => persist({ ...draft, design: { ...draft.design, approved_at: new Date().toISOString() } }, "تم اعتماد الفراغ.")}>اعتماد الفراغ</ActionButton>
                 {blockers.length > 0 && <p className="text-[11px] font-bold text-amber-300">ناقص للاعتماد: {blockers.join("، ")}.</p>}
                 {dirty && <p className="text-[10px] text-gray-500">احفظ التعديلات قبل الاعتماد.</p>}
               </>
             )}
             {status === "approved" && !dirty && (
-              <GoldButton size="fill" onClick={() => window.print()}><Printer size={14} /> طباعة اللوحة A3 / حفظ PDF</GoldButton>
+              <ActionButton onClick={() => window.print()}><Printer size={14} /> طباعة اللوحة A3 / حفظ PDF</ActionButton>
             )}
-          </Card>
+          </Section>
+
+          <div className="sticky bottom-2 z-30 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4AF37]/50 bg-[#020B1C]/95 p-2">
+            <span role="status" className="text-[11px] font-bold text-emerald-400">{notice ?? (dirty ? "فيه تعديلات غير محفوظة" : "")}</span>
+            <span>
+              {dirty && saved && <ActionButton variant="secondary" onClick={() => { setDraft(saved); setError(null); }}>تجاهل</ActionButton>}
+              <ActionButton disabled={busy || !dirty} onClick={() => persist(draft, "تم الحفظ.")}>{busy ? "جاري التنفيذ..." : dirty ? "حفظ الفراغ" : "محفوظ"}</ActionButton>
+            </span>
+          </div>
 
           {confirmDelete ? (
             <div className="grid grid-cols-2 gap-2">
-              <GoldButton size="fill" disabled={busy} onClick={removeSpace}>تأكيد حذف الفراغ</GoldButton>
-              <GoldButton toggle active={false} size="fill" onClick={() => setConfirmDelete(false)}>إلغاء</GoldButton>
+              <ActionButton disabled={busy} onClick={removeSpace}>تأكيد حذف الفراغ</ActionButton>
+              <ActionButton variant="secondary" onClick={() => setConfirmDelete(false)}>إلغاء</ActionButton>
             </div>
           ) : (
             <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-400 cursor-pointer hover:underline"><Trash2 size={13} /> حذف الفراغ</button>
