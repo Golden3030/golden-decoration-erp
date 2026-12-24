@@ -250,7 +250,7 @@ export default function UnitDesignTab({ project }: { project: DesignProjectRow }
               <Field label="لون الأرضية"><TextInput value={brief.floor.color} onChange={(color) => setBrief({ floor: { ...brief.floor, color } })} /></Field>
               <Field label="الشكل / النقشة"><TextInput value={brief.floor.pattern} onChange={(pattern) => setBrief({ floor: { ...brief.floor, pattern } })} /></Field>
               <Field label="مقاس الأرضية" wide><TextInput value={brief.floor.size} onChange={(size) => setBrief({ floor: { ...brief.floor, size } })} /></Field>
-              <div className="col-span-2"><ImagePick label="شكل بلاطة الأرضية" value={brief.floor.image} busy={busy} onPick={(f) => void upload("floor", f, (d, r) => ({ ...d, design: { ...d.design, brief: { ...d.design.brief, floor: { ...d.design.brief.floor, image: r } } } }))} onClear={() => setBrief({ floor: { ...brief.floor, image: null } })} /></div>
+              <div className="col-span-2"><ImagePick label="شكل الأرضيات" value={brief.floor.image} busy={busy} onPick={(f) => void upload("floor", f, (d, r) => ({ ...d, design: { ...d.design, brief: { ...d.design.brief, floor: { ...d.design.brief.floor, image: r } } } }))} onClear={() => setBrief({ floor: { ...brief.floor, image: null } })} /></div>
 
               <Field label="السقف" wide><SelectInput value={brief.ceiling.type} onChange={(v) => setBrief({ ceiling: { ...brief.ceiling, type: CEILING_TYPES.find((m) => m === v) ?? "flat_led_trough" } })} options={opts(SPACE_LABELS.ceilingType)} emptyLabel={SPACE_LABELS.ceilingType.flat_led_trough} /></Field>
               <Field label="ملاحظة على السقف" wide><TextInput value={brief.ceiling.note} onChange={(note) => setBrief({ ceiling: { ...brief.ceiling, note } })} /></Field>

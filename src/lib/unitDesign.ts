@@ -28,7 +28,7 @@ export interface UnitDesign {
   approved_at: string | null;
 }
 export type UnitStatus = "todo" | "review" | "approved";
-export const UNIT_STATUS_LABELS: Record<UnitStatus, string> = { todo: "لسه", review: "تحت المراجعة", approved: "معتمد" };
+export const UNIT_STATUS_LABELS: Record<UnitStatus, string> = { todo: "لم يبدأ", review: "تحت المراجعة", approved: "معتمد" };
 export const unitStatus = (d: UnitDesign): UnitStatus => (d.approved_at ? "approved" : d.result ? "review" : "todo");
 export const isWet = (type: RoomType) => type === "kitchen" || type === "bathroom";
 
