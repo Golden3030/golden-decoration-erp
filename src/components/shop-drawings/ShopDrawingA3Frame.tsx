@@ -4,7 +4,7 @@ import React, { useRef, useState } from "react";
 import { Printer, Download } from "lucide-react";
 import GoldButton from "@/components/ui/GoldButton";
 import CadSheet from "./CadSheet";
-import CadViewer from "./CadViewer";
+import CadViewer, { type DrawTool } from "./CadViewer";
 import { KIND_LABELS, type CadElement } from "@/lib/cadTypes";
 import { buildSheetSvg, downloadPng, printSheets, toDataUrl } from "@/lib/sheetExport";
 
@@ -39,7 +39,7 @@ interface Props {
   highlightId?: string | null;
   approved?: boolean;
   metersPerWidth?: number | null;
-  drawing?: { type: "wall" | "opening"; kind: string } | null;
+  drawing?: DrawTool | null;
   onDraw?: (points: CadElement["points"]) => void;
   onSize?: (size: { w: number; h: number }) => void;
 }
@@ -153,7 +153,7 @@ export default function ShopDrawingA3Frame({
           ],
           table,
           totals,
-          legend: v.key === "modified" ? legend.filter((l) => !isArc || elements.some((e) => e.kind === l.kind)) : [],
+          legend: isArc && v.key === "modified" ? legend.filter((l) => elements.some((e) => e.kind === l.kind)) : [],
           scaleBar: metersPerWidth || undefined,
           planW: planSize.w,
           planH: planSize.h,

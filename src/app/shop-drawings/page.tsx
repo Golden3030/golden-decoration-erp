@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import GoldButton from "@/components/ui/GoldButton";
 import PipelineStepNavigator from "@/components/shop-drawings/PipelineStepNavigator";
+import type { DrawTool } from "@/components/shop-drawings/CadViewer";
 import ShopDrawingA3Frame from "@/components/shop-drawings/ShopDrawingA3Frame";
 import {
   SHOP_DRAWINGS_PROMPTS,
@@ -33,6 +34,8 @@ import {
 import { KIND_LABELS, toSizedDataUrl, type CadElement } from "@/lib/cadTypes";
 import { ARC_KINDS, findConflicts, type ArcItem } from "@/lib/arcItems";
 import ArcPanel from "@/components/shop-drawings/ArcPanel";
+import FurniturePanel from "@/components/shop-drawings/FurniturePanel";
+import { FURNITURE_PRESETS, boxAt, centerOf, footprint, furnitureRows, groupKey, rotateElement } from "@/lib/furniture";
 import type { ShopDrawingsState, ShopDrawingStepState } from "@/lib/shopDrawingsTypes";
 
 // إحداثيات الرسم مرتبطة بصورة المسقط، فتغييرها يلغي نتائج كل اللوحات
@@ -98,6 +101,9 @@ export default function ShopDrawingsHubPage() {
   const [metersPerWidth, setMetersPerWidth] = useState<number | null>(null); // لا يتأثر بتصغير الصورة
   const metersPerPx = metersPerWidth && planSize ? metersPerWidth / planSize.w : null;
   const [thickness, setThickness] = useState(10);
+  const [preset, setPreset] = useState(0);
+  const [dims, setDims] = useState({ w: "1.6", d: "2" });
+  const [rotation, setRotation] = useState(0);
   const [saving, setSaving] = useState(false);
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -479,7 +485,8 @@ export default function ShopDrawingsHubPage() {
       );
     });
   };
-  const underlay = underlayFor(currentStepCode);
+  const layer = (e: CadElement) => (e.type === "furniture" ? 3 : e.type === "opening" ? 2 : e.kind === "new" ? 1 : 0);
+  const underlay = underlayFor(currentStepCode).sort((a, b) => layer(a) - layer(b));
 
   const handleGenerateDrawing = async () => {
     const code = currentStepCode;
@@ -579,6 +586,48 @@ export default function ShopDrawingsHubPage() {
   const activeItem = items.find((i) => i.id === tool);
   const activeKind = tool === "scale" ? "new" : activeItem?.kind;
 
+  const isFurniture = currentStepCode === "GD-FUR-01";
+  const pieces = state.steps["GD-FUR-01"]?.elements || [];
+  const movingPiece = tool?.startsWith("move:") ? pieces.find((e) => `move:${e.id}` === tool) : undefined;
+  const width = Number(dims.w.replace(",", "."));
+  const depth = Number(dims.d.replace(",", "."));
+
+  const setPieces = (change: (list: CadElement[]) => CadElement[]) =>
+    setState((prev) => {
+      const step = prev.steps["GD-FUR-01"];
+      const elements = change(step.elements || []);
+      return {
+        ...prev,
+        steps: {
+          ...prev.steps,
+          "GD-FUR-01": {
+            ...step,
+            status: elements.length ? "generated" : "not_started",
+            approvedAt: null,
+            resultImage: prev.project.floorPlanImage,
+            elements
+          }
+        }
+      };
+    });
+
+  const furnitureTool = (): DrawTool | null => {
+    if (tool === "scale") return { type: "wall", kind: "new" };
+    if (!metersPerWidth || !planSize) return null;
+    if (movingPiece) {
+      const [a, b] = movingPiece.points;
+      return { type: "furniture", kind: movingPiece.kind, rotation: movingPiece.rotation, box: { w: b.x - a.x, h: b.y - a.y } };
+    }
+    if (tool !== "place" || !(width > 0 && depth > 0)) return null;
+    const box = footprint(width, depth, rotation, metersPerWidth, planSize);
+    return { type: "furniture", kind: FURNITURE_PRESETS[preset].kind, rotation, box };
+  };
+  const drawTool: DrawTool | null = isFurniture
+    ? furnitureTool()
+    : currentStepCode === "GD-ARC-00" && activeKind
+    ? { type: activeKind === "door" || activeKind === "window" ? "opening" : "wall", kind: activeKind }
+    : null;
+
   const setArcElements = (change: (elements: CadElement[]) => CadElement[]) =>
     setState((prev) => {
       const step = prev.steps["GD-ARC-00"];
@@ -612,6 +661,24 @@ export default function ShopDrawingsHubPage() {
       setTool(null);
       return;
     }
+    if (isFurniture) {
+      if (movingPiece) {
+        const moved = boxAt(centerOf({ ...movingPiece, points }), {
+          w: movingPiece.points[1].x - movingPiece.points[0].x,
+          h: movingPiece.points[1].y - movingPiece.points[0].y
+        });
+        setPieces((list) => list.map((e) => (e.id === movingPiece.id ? { ...e, points: moved } : e)));
+        setTool(null);
+      } else {
+        const item = FURNITURE_PRESETS[preset];
+        const piece: CadElement = {
+          id: `fur-${Date.now()}`, type: "furniture", kind: item.kind, name: item.name,
+          size: `\u2066${width} × ${depth}\u2069`, rotation, points
+        };
+        setPieces((list) => [...list, piece]); // الأداة تظل مفعلة لوضع قطع متتالية
+      }
+      return;
+    }
     if (!activeItem) return;
     const element: CadElement = {
       id: elementId(activeItem),
@@ -627,6 +694,9 @@ export default function ShopDrawingsHubPage() {
 
   // جدول التعديلات من البنود والقياسات الفعلية
   const sheetTables = () => {
+    if (isFurniture) {
+      return [{ title: "جدول حصر الفرش", headers: ["القطعة", "المقاس (م)", "العدد"], rows: furnitureRows(pieces).map((g) => g.row) }];
+    }
     if (currentStepCode !== "GD-ARC-00") return currentStepState.tables || [];
     const height = Number(wallHeight.replace(",", "."));
     const rows = items.map((item) => {
@@ -645,6 +715,11 @@ export default function ShopDrawingsHubPage() {
   };
 
   const deleteRow = (tableIndex: number, rowIndex: number) => {
+    if (isFurniture) {
+      const key = furnitureRows(pieces)[rowIndex]?.key;
+      setPieces((list) => list.filter((e) => groupKey(e) !== key));
+      return;
+    }
     if (currentStepCode === "GD-ARC-00") {
       const item = items[rowIndex];
       eraseItem(item);
@@ -817,6 +892,32 @@ export default function ShopDrawingsHubPage() {
               </div>
             </div>
 
+                {/* تنبيه تلقائي لاختلاف المساحة عن أبعاد المسقط */}
+                {(hasAreaMismatch || areaMismatchNote) && (
+                  <div className="rounded-xl bg-amber-500/15 border border-amber-500/50 p-2.5 text-[11px] text-amber-200 flex items-start gap-2">
+                    <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5 leading-relaxed">
+                      <span className="font-bold text-amber-300 block">تنبيه: اختلاف بين المساحة المعلنة وأبعاد المسقط!</span>
+                      {analyzedAreaNum && analyzedAreaNum > 0 && (
+                        <span className="block">
+                          المعلنة: <strong>{declaredAreaNum || "-"} م²</strong> • المستخرجة من المسقط:{" "}
+                          <strong>{analyzedAreaNum} م²</strong> (فرق: {Math.round(areaDiff * 10) / 10} م²)
+                        </span>
+                      )}
+                      {areaMismatchNote && <span className="block text-[10px] text-amber-100/90">{areaMismatchNote}</span>}
+                    </div>
+                  </div>
+                )}
+
+                {!hasAreaMismatch && !areaMismatchNote && analyzedAreaNum && analyzedAreaNum > 0 && (
+                  <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 px-2.5 py-2 text-[10px] text-emerald-300 flex items-center gap-2">
+                    <CheckCircle2 size={14} className="shrink-0" />
+                    <span>
+                      المساحة المستخرجة من المسقط (~{analyzedAreaNum} م²) متوافقة مع المساحة المعلنة ({declaredAreaNum} م²).
+                    </span>
+                  </div>
+                )}
+
             </div>
 
             <div className="space-y-3">
@@ -891,32 +992,6 @@ export default function ShopDrawingsHubPage() {
                     />
                   </div>
                 </div>
-
-                {/* تنبيه تلقائي لاختلاف المساحة عن أبعاد المسقط */}
-                {(hasAreaMismatch || areaMismatchNote) && (
-                  <div className="rounded-xl bg-amber-500/15 border border-amber-500/50 p-2.5 text-[11px] text-amber-200 flex items-start gap-2">
-                    <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5" />
-                    <div className="space-y-0.5 leading-relaxed">
-                      <span className="font-bold text-amber-300 block">تنبيه: اختلاف بين المساحة المعلنة وأبعاد المسقط!</span>
-                      {analyzedAreaNum && analyzedAreaNum > 0 && (
-                        <span className="block">
-                          المعلنة: <strong>{declaredAreaNum || "-"} م²</strong> • المستخرجة من المسقط:{" "}
-                          <strong>{analyzedAreaNum} م²</strong> (فرق: {Math.round(areaDiff * 10) / 10} م²)
-                        </span>
-                      )}
-                      {areaMismatchNote && <span className="block text-[10px] text-amber-100/90">{areaMismatchNote}</span>}
-                    </div>
-                  </div>
-                )}
-
-                {!hasAreaMismatch && !areaMismatchNote && analyzedAreaNum && analyzedAreaNum > 0 && (
-                  <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 px-2.5 py-2 text-[10px] text-emerald-300 flex items-center gap-2">
-                    <CheckCircle2 size={14} className="shrink-0" />
-                    <span>
-                      المساحة المستخرجة من المسقط (~{analyzedAreaNum} م²) متوافقة مع المساحة المعلنة ({declaredAreaNum} م²).
-                    </span>
-                  </div>
-                )}
 
                 {/* 3. حقول بيانات الخرطوشة (Title Block) */}
                 <div className="space-y-1.5 pt-1">
@@ -1021,7 +1096,7 @@ export default function ShopDrawingsHubPage() {
             </div>
 
             <div className="space-y-3">
-            {currentStepCode !== "GD-ARC-00" && (
+            {currentStepCode !== "GD-ARC-00" && !isFurniture && (
             <div className="space-y-1.5 pt-2">
               <label className="block text-[11px] font-bold text-[#D4AF37]">✍️ ملاحظات خاصة لهذه اللوحة:</label>
               <textarea
@@ -1034,7 +1109,7 @@ export default function ShopDrawingsHubPage() {
             )}
 
             <div className="pt-2 flex flex-col gap-2">
-              {currentStepCode !== "GD-ARC-00" && (
+              {currentStepCode !== "GD-ARC-00" && !isFurniture && (
               <button
                 type="button"
                 onClick={handleGenerateDrawing}
@@ -1082,6 +1157,33 @@ export default function ShopDrawingsHubPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-3 space-y-4 lg:max-h-[90vh] lg:overflow-y-auto">
+          {isFurniture && (
+            <FurniturePanel
+              pieces={pieces}
+              preset={preset}
+              setPreset={(index) => {
+                setPreset(index);
+                setDims({ w: String(FURNITURE_PRESETS[index].w), d: String(FURNITURE_PRESETS[index].d) });
+                setTool(metersPerWidth ? "place" : null);
+              }}
+              dims={dims}
+              setDims={setDims}
+              rotation={rotation}
+              setRotation={setRotation}
+              tool={tool}
+              setTool={setTool}
+              hasScale={metersPerWidth !== null}
+              baseApproved={state.steps["GD-ARC-00"]?.status === "approved"}
+              onRotate={(id) => planSize && setPieces((list) => list.map((e) => (e.id === id ? rotateElement(e, planSize) : e)))}
+              onDelete={(id) => {
+                setTool(null);
+                setHighlightId(null);
+                setPieces((list) => list.filter((e) => e.id !== id));
+              }}
+              onHover={setHighlightId}
+            />
+          )}
+
           {currentStepCode === "GD-ARC-00" && (
             <ArcPanel
               items={items}
@@ -1106,7 +1208,7 @@ export default function ShopDrawingsHubPage() {
             </div>
           )}
 
-          {currentStepCode !== "GD-ARC-00" && Boolean(currentStepState.elements?.length) && (
+          {currentStepCode !== "GD-ARC-00" && !isFurniture && Boolean(currentStepState.elements?.length) && (
             <div className="bg-[#07132a] border border-[#243556] rounded-2xl p-4 shadow-xl space-y-2">
               <h3 className="text-xs font-bold text-[#D4AF37]">العناصر المرسومة (احذف الخاطئ قبل الاعتماد):</h3>
               <ul className="space-y-1 max-h-56 overflow-y-auto">
@@ -1148,7 +1250,7 @@ export default function ShopDrawingsHubPage() {
             notes={currentStepDef?.description}
             tables={sheetTables()}
             onDeleteRow={deleteRow}
-            drawing={currentStepCode === "GD-ARC-00" && activeKind ? { type: activeKind === "door" || activeKind === "window" ? "opening" : "wall", kind: activeKind } : null}
+            drawing={drawTool}
             onDraw={handleDraw}
             onSize={setPlanSize}
             elements={(currentStepState.elements || []).map((e) => (e.type === "wall" ? { ...e, thickness } : e))}

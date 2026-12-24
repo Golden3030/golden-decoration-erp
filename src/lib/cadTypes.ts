@@ -10,6 +10,8 @@ export interface CadElement {
   thickness?: number; // للحوائط: 0..1000 من الضلع الأكبر
   rotation?: number;
   text?: string;
+  name?: string; // اسم قطعة الأثاث
+  size?: string;
   tag?: string; // رقم البند (هـ1، ب1...)
   cols?: number;
   rows?: number;

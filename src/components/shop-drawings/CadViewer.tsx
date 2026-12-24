@@ -12,9 +12,16 @@ interface Props {
   underlay?: CadElement[];
   highlightId?: string | null;
   interactive?: boolean;
-  drawing?: { type: "wall" | "opening"; kind: string } | null; // أداة الرسم اليدوي
+  drawing?: DrawTool | null; // أداة الرسم اليدوي
   onDraw?: (points: CadElement["points"]) => void;
   onSize?: (size: { w: number; h: number }) => void;
+}
+
+export interface DrawTool {
+  type: "wall" | "opening" | "furniture";
+  kind: string;
+  box?: { w: number; h: number }; // قطعة أثاث: توضع بنقرة واحدة
+  rotation?: number;
 }
 
 export interface CadViewerHandle {
@@ -106,9 +113,15 @@ const CadViewer = forwardRef<CadViewerHandle, Props>(function CadViewer(
     return { x: clamp((x / size.w) * 1000), y: clamp((y / size.h) * 1000) };
   };
 
-  const preview: CadElement[] = drawing && start
-    ? [{ id: "draft", ...drawing, points: [start, cursor || start], thickness: 10 }]
-    : [];
+  const boxed = (c: { x: number; y: number }, box: { w: number; h: number }) => [
+    { x: c.x - box.w / 2, y: c.y - box.h / 2 },
+    { x: c.x + box.w / 2, y: c.y + box.h / 2 }
+  ];
+  const preview: CadElement[] = !drawing
+    ? []
+    : drawing.box
+    ? cursor ? [{ id: "draft", type: drawing.type, kind: drawing.kind, rotation: drawing.rotation, points: boxed(cursor, drawing.box) }] : []
+    : start ? [{ id: "draft", type: drawing.type, kind: drawing.kind, points: [start, cursor || start], thickness: 10 }] : [];
   const button = "w-8 h-8 flex items-center justify-center rounded-lg text-gray-200 hover:text-[#D4AF37] cursor-pointer";
 
   return (
@@ -142,7 +155,9 @@ const CadViewer = forwardRef<CadViewerHandle, Props>(function CadViewer(
           if (!drawing || !from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5) return;
           const point = pointAt(e.clientX, e.clientY);
           if (!point) return;
-          if (!start) {
+          if (drawing.box) {
+            onDraw?.(boxed(point, drawing.box));
+          } else if (!start) {
             setStart(point);
             setCursor(point);
           } else {

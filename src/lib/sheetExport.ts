@@ -51,7 +51,7 @@ export function buildSheetSvg(d: SheetData): string {
     y += 4;
     out += rect(sx, y, sw, 7, NAVY) + text(mid, y + 4.8, d.table.title, 3.4, 'fill="#fff" font-weight="bold"');
     y += 7;
-    const widths = [20, 45, 17, 14, 14];
+    const widths = d.table.headers.length === 3 ? [55, 35, 20] : [20, 45, 17, 14, 14];
     const rows = [d.table.headers, ...d.table.rows];
     const h = Math.min(6.5, (bottom - y - d.totals.length * 5 - 2) / rows.length);
     const font = Math.min(2.8, h * 0.55);
@@ -60,7 +60,7 @@ export function buildSheetSvg(d: SheetData): string {
       row.forEach((cell, c) => {
         const w = widths[c] ?? 14;
         x -= w;
-        out += rect(x, y, w, h, r === 0 ? "#eef1f6" : "none", NAVY, 0.15) + text(x + w / 2, y + h / 2 + font * 0.35, cut(cell, c === 1 ? 30 : 14), font, r === 0 ? 'font-weight="bold"' : "");
+        out += rect(x, y, w, h, r === 0 ? "#eef1f6" : "none", NAVY, 0.15) + text(x + w / 2, y + h / 2 + font * 0.35, cut(cell, Math.floor((widths[c] ?? 14) / 1.4)), font, r === 0 ? 'font-weight="bold"' : "");
       });
       y += h;
     });
