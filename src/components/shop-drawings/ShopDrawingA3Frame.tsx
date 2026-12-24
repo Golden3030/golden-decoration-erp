@@ -322,10 +322,10 @@ export default function ShopDrawingA3Frame({
         style={{ minHeight: "560px" }}
       >
         <div className="absolute inset-2 border border-[#D4AF37]/30 pointer-events-none rounded-xl" />
-        <div className="a3-body flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[68vh] min-h-[460px] pb-3">
+        <div className="a3-body flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-115 pb-3">
           {/* الجانب الأيسر: المسقط المعماري */}
           <div className="a3-plan lg:col-span-7 flex flex-col h-full gap-2">
-            <div className="a3-canvas flex-1 w-full h-[460px] lg:h-full relative rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C]/90">
+            <div className="a3-canvas flex-1 w-full h-115 lg:h-full relative rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C]/90">
               {imageSrc ? (
                 <CadViewer
                   imageSrc={imageSrc}

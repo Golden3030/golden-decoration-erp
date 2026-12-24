@@ -42,7 +42,7 @@ export default function PipelineStepNavigator({
               onClick={() => onSelectStep(code)}
               className={`p-2.5 rounded-xl border text-right transition-all flex flex-col justify-between gap-1.5 cursor-pointer relative overflow-hidden ${
                 isCurrent
-                  ? "bg-gradient-to-b from-[#0c1e3d] to-[#040e20] border-[#D4AF37] shadow-[0_0_16px_rgba(212,175,55,0.3)] scale-[1.02]"
+                  ? "bg-linear-to-b from-[#0c1e3d] to-[#040e20] border-[#D4AF37] shadow-[0_0_16px_rgba(212,175,55,0.3)] scale-[1.02]"
                   : isApproved
                   ? "bg-[#020B1C] border-emerald-500/50 hover:border-emerald-400 text-gray-200"
                   : isGenerated

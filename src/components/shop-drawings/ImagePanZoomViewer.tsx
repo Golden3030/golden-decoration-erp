@@ -106,7 +106,7 @@ export default function ImagePanZoomViewer({
         >
           <ZoomOut size={16} />
         </button>
-        <div className="w-[1px] h-4 bg-[#243556]" />
+        <div className="w-px h-4 bg-[#243556]" />
         <button
           type="button"
           onClick={handleReset}

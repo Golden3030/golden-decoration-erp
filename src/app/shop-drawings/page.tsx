@@ -1039,7 +1039,7 @@ export default function ShopDrawingsHubPage() {
                 type="button"
                 onClick={handleGenerateDrawing}
                 disabled={generatingDrawing}
-                className="w-full h-11 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#f3e3b3] text-[#020B1C] font-black text-xs shadow-lg hover:scale-[1.02] active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full h-11 rounded-xl bg-linear-to-r from-[#D4AF37] to-[#f3e3b3] text-[#020B1C] font-black text-xs shadow-lg hover:scale-[1.02] active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {generatingDrawing ? (
                   <>
