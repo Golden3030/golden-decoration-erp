@@ -1,5 +1,5 @@
 // اختبار حصر التصميم (المساحات). التشغيل: npx tsx scripts/test-design-takeoff.ts (القيم محسوبة بالإيد)
-import { designAreas } from "../src/lib/designTakeoff";
+import { designAreas, keepManual } from "../src/lib/designTakeoff";
 import type { SpaceRow } from "../src/lib/spaceBrief";
 
 let fails = 0;
@@ -19,6 +19,9 @@ eq("areas", [a.floor_area, a.wall_area, a.paint_area, a.wall_tile_area, a.basebo
 eq("cut tiles never less than net", [a.tile_floor_m2 >= 26, a.tile_wall_m2 >= 30, a.gyp_boards > 0], [true, true, true]);
 eq("room without dims skipped with warning", [r.rooms, r.warnings.length], [2, 1]);
 eq("no height → no walls", [designAreas([room("صالة", "living", 5, 4)], null).areas.wall_area], [0]);
+
+const line = (name: string, unitPrice: number, manual?: boolean) => ({ category: "c", name, unit: "م", quantity: 2, unitPrice, laborCost: 0, description: "", manual });
+eq("manual price survives recalculation, others refresh", keepManual([line("a", 10), line("b", 20)], [line("a", 99, true), line("b", 5)]).map((l) => l.unitPrice), [99, 20]);
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

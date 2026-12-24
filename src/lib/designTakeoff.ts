@@ -58,3 +58,15 @@ export function designTakeoff(
     .map((l) => ({ ...l, description: `تصميم الوحدة: ${l.description}` }));
   return { lines, warnings };
 }
+
+export type PricedLine = EstimateLineShape & { manual?: boolean };
+
+// السعر المكتوب بالإيد بيفضل بعد «إعادة الحساب»: سعر الوحدة للخامة، والمبلغ للمصنعية
+export function keepManual(fresh: PricedLine[], old: PricedLine[]): PricedLine[] {
+  const key = (l: PricedLine) => `${l.category}|${l.name}|${l.unit}`;
+  const manual = new Map(old.filter((l) => l.manual).map((l) => [key(l), l]));
+  return fresh.map((l) => {
+    const m = manual.get(key(l));
+    return m ? { ...l, unitPrice: m.unitPrice, laborCost: m.laborCost, manual: true } : l;
+  });
+}

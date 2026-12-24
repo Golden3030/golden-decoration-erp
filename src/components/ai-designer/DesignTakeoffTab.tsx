@@ -10,10 +10,9 @@ import { supabase } from "@/lib/supabaseClient";
 import { fetchLaborConfig } from "@/lib/laborLoader";
 import { listSpaces } from "@/lib/designSpacesApi";
 import type { DesignProjectRow } from "@/lib/designProjectsLogic";
-import type { EstimateLineShape } from "@/lib/bomEngine";
-import { designTakeoff } from "@/lib/designTakeoff";
+import { designTakeoff, keepManual, type PricedLine } from "@/lib/designTakeoff";
 
-type Line = EstimateLineShape;
+type Line = PricedLine;
 type Spec = { lines: Line[]; enabled?: boolean; [k: string]: unknown };
 const money = (n: number) => Math.round(n).toLocaleString("en-US");
 const cost = (l: Line) => l.quantity * l.unitPrice + l.laborCost;
@@ -37,14 +36,32 @@ async function writeSpec(projectId: string, category: string, spec: Spec) {
   }
 }
 
-function Lines({ lines, onDelete }: { lines: Line[]; onDelete: (i: number) => void }) {
+function Price({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  return (
+    <label className="flex items-center gap-1 text-[10px] text-gray-400">{label}
+      <input type="number" min={0} inputMode="decimal" value={value || ""} placeholder="0"
+        onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
+        className="w-24 rounded-lg border border-[#243556] bg-[#020B1C] px-2 py-1 text-center text-[11px] text-[#F0E6D2] focus:border-[#D4AF37] outline-none" />
+    </label>
+  );
+}
+
+function Lines({ lines, onDelete, onPrice }: { lines: Line[]; onDelete: (i: number) => void; onPrice?: (i: number, p: Partial<Line>) => void }) {
   return (
     <ul className="divide-y divide-[#243556]">
       {lines.map((l, i) => (
-        <li key={`${l.name}-${i}`} className="flex items-center gap-2 py-2 text-[11px] text-[#F0E6D2]">
+        <li key={`${l.name}-${i}`} className="flex flex-wrap items-center gap-2 py-2 text-[11px] text-[#F0E6D2]">
           <span className="flex-1">{l.name}<span className="block text-gray-500">{l.quantity} {l.unit}</span></span>
           <span className={cost(l) > 0 ? "font-bold" : "font-bold text-amber-300"}>{cost(l) > 0 ? `${money(cost(l))} ج` : "غير مسعّر"}</span>
           <button type="button" aria-label={`حذف ${l.name}`} onClick={() => onDelete(i)} className="cursor-pointer text-rose-400 p-1"><X size={14} /></button>
+          {onPrice && (
+            <span className="flex w-full gap-3">
+              {l.laborCost > 0 && l.unitPrice === 0
+                ? <Price label="المصنعية (إجمالي)" value={l.laborCost} onChange={(laborCost) => onPrice(i, { laborCost })} />
+                : <Price label={`سعر ${l.unit}`} value={l.unitPrice} onChange={(unitPrice) => onPrice(i, { unitPrice })} />}
+              {l.manual && <span className="text-[10px] text-[#D4AF37] self-center">سعر يدوي</span>}
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -80,7 +97,7 @@ export default function DesignTakeoffTab({ project }: { project: DesignProjectRo
         lab.config!, spaces, project.ceiling_height_m,
       );
       const saved = useSaved && design?.enabled && Array.isArray(design.lines);
-      setLines(saved ? design.lines : r.lines);
+      setLines((old) => (saved ? design.lines : keepManual(r.lines, old ?? design?.lines ?? [])));
       setAdded(!!design?.enabled);
       setWarnings(r.warnings);
       setFinishing(quick?.enabled && Array.isArray(quick.lines) ? quick : null);
@@ -110,7 +127,7 @@ export default function DesignTakeoffTab({ project }: { project: DesignProjectRo
     <div className="space-y-4">
       {warnings.length > 0 && <ul className="list-disc pr-4 text-[11px] font-bold text-amber-300">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
       <Card title="بنود تصميم الوحدة" hint="بدون خصم أبواب وشبابيك وبدون هالك غير قص البلاط. الإدارة والإشراف بتتحسب في المقايسة.">
-        <Lines lines={lines} onDelete={(i) => {
+        <Lines lines={lines} onPrice={(i, p) => { setMessage(added ? "اضغط «تحديث المقايسة» لحفظ الأسعار." : null); setLines(lines.map((l, k) => (k === i ? { ...l, ...p, manual: true } : l))); }} onDelete={(i) => {
           const next = lines.filter((_, k) => k !== i);
           setLines(next);
           if (added) void save("unitDesign", designSpec(next), "اتحذف من المقايسة.");

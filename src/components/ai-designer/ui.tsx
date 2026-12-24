@@ -2,21 +2,17 @@
 // أزرار وأقسام «Golden AI Designer»: أحجام مدمجة ودرجتين أهمية.
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import GoldButton from "@/components/ui/GoldButton";
 
-const STYLES = {
-  primary: "bg-gradient-to-l from-[#D4AF37] to-[#b8932a] text-[#07132a] hover:brightness-110",
-  secondary: "border border-[#243556] text-[#F0E6D2] hover:border-[#D4AF37]",
-  danger: "border border-rose-500/50 text-rose-300 hover:bg-rose-500/10",
-};
-
+// بيستخدم الزرار الموحد للبرنامج (GoldButton) بحجم على قد الكلام
 export function ActionButton({ variant = "primary", disabled, onClick, children }: {
-  variant?: keyof typeof STYLES; disabled?: boolean; onClick?: () => void; children: ReactNode;
+  variant?: "primary" | "secondary" | "danger"; disabled?: boolean; onClick?: () => void; children: ReactNode;
 }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick}
-      className={`inline-flex w-fit min-w-28 mx-1 h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-bold cursor-pointer transition disabled:opacity-40 disabled:cursor-not-allowed ${STYLES[variant]}`}>
+    <GoldButton toggle active={variant === "primary"} disabled={disabled} onClick={onClick}
+      className={`!inline-flex w-fit min-w-28 mx-1 !px-5 ${variant === "danger" ? "!text-rose-300 !border-rose-500/50" : ""}`}>
       {children}
-    </button>
+    </GoldButton>
   );
 }
 
