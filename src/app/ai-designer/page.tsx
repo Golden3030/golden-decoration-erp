@@ -11,6 +11,7 @@ import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import ProjectDataTab from "@/components/ai-designer/ProjectDataTab";
 import MaterialsTab from "@/components/ai-designer/MaterialsTab";
 import UnitDesignTab from "@/components/ai-designer/UnitDesignTab";
+import DesignTakeoffTab from "@/components/ai-designer/DesignTakeoffTab";
 import UnitReportTab from "@/components/ai-designer/UnitReportTab";
 import { Card, Swatch } from "@/components/ai-designer/fields";
 import {
@@ -26,11 +27,12 @@ import { ERRORS, STATUS_LABELS } from "@/lib/designerLabels";
 import { resolveStyle } from "@/lib/designStyles";
 import { normalizeFloorPlan } from "@/lib/floorPlan";
 
-type TabKey = "data" | "unit" | "materials" | "report";
+type TabKey = "data" | "unit" | "materials" | "takeoff" | "report";
 const TABS = [
   { key: "data" as const, label: "بيانات المشروع" },
   { key: "unit" as const, label: "تصميم الوحدة" },
   { key: "materials" as const, label: "الخامات" },
+  { key: "takeoff" as const, label: "الحصر" },
   { key: "report" as const, label: "التقرير" },
 ];
 
@@ -370,6 +372,11 @@ export default function AiDesignerPage() {
           <Card title="الخامات">
             <p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها تقدر تدير كتالوج الدهانات.</p>
           </Card>
+        ))}
+
+      {tab === "takeoff" &&
+        (saved ? <DesignTakeoffTab project={saved} /> : (
+          <Card title="الحصر"><p className="text-xs text-[#F0E6D2]">احفظ المشروع الأول، وبعدها أضف الفراغات.</p></Card>
         ))}
 
       {tab === "report" &&

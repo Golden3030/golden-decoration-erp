@@ -1,0 +1,24 @@
+// اختبار حصر التصميم (المساحات). التشغيل: npx tsx scripts/test-design-takeoff.ts (القيم محسوبة بالإيد)
+import { designAreas } from "../src/lib/designTakeoff";
+import type { SpaceRow } from "../src/lib/spaceBrief";
+
+let fails = 0;
+const eq = (name: string, got: unknown, want: unknown) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) fails++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}: got ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
+};
+const room = (name: string, room_type: string, length_m: number | null, width_m: number | null) =>
+  ({ id: name, name, room_type, length_m, width_m, briefs: {}, renders: {}, site_photos: [] }) as unknown as SpaceRow;
+
+// صالة 5×4 وحمام 2×3 بارتفاع 3: أرضية 20+6=26، دهان حوائط 18×3=54، دهان كلي 54+26=80،
+// سيراميك حوائط 10×3=30، وزرة 18، السقف الافتراضي جبس بيت نور للاتنين: 26 م² ومحيط 28
+const r = designAreas([room("صالة", "living", 5, 4), room("حمام", "bathroom", 2, 3), room("ناقص", "living", null, 3)], 3);
+const a = r.areas;
+eq("areas", [a.floor_area, a.wall_area, a.paint_area, a.wall_tile_area, a.baseboard_ml, a.ceiling_area, a.perimeter_ml], [26, 54, 80, 30, 18, 26, 28]);
+eq("cut tiles never less than net", [a.tile_floor_m2 >= 26, a.tile_wall_m2 >= 30, a.gyp_boards > 0], [true, true, true]);
+eq("room without dims skipped with warning", [r.rooms, r.warnings.length], [2, 1]);
+eq("no height → no walls", [designAreas([room("صالة", "living", 5, 4)], null).areas.wall_area], [0]);
+
+console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILED`);
+process.exit(fails === 0 ? 0 : 1);

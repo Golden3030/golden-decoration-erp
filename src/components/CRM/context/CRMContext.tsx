@@ -13,6 +13,7 @@ export const CRMContext = createContext<any>(null);
 // 🌟 تصدير المخطط الفني الموحد للتشطيبات لمنع خطأ الاستيراد بشاشة الـ CRM
 export const DEFAULT_FINISHING_SCHEMA = {
   // الحصر السريع للمقايسة المبدئية (بنود من جدول المعاملات الفنية)
+  unitDesign: { enabled: false, lines: [] as any[] },
   quickBom: {
     enabled: false,
     lines: [] as any[]

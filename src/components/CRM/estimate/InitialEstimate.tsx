@@ -1669,6 +1669,23 @@ export function generateDetailedBOQ(crmData: any, dbMaterials: any[], dbSpecs: a
     }
   }
 
+  // بنود تشطيبات «تصميم الوحدة» (Golden AI Designer)
+  const unitDesign = crmData?.finishing?.unitDesign;
+  if (unitDesign?.enabled && Array.isArray(unitDesign.lines)) {
+    unitDesign.lines.forEach((l: any, idx: number) => {
+      generated.push({
+        id: `gen-unitdesign-${idx}`,
+        category: l.category || "decorations",
+        name: `${l.name} · تصميم الوحدة`,
+        unit: l.unit,
+        quantity: Number(l.quantity) || 0,
+        unitPrice: Number(l.unitPrice) || 0,
+        laborCost: Number(l.laborCost) || 0,
+        description: l.description || "بند من تصميم الوحدة"
+      });
+    });
+  }
+
   // بنود الحصر السريع (المقايسة المبدئية من جدول المعاملات الفنية: خامات + مصنعيات)
   const quickBom = crmData?.finishing?.quickBom;
   if (quickBom?.enabled && Array.isArray(quickBom.lines)) {
