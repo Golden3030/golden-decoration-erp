@@ -54,3 +54,10 @@ export function rotateElement(el: CadElement, plan: Size): CadElement {
   const h = (((b.x - a.x) / 1000) * plan.w * 1000) / plan.h;
   return { ...el, rotation: ((el.rotation || 0) + 90) % 360, points: boxAt(centerOf(el), { w, h }) };
 }
+
+export const FURNITURE_GROUPS: { label: string; kinds: string[] }[] = [
+  { label: "معيشة وسفرة", kinds: ["sofa", "armchair", "table", "console", "tv_unit", "dining", "chair"] },
+  { label: "غرف النوم", kinds: ["bed", "nightstand", "wardrobe", "desk"] },
+  { label: "المطبخ", kinds: ["kitchen_counter", "sink", "stove", "fridge", "oven", "microwave", "hood", "dishwasher", "washer"] },
+  { label: "الحمام", kinds: ["toilet", "basin", "shower"] }
+];

@@ -20,8 +20,10 @@ const field = "w-full bg-[#020B1C] border border-[#243556] rounded-lg p-2 text-x
 export default function AnnotationPanel(p: Props) {
   const tools = [["note:room", "اسم فراغ"], ["note:door", "رقم باب"], ["note:window", "رقم شباك"], ["note:dim", "خط أبعاد"]];
   return (
-    <div className="bg-[#07132a] border border-[#243556] rounded-2xl p-4 space-y-2">
-      <h3 className="text-xs font-bold text-[#D4AF37]">الأسماء والأبعاد</h3>
+    <details className="bg-[#07132a] border border-[#243556] rounded-2xl p-4">
+      <summary className="text-xs font-bold text-[#D4AF37] cursor-pointer">أسماء الفراغات والأبعاد (اختياري)</summary>
+      <div className="space-y-2 pt-3">
+      <p className="text-[11px] text-gray-400">تكتب على اللوحة اسم ومقاس كل فراغ وأرقام الأبواب والشبابيك، ومنها تتعمل جداول المساحات والأبواب والشبابيك.</p>
       <input className={field} placeholder="اسم الفراغ (للفراغ فقط) مثل: Bedroom 1" value={p.form.name} onChange={(e) => p.setForm({ ...p.form, name: e.target.value })} />
       <input className={field} placeholder="المقاس: فراغ 3.8x2.8 (م) · باب 90x220 (سم)" value={p.form.size} onChange={(e) => p.setForm({ ...p.form, size: e.target.value })} />
       <div className="flex flex-wrap gap-1.5">
@@ -32,6 +34,7 @@ export default function AnnotationPanel(p: Props) {
         ))}
       </div>
       <p className="text-[11px] text-gray-400">الفراغ والباب والشباك بنقرة واحدة، وخط الأبعاد بنقرتين ويتحسب طوله من المقياس. الحذف من الجدول.</p>
-    </div>
+      </div>
+    </details>
   );
 }

@@ -589,7 +589,7 @@ export default function ShopDrawingsHubPage() {
     ...(items.length && !metersPerPx ? ["لم يُضبط المقياس، فالأطوال غير محسوبة."] : [])
   ];
   const activeItem = items.find((i) => i.id === tool);
-  const activeKind = tool === "scale" ? "new" : activeItem?.kind;
+  const activeKind = activeItem?.kind;
 
   const isFurniture = currentStepCode === "GD-FUR-01";
   const isEquipment = currentStepCode === "GD-EQP-01";
@@ -623,7 +623,7 @@ export default function ShopDrawingsHubPage() {
   const setPieces = (change: (list: CadElement[]) => CadElement[]) => setSheet("GD-FUR-01", change);
 
   const manualTool = (): DrawTool | null => {
-    if (tool === "scale") return { type: "wall", kind: "new" };
+    if (tool === "scale") return { type: "zone", kind: "ceiling_recessed" };
     if (tool === "note:dim" || tool === "measure") return { type: "dimension", kind: "dimension" };
     if (tool?.startsWith("note:")) return { type: "label", kind: "label", box: { w: 0, h: 0 } };
     if (!metersPerWidth || !planSize) return null;
@@ -642,6 +642,8 @@ export default function ShopDrawingsHubPage() {
   };
   const drawTool: DrawTool | null = isFurniture || isEquipment
     ? manualTool()
+    : currentStepCode === "GD-ARC-00" && tool === "scale"
+    ? { type: "zone", kind: "ceiling_recessed" }
     : currentStepCode === "GD-ARC-00" && activeKind
     ? { type: activeKind === "door" || activeKind === "window" ? "opening" : "wall", kind: activeKind }
     : null;
@@ -697,14 +699,25 @@ export default function ShopDrawingsHubPage() {
     }
     const isClick = pixelLength(points) === 0;
     if (tool === "scale") {
-      if (isClick) return;
-      const answer = window.prompt("طول المسافة دي بالمتر؟ (مثلاً 5.6)") || "";
-      const meters = Number(answer.replace(",", "."));
-      if (meters > 0 && planSize) {
-        const next = (meters / pixelLength(points)) * planSize.w;
-        setMetersPerWidth(next);
-        resizePlaced(next, planSize);
+      if (isClick || !planSize) return;
+      const dx = (Math.abs(points[1].x - points[0].x) / 1000) * planSize.w;
+      const dy = (Math.abs(points[1].y - points[0].y) / 1000) * planSize.h;
+      if (dx < 5 || dy < 5) return alert("انقر ركنين متقابلين (بالقُطر) لغرفة، وليس على خط واحد.");
+      const answer = (window.prompt("مقاس الغرفة المكتوب على المسقط (م)، مثلاً: 3.5x4.6") || "")
+        .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+        .replace(/[,٫]/g, ".");
+      const [a, b] = (answer.match(/\d+(\.\d+)?/g) || []).map(Number);
+      if (!(a > 0 && b > 0)) {
+        if (answer) alert("اكتب المقاسين معاً، مثلاً 3.5x4.6");
+        return;
       }
+      // نجرب ترتيبي العرض والعمق ونأخذ المتوافق مع شكل المستطيل
+      const options = [[a / dx, b / dy], [b / dx, a / dy]].map(([x, y]) => ({ mpp: (x + y) / 2, error: Math.abs(x - y) / Math.max(x, y) }));
+      const best = options[0].error <= options[1].error ? options[0] : options[1];
+      if (best.error > 0.15 && !window.confirm("المستطيل الذي حددته لا يتناسب مع هذا المقاس (قد تكون الأركان غير دقيقة). أستخدمه مع ذلك؟")) return;
+      const next = best.mpp * planSize.w;
+      setMetersPerWidth(next);
+      resizePlaced(next, planSize);
       setTool(null);
       return;
     }
@@ -1131,50 +1144,6 @@ export default function ShopDrawingsHubPage() {
               )
             )}
 
-            {/* 4. صورة مرجعية لقطع الأثاث في مرحلة لوحة الفرش */}
-            {currentStepCode === "GD-FUR-01" && (
-              <div className="space-y-1.5 pt-2 border-t border-[#243556]/80">
-                <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#D4AF37]">
-                  <Sofa size={14} /> صورة مرجعية لقطع الأثاث (اختياري):
-                </label>
-                <p className="text-[10px] text-gray-400 leading-relaxed">
-                  ارفع صورة مرجعية لطراز أو قطع الأثاث المطلوبة لتقريب التوزيع والمقاسات دون الإخلال بأبعاد الغرف الفعلية.
-                </p>
-                <div className="flex items-center gap-2">
-                  <label className="flex-1 h-9 px-3 rounded-xl bg-[#020B1C] border border-dashed border-[#D4AF37]/50 text-gray-300 hover:border-[#D4AF37] text-xs flex items-center justify-center gap-2 cursor-pointer transition">
-                    <ImagePlus size={14} className="text-[#D4AF37]" />
-                    <span>{state.project.furnitureReferenceImage ? "تغيير مرجع الأثاث" : "رفع صورة مرجعية للأثاث"}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleProjectImageUpload("furnitureReferenceImage")}
-                      className="hidden"
-                    />
-                  </label>
-                  {state.project.furnitureReferenceImage && (
-                    <button
-                      type="button"
-                      onClick={() => clearProjectImage("furnitureReferenceImage")}
-                      title="إزالة الصورة المرجعية للأثاث"
-                      className="h-9 w-9 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 hover:bg-red-500/25 flex items-center justify-center cursor-pointer transition"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  )}
-                </div>
-                {state.project.furnitureReferenceImage && (
-                  <div className="rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C] p-1">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={state.project.furnitureReferenceImage}
-                      alt="Furniture Reference"
-                      className="w-full h-24 object-contain rounded-lg"
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
             </div>
 
             <div className="space-y-3">
@@ -1264,10 +1233,6 @@ export default function ShopDrawingsHubPage() {
           )}
 
           {isFurniture && (
-            <AnnotationPanel form={noteForm} setForm={setNoteForm} tool={tool} setTool={setTool} hasScale={metersPerWidth !== null} />
-          )}
-
-          {isFurniture && (
             <FurniturePanel
               pieces={pieces}
               preset={preset}
@@ -1293,6 +1258,10 @@ export default function ShopDrawingsHubPage() {
               }}
               onHover={setHighlightId}
             />
+          )}
+
+          {isFurniture && (
+            <AnnotationPanel form={noteForm} setForm={setNoteForm} tool={tool} setTool={setTool} hasScale={metersPerWidth !== null} />
           )}
 
           {currentStepCode === "GD-ARC-00" && (
