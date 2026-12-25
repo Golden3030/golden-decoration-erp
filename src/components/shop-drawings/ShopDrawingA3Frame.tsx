@@ -128,12 +128,12 @@ export default function ShopDrawingA3Frame({
       { kind: "window", label: "شبابيك مستحدثة / معدلة", color: "#c026d3" }
     ];
     const equipmentLegend = [
-      { code: "AC", label: "Split AC Wall Unit" },
-      { code: "TV", label: "Wall Mounted TV" },
-      { code: "WH", label: "Instant Water Heater" },
-      { code: "EF", label: "Exhaust Fan" },
-      { label: "False Ceiling / Cove Light", color: "#c026d3", dashed: true },
-      { label: "Recessed Ceiling Zone", color: "#0891b2", dashed: true }
+      { code: "AC", label: "تكييف سبليت - وحدة داخلية" },
+      { code: "TV", label: "تلفزيون معلق" },
+      { code: "WH", label: "سخان فوري" },
+      { code: "EF", label: "شفاط حمام" },
+      { label: "سقف مستعار / إضاءة مخفية", color: "#c026d3", dashed: true },
+      { label: "منطقة سقف مسطح", color: "#0891b2", dashed: true }
     ];
     const english: Record<string, string> = {
       "GD-FUR-01": "FURNITURE LAYOUT PLAN",

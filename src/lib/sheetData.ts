@@ -9,11 +9,11 @@ export interface SheetTable extends CadTable {
 
 export const EQUIPMENT = {
   ac: { label: "تكييف داخلي", prefix: "AC-", kind: "ac_unit", w: 0.9, d: 0.25, spec: "SPLIT 1.5 TR", specLabel: "القدرة" },
-  tv: { label: "تلفزيون", prefix: "TV-", kind: "tv_screen", w: 1.2, d: 0.1, spec: "Center on TV Unit", specLabel: "الموضع" },
-  wh: { label: "سخان", prefix: "WH-", kind: "water_heater", w: 0.35, d: 0.35, spec: "Instant Water Heater", specLabel: "النوع" },
-  ef: { label: "شفاط حمام", prefix: "EF-", kind: "exhaust_fan", w: 0.3, d: 0.3, spec: "Ceiling-Mounted", specLabel: "التركيب" },
-  cove: { label: "سقف مستعار + إضاءة مخفية", prefix: "FC-", kind: "ceiling_cove", w: 0, d: 0, spec: "Gypsum False Ceiling / Cove", specLabel: "نوع السقف" },
-  flat: { label: "سقف مستعار مسطح", prefix: "FC-", kind: "ceiling_recessed", w: 0, d: 0, spec: "Gypsum Flat Ceiling", specLabel: "نوع السقف" }
+  tv: { label: "تلفزيون", prefix: "TV-", kind: "tv_screen", w: 1.2, d: 0.1, spec: "منتصف وحدة التلفزيون", specLabel: "الموضع" },
+  wh: { label: "سخان", prefix: "WH-", kind: "water_heater", w: 0.35, d: 0.35, spec: "سخان فوري", specLabel: "النوع" },
+  ef: { label: "شفاط حمام", prefix: "EF-", kind: "exhaust_fan", w: 0.3, d: 0.3, spec: "بالسقف", specLabel: "التركيب" },
+  cove: { label: "سقف مستعار + إضاءة مخفية", prefix: "FC-", kind: "ceiling_cove", w: 0, d: 0, spec: "جبس بورد / إضاءة مخفية", specLabel: "نوع السقف" },
+  flat: { label: "سقف مستعار مسطح", prefix: "FC-", kind: "ceiling_recessed", w: 0, d: 0, spec: "جبس بورد مسطح", specLabel: "نوع السقف" }
 };
 export type EquipmentKey = keyof typeof EQUIPMENT;
 
@@ -42,32 +42,32 @@ const filled = (tables: SheetTable[]) => tables.filter((t) => t.rows.length);
 export function furnitureTables(elements: CadElement[]): SheetTable[] {
   const of = (kind: string) => elements.filter((e) => e.kind === kind);
   const rooms = of("room");
-  const areas = one("NET AREAS SCHEDULE / المساحات الصافية", ["No.", "Room", "Dimensions", "m²"], [10, 40, 34, 16], rooms, (e, i) => {
+  const areas = one("جدول المساحات الصافية", ["م", "الفراغ", "الأبعاد", "المساحة م²"], [10, 40, 34, 16], rooms, (e, i) => {
     const [w, d] = (e.size || "").split("x").map(Number);
-    return [i + 1, e.name || "-", e.size ? `${e.size} m` : "-", w && d ? (w * d).toFixed(2) : "-"];
+    return [i + 1, e.name || "-", e.size ? `\u2066${e.size}\u2069 م` : "-", w && d ? (w * d).toFixed(2) : "-"];
   });
   if (rooms.length) {
     const total = areas.rows.reduce((sum, r) => sum + (Number(r[3]) || 0), 0);
-    areas.rows.push(["", "Total Area", "", total.toFixed(2)]);
+    areas.rows.push(["", "إجمالي المساحة", "", total.toFixed(2)]);
     areas.ids!.push([]);
   }
   return filled([
-    grouped("FURNITURE SCHEDULE / حصر الأثاث", ["Description", "Size (m)", "Qty"], [55, 30, 15],
-      elements.filter((e) => e.type === "furniture"), (e) => [presetOf(e)?.en || e.name || e.kind, e.size || "-"]),
+    grouped("جدول حصر الأثاث", ["القطعة", "المقاس (م)", "العدد"], [55, 30, 15],
+      elements.filter((e) => e.type === "furniture"), (e) => [e.name || e.kind, e.size || "-"]),
     areas,
-    grouped("DOORS SCHEDULE / حصر الأبواب", ["No.", "Size (cm)", "Qty"], [30, 50, 20], of("door_tag"), (e) => [e.tag || "-", e.size || "-"]),
-    grouped("WINDOWS SCHEDULE / حصر الشبابيك", ["No.", "Size (cm)", "Qty"], [30, 50, 20], of("window_tag"), (e) => [e.tag || "-", e.size || "-"])
+    grouped("جدول حصر الأبواب", ["الرمز", "المقاس (سم)", "العدد"], [30, 50, 20], of("door_tag"), (e) => [e.tag || "-", e.size || "-"]),
+    grouped("جدول حصر الشبابيك", ["الرمز", "المقاس (سم)", "العدد"], [30, 50, 20], of("window_tag"), (e) => [e.tag || "-", e.size || "-"])
   ]);
 }
 
 export function equipmentTables(elements: CadElement[], furniture: CadElement[]): SheetTable[] {
   const of = (...kinds: string[]) => elements.filter((e) => kinds.includes(e.kind));
   return filled([
-    one("AC SCHEDULE", ["Ref.", "Room", "Capacity", "Mounting"], [13, 35, 27, 25], of("ac_unit"), (e) => [e.tag!, e.room || "-", e.spec || "-", "Wall-Mounted"]),
-    one("TV SCHEDULE", ["No.", "Room", "Mounting", "Position"], [13, 33, 27, 27], of("tv_screen"), (e) => [e.tag!, e.room || "-", "Wall Mount", e.spec || "-"]),
-    one("BATHROOM EQUIPMENT", ["No.", "Room", "Type"], [13, 35, 52], of("water_heater", "exhaust_fan"), (e) => [e.tag!, e.room || "-", e.spec || "-"]),
-    one("CEILING SCHEDULE", ["Ref.", "Room", "Ceiling Type", "Height"], [13, 30, 41, 16], of("ceiling_cove", "ceiling_recessed"), (e) => [e.tag!, e.room || "-", e.spec || "-", e.height ? `${e.height} m` : "-"]),
-    grouped("KITCHEN APPLIANCES", ["Description", "Size (m)", "Qty"], [55, 30, 15],
-      furniture.filter((e) => presetOf(e)?.appliance), (e) => [presetOf(e)!.en, e.size || "-"])
+    one("جدول التكييف", ["الرمز", "الفراغ", "القدرة", "التركيب"], [13, 35, 27, 25], of("ac_unit"), (e) => [e.tag!, e.room || "-", e.spec || "-", "معلق بالحائط"]),
+    one("جدول التلفزيونات", ["الرمز", "الفراغ", "التركيب", "الموضع"], [13, 33, 27, 27], of("tv_screen"), (e) => [e.tag!, e.room || "-", "معلق بالحائط", e.spec || "-"]),
+    one("جدول تجهيزات الحمام", ["الرمز", "الفراغ", "النوع"], [13, 35, 52], of("water_heater", "exhaust_fan"), (e) => [e.tag!, e.room || "-", e.spec || "-"]),
+    one("جدول الأسقف", ["الرمز", "الفراغ", "نوع السقف", "الارتفاع"], [13, 30, 41, 16], of("ceiling_cove", "ceiling_recessed"), (e) => [e.tag!, e.room || "-", e.spec || "-", e.height ? `${e.height} م` : "-"]),
+    grouped("أجهزة المطبخ", ["الجهاز", "المقاس (م)", "العدد"], [55, 30, 15],
+      furniture.filter((e) => presetOf(e)?.appliance), (e) => [e.name!, e.size || "-"])
   ]);
 }

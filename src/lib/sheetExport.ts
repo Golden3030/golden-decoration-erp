@@ -49,7 +49,7 @@ export function buildSheetSvg(d: SheetData): string {
   const font = Math.min(2.7, h * 0.58);
   let y = 12;
   const title = (value: string) => {
-    out += `<text x="${sx}" y="${y + 3.5}" font-size="3.4" font-weight="bold" direction="ltr">${esc(value)}</text>`;
+    out += `<text x="${sx + sw}" y="${y + 3.5}" font-size="3.4" font-weight="bold" direction="rtl" text-anchor="start">${esc(value)}</text>`;
     y += 5.5;
   };
 
@@ -57,12 +57,12 @@ export function buildSheetSvg(d: SheetData): string {
     title(`${i + 1}. ${t.title}`);
     const widths = t.widths || t.headers.map(() => 100 / t.headers.length);
     [t.headers, ...t.rows].forEach((row, r) => {
-      let x = sx;
+      let x = sx + sw; // أول عمود على اليمين
       row.forEach((cell, c) => {
         const w = (widths[c] / 100) * sw;
+        x -= w;
         out += rect(x, y, w, h, r === 0 ? "#f1f1f1" : "none", 0.15);
         out += text(x + w / 2, y + h / 2 + font * 0.35, cut(cell, Math.floor(w / (font * 0.52))), font, r === 0 ? 'font-weight="bold"' : "");
-        x += w;
       });
       y += h;
     });
@@ -70,21 +70,22 @@ export function buildSheetSvg(d: SheetData): string {
   });
 
   if (d.notes.length) {
-    title("NOTES / ملاحظات");
+    title("ملاحظات");
     d.notes.forEach((note, i) => {
-      out += text(sx, y + 3, `${i + 1}. ${cut(note, 85)}`, font, "", "start");
+      out += `<text x="${sx + sw}" y="${y + 3}" font-size="${font}" direction="rtl" text-anchor="start">${esc(`${i + 1}. ${cut(note, 85)}`)}</text>`;
       y += h * 0.8;
     });
     y += 2.5;
   }
 
   if (d.legend.length) {
-    title("LEGEND / مفتاح الرموز");
+    title("مفتاح الرموز");
     for (const item of d.legend) {
       const cy = y + h * 0.45;
-      if (item.code) out += rect(sx + 1, cy - 1.8, 10, 3.6) + text(sx + 6, cy + 0.9, item.code, 2.4);
-      else out += `<line x1="${sx + 1}" y1="${cy}" x2="${sx + 11}" y2="${cy}" stroke="${item.color}" stroke-width="1.4" ${item.dashed ? 'stroke-dasharray="2 1.2"' : ""}/>`;
-      out += text(sx + 15, cy + 1, item.label, font, "", "start");
+      const right = sx + sw;
+      if (item.code) out += rect(right - 11, cy - 1.8, 10, 3.6) + text(right - 6, cy + 0.9, item.code, 2.4);
+      else out += `<line x1="${right - 11}" y1="${cy}" x2="${right - 1}" y2="${cy}" stroke="${item.color}" stroke-width="1.4" ${item.dashed ? 'stroke-dasharray="2 1.2"' : ""}/>`;
+      out += `<text x="${right - 15}" y="${cy + 1}" font-size="${font}" direction="rtl" text-anchor="start">${esc(item.label)}</text>`;
       y += h * 0.9;
     }
   }

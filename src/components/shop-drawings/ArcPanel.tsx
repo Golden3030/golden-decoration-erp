@@ -64,7 +64,7 @@ export default function ArcPanel(p: Props) {
       <h3 className="text-xs font-bold text-[#D4AF37] pt-2">2) المقياس والارتفاع</h3>
       <div className="flex gap-2">
         <button type="button" className={p.tool === "scale" ? active : button} onClick={() => p.setTool(p.tool === "scale" ? null : "scale")}>
-          {p.hasScale ? "إعادة ضبط المقياس ✓" : "ضبط المقياس (نقرتين)"}
+          {p.hasScale ? "إعادة ضبط المقياس ✓" : "ضبط المقياس (ركنين لغرفة)"}
         </button>
         <input value={p.height} onChange={(e) => p.setHeight(e.target.value)} placeholder="ارتفاع الحائط بالمتر" inputMode="decimal" className={field} />
       </div>

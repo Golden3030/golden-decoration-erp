@@ -36,7 +36,7 @@ export default function EquipmentPanel(p: Props) {
       <h3 className="text-xs font-bold text-[#D4AF37]">التجهيزات والأسقف</h3>
       {!p.baseApproved && <p className="text-[11px] text-amber-300">اعتمد لوحة الفرش أولاً حتى تظهر تحت التجهيزات.</p>}
       <button type="button" className={p.tool === "scale" ? active : button} onClick={() => p.setTool(p.tool === "scale" ? null : "scale")}>
-        {p.hasScale ? "إعادة ضبط المقياس ✓" : "اضبط المقياس أولاً (نقرتين)"}
+        {p.hasScale ? "إعادة ضبط المقياس ✓" : "اضبط المقياس (انقر ركنين متقابلين لغرفة)"}
       </button>
       <div className="flex flex-wrap gap-1.5">
         {(Object.keys(EQUIPMENT) as EquipmentKey[]).map((key) => (
