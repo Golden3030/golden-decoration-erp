@@ -9,6 +9,7 @@ import { KIND_LABELS, type CadElement } from "@/lib/cadTypes";
 import { buildSheetSvg, downloadPng, printSheets, toDataUrl } from "@/lib/sheetExport";
 
 interface TableDef {
+  widths?: number[];
   title: string;
   headers: string[];
   rows: (string | number)[][];
@@ -39,6 +40,7 @@ interface Props {
   highlightId?: string | null;
   approved?: boolean;
   metersPerWidth?: number | null;
+  exportNotes?: string[];
   drawing?: DrawTool | null;
   onDraw?: (points: CadElement["points"]) => void;
   onSize?: (size: { w: number; h: number }) => void;
@@ -90,6 +92,7 @@ export default function ShopDrawingA3Frame({
   highlightId,
   approved = false,
   metersPerWidth,
+  exportNotes = [],
   drawing,
   onDraw,
   onSize
@@ -124,14 +127,26 @@ export default function ShopDrawingA3Frame({
       { kind: "door", label: "أبواب مستحدثة / معدلة", color: "#c026d3" },
       { kind: "window", label: "شبابيك مستحدثة / معدلة", color: "#c026d3" }
     ];
+    const equipmentLegend = [
+      { code: "AC", label: "Split AC Wall Unit" },
+      { code: "TV", label: "Wall Mounted TV" },
+      { code: "WH", label: "Instant Water Heater" },
+      { code: "EF", label: "Exhaust Fan" },
+      { label: "False Ceiling / Cove Light", color: "#c026d3", dashed: true },
+      { label: "Recessed Ceiling Zone", color: "#0891b2", dashed: true }
+    ];
+    const english: Record<string, string> = {
+      "GD-FUR-01": "FURNITURE LAYOUT PLAN",
+      "GD-EQP-01": "EQUIPMENT & CEILING COORDINATION PLAN"
+    };
     return picked.map((v) => {
       const node = sheetsRef.current?.querySelector(`[data-variant="${v.key}"] svg`);
       if (!node) throw new Error("تعذر تجهيز الرسم.");
       const svg = node.cloneNode(true) as SVGSVGElement;
       svg.querySelector("image")?.setAttribute("href", plan);
-      const table = v.key === "modified" ? tables[0] : undefined;
+      const sheetTables = v.key === "modified" ? tables.filter((t) => t.rows.length) : [];
       const area = (kind: string) =>
-        (table?.rows || []).filter((r) => String(r[0]).includes(kind)).reduce((sum, r) => sum + (Number(r[4]) || 0), 0);
+        (sheetTables[0]?.rows || []).filter((r) => String(r[0]).includes(kind)).reduce((sum, r) => sum + (Number(r[4]) || 0), 0);
       const totals = [["هدم", "إجمالي الهدم"], ["بناء", "إجمالي البناء"]]
         .filter(([kind]) => isArc && area(kind) > 0)
         .map(([kind, label]) => `${label}: ${area(kind).toFixed(2)} م²`);
@@ -140,21 +155,19 @@ export default function ShopDrawingA3Frame({
         svg: buildSheetSvg({
           planSvg: new XMLSerializer().serializeToString(svg),
           logo,
-          heading: v.title,
+          heading: english[drawingCode] || v.title,
           drawingNo: isArc ? `${drawingCode} / ${v.suffix.slice(0, 2)}` : drawingCode,
-          info: [
-            ["المشروع", titleBlockProject || projectName],
-            ["المالك", titleBlockOwner || clientName],
-            ["الوحدة", [titleBlockBlock, titleBlockModel, unitCode].filter(Boolean).join(" / ")],
-            ["المساحة", unitArea ? `${unitArea} م²` : "-"],
-            ["المكونات", unitComponents || "-"],
-            ["التاريخ", new Date().toLocaleDateString("en-GB")],
-            ["المراجعة", revision]
-          ],
-          table,
-          totals,
-          legend: isArc && v.key === "modified" ? legend.filter((l) => elements.some((e) => e.kind === l.kind)) : [],
-          scaleBar: metersPerWidth || undefined,
+          project: titleBlockProject || projectName,
+          owner: titleBlockOwner || clientName,
+          block: titleBlockBlock || "",
+          model: titleBlockModel || "",
+          revision,
+          tables: sheetTables,
+          notes: [...totals, ...exportNotes],
+          legend: isArc && v.key === "modified"
+            ? legend.filter((l) => elements.some((e) => e.kind === l.kind))
+            : drawingCode === "GD-EQP-01" ? equipmentLegend : [],
+          metersPerWidth: metersPerWidth || undefined,
           planW: planSize.w,
           planH: planSize.h,
           approved
@@ -322,10 +335,10 @@ export default function ShopDrawingA3Frame({
         style={{ minHeight: "560px" }}
       >
         <div className="absolute inset-2 border border-[#D4AF37]/30 pointer-events-none rounded-xl" />
-        <div className="a3-body flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-115 pb-3">
+        <div className="a3-body flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[68vh] min-h-[460px] pb-3">
           {/* الجانب الأيسر: المسقط المعماري */}
           <div className="a3-plan lg:col-span-7 flex flex-col h-full gap-2">
-            <div className="a3-canvas flex-1 w-full h-115 lg:h-full relative rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C]/90">
+            <div className="a3-canvas flex-1 w-full h-[460px] lg:h-full relative rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C]/90">
               {imageSrc ? (
                 <CadViewer
                   imageSrc={imageSrc}

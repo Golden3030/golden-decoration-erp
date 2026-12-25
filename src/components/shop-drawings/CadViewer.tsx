@@ -18,7 +18,7 @@ interface Props {
 }
 
 export interface DrawTool {
-  type: "wall" | "opening" | "furniture";
+  type: "wall" | "opening" | "furniture" | "zone" | "dimension" | "label";
   kind: string;
   box?: { w: number; h: number }; // قطعة أثاث: توضع بنقرة واحدة
   rotation?: number;

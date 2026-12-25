@@ -1,111 +1,145 @@
-// تصميم لوحة A3 احترافية كملف SVG واحد، ومنه تخرج الصورة عالية الدقة والـ PDF
+// لوحة A3: المسقط يساراً، الجداول ومفتاح الرموز يميناً، والخرطوشة أسفل اللوحة
+import type { SheetTable } from "@/lib/sheetData";
+
+export interface LegendItem { label: string; code?: string; color?: string; dashed?: boolean }
+
 export interface SheetData {
   planSvg: string; // رسم المسقط (CadSheet) بصيغة نص
   logo: string | null;
   heading: string;
   drawingNo: string;
-  info: [string, string][];
-  table?: { title: string; headers: string[]; rows: (string | number)[][] };
-  totals: string[];
-  legend: { label: string; color: string; dashed?: boolean }[];
-  scaleBar?: number; // عرض صورة المسقط بالمتر
+  project: string;
+  block: string;
+  model: string;
+  owner: string;
+  revision: string;
+  tables: SheetTable[];
+  notes: string[];
+  legend: LegendItem[];
+  metersPerWidth?: number; // عرض صورة المسقط بالمتر
   planW: number;
   planH: number;
   approved: boolean;
 }
 
-const NAVY = "#0b1f3a";
-const GOLD = "#b8912f";
+const INK = "#111";
 
 const esc = (v: unknown) =>
   String(v ?? "").replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]!);
-const cut = (v: unknown, max: number) => (String(v).length > max ? `${String(v).slice(0, max - 1)}…` : String(v));
+const cut = (v: unknown, max: number) => (String(v).length > max ? `${String(v).slice(0, Math.max(1, max - 1))}…` : String(v));
 
-const text = (x: number, y: number, v: unknown, size = 3, extra = "") =>
-  `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" direction="rtl" ${extra}>${esc(v)}</text>`;
-const rect = (x: number, y: number, w: number, h: number, fill = "none", stroke = NAVY, sw = 0.25) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+// اتجاه النص حسب محتواه حتى لا تنعكس المقاسات الإنجليزية
+const text = (x: number, y: number, v: unknown, size = 3, extra = "", anchor = "middle") => {
+  const rtl = /[\u0600-\u06FF]/.test(String(v));
+  const a = rtl && anchor === "start" ? "end" : anchor;
+  return `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${a}" direction="${rtl ? "rtl" : "ltr"}" ${extra}>${esc(v)}</text>`;
+};
+const rect = (x: number, y: number, w: number, h: number, fill = "none", sw = 0.2) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${INK}" stroke-width="${sw}"/>`;
 
 export function buildSheetSvg(d: SheetData): string {
-  // العمود الأيمن: الخرطوشة والجداول
-  const sx = 302, sw = 110, mid = sx + sw / 2;
-  let out = rect(0, 0, 420, 297, "#fff", "none") + rect(5, 5, 410, 287, "none", NAVY, 0.9) + rect(8, 8, 404, 281);
-  out += rect(sx, 8, sw, 281);
+  const sx = 292, sw = 118; // عمود الجداول
+  let out = `<rect width="420" height="297" fill="#fff"/>` + rect(7, 7, 406, 283, "none", 0.6);
 
-  // الشعار واسم المكتب
-  out += rect(sx, 8, sw, 34, NAVY);
-  if (d.logo) out += `<rect x="${sx + sw - 31}" y="11" width="28" height="28" rx="2" fill="#fff"/><image href="${d.logo}" x="${sx + sw - 30}" y="12" width="26" height="26"/>`;
-  out += text(sx + 40, 23, "GOLDEN DECORATION", 6, `fill="${GOLD}" font-weight="bold" style="direction:ltr"`);
-  out += text(sx + 40, 31, "المكتب الفني للتصميم والتنفيذ", 3.6, 'fill="#fff"');
+  // الجداول: ارتفاع الصف يتقلص حتى يتسع العمود لكل المحتوى
+  const rowCount = d.tables.reduce((n, t) => n + t.rows.length + 1, 0);
+  const fixed = d.tables.length * 9 + (d.notes.length ? 8 : 0) + (d.legend.length ? 8 : 0);
+  const units = rowCount + d.notes.length * 0.8 + d.legend.length * 0.9;
+  const h = Math.min(5.6, (250 - fixed) / Math.max(1, units));
+  const font = Math.min(2.7, h * 0.58);
+  let y = 12;
+  const title = (value: string) => {
+    out += `<text x="${sx}" y="${y + 3.5}" font-size="3.4" font-weight="bold" direction="ltr">${esc(value)}</text>`;
+    y += 5.5;
+  };
 
-  let y = 42;
-  for (const [label, value] of d.info) {
-    out += rect(sx + sw - 30, y, 30, 7, "#eef1f6") + rect(sx, y, sw - 30, 7);
-    out += text(sx + sw - 15, y + 4.8, label, 3, `fill="${NAVY}" font-weight="bold"`) + text(sx + (sw - 30) / 2, y + 4.8, cut(value || "-", 46), 3);
-    y += 7;
-  }
-
-  // جدول البنود: ارتفاع الصف يتقلص مع كثرة البنود
-  const bottom = 236; // بداية المفتاح
-  if (d.table?.rows.length) {
-    y += 4;
-    out += rect(sx, y, sw, 7, NAVY) + text(mid, y + 4.8, d.table.title, 3.4, 'fill="#fff" font-weight="bold"');
-    y += 7;
-    const widths = d.table.headers.length === 3 ? [55, 35, 20] : [20, 45, 17, 14, 14];
-    const rows = [d.table.headers, ...d.table.rows];
-    const h = Math.min(6.5, (bottom - y - d.totals.length * 5 - 2) / rows.length);
-    const font = Math.min(2.8, h * 0.55);
-    rows.forEach((row, r) => {
-      let x = sx + sw;
+  d.tables.forEach((t, i) => {
+    title(`${i + 1}. ${t.title}`);
+    const widths = t.widths || t.headers.map(() => 100 / t.headers.length);
+    [t.headers, ...t.rows].forEach((row, r) => {
+      let x = sx;
       row.forEach((cell, c) => {
-        const w = widths[c] ?? 14;
-        x -= w;
-        out += rect(x, y, w, h, r === 0 ? "#eef1f6" : "none", NAVY, 0.15) + text(x + w / 2, y + h / 2 + font * 0.35, cut(cell, Math.floor((widths[c] ?? 14) / 1.4)), font, r === 0 ? 'font-weight="bold"' : "");
+        const w = (widths[c] / 100) * sw;
+        out += rect(x, y, w, h, r === 0 ? "#f1f1f1" : "none", 0.15);
+        out += text(x + w / 2, y + h / 2 + font * 0.35, cut(cell, Math.floor(w / (font * 0.52))), font, r === 0 ? 'font-weight="bold"' : "");
+        x += w;
       });
       y += h;
     });
-    for (const total of d.totals) {
-      y += 5;
-      out += text(mid, y, total, 3.2, `fill="${NAVY}" font-weight="bold"`);
+    y += 3.5;
+  });
+
+  if (d.notes.length) {
+    title("NOTES / ملاحظات");
+    d.notes.forEach((note, i) => {
+      out += text(sx, y + 3, `${i + 1}. ${cut(note, 85)}`, font, "", "start");
+      y += h * 0.8;
+    });
+    y += 2.5;
+  }
+
+  if (d.legend.length) {
+    title("LEGEND / مفتاح الرموز");
+    for (const item of d.legend) {
+      const cy = y + h * 0.45;
+      if (item.code) out += rect(sx + 1, cy - 1.8, 10, 3.6) + text(sx + 6, cy + 0.9, item.code, 2.4);
+      else out += `<line x1="${sx + 1}" y1="${cy}" x2="${sx + 11}" y2="${cy}" stroke="${item.color}" stroke-width="1.4" ${item.dashed ? 'stroke-dasharray="2 1.2"' : ""}/>`;
+      out += text(sx + 15, cy + 1, item.label, font, "", "start");
+      y += h * 0.9;
     }
   }
 
-  // مفتاح الرموز
-  const ly = bottom;
-  if (d.legend.length) out += rect(sx, ly, sw, 6, "#eef1f6") + text(mid, ly + 4.2, "مفتاح الرموز", 3.2, 'font-weight="bold"');
-  d.legend.forEach((l, i) => {
-    const x = sx + sw - 4 - (i % 2) * 54;
-    const yy = ly + 11 + Math.floor(i / 2) * 6;
-    out += `<line x1="${x - 12}" y1="${yy}" x2="${x}" y2="${yy}" stroke="${l.color}" stroke-width="2.4" ${l.dashed ? 'stroke-dasharray="2.5 1.5"' : ""}/>`;
-    out += `<text x="${x - 14}" y="${yy + 1}" font-size="2.8" direction="rtl" text-anchor="start">${esc(l.label)}</text>`;
-  });
-
-  // التوقيعات ورقم اللوحة
-  ["إعداد", "مراجعة", "اعتماد العميل"].forEach((label, i) => {
-    const x = sx + sw - (i + 1) * (sw / 3);
-    out += rect(x, 258, sw / 3, 16) + text(x + sw / 6, 262.5, label, 3, `fill="${NAVY}" font-weight="bold"`);
-  });
-  out += rect(sx, 274, sw, 15, NAVY) + text(mid, 284, d.drawingNo, 7, `fill="${GOLD}" font-weight="bold" style="direction:ltr"`);
-
-  // عنوان اللوحة ومساحة المسقط
-  out += rect(8, 274, sx - 8, 15, "#eef1f6") + text(155, 283.5, d.heading, 6, `fill="${NAVY}" font-weight="bold"`);
-  out += text(35, 283, d.approved ? "معتمد للتنفيذ" : "مسودة للمراجعة", 3.6, `fill="${d.approved ? "#15803d" : "#b45309"}" font-weight="bold"`);
-  const box = { x: 14, y: 14, w: sx - 26, h: 250 };
-  const k = Math.min(box.w / d.planW, box.h / d.planH);
+  // المسقط
+  const box = { x: 12, y: 12, w: 274, h: 236 };
+  let k = Math.min(box.w / d.planW, box.h / d.planH);
+  // مع ضبط المقياس نرسم على أقرب مقياس قياسي يتسع في الورقة
+  let scale = "NTS";
+  if (d.metersPerWidth) {
+    const needed = (d.metersPerWidth * 1000) / (d.planW * k);
+    const standard = [20, 25, 50, 60, 75, 100, 125, 150, 200, 250, 500].find((n) => n >= needed * 0.995) || Math.ceil(needed);
+    k = (d.metersPerWidth * 1000) / standard / d.planW;
+    scale = `1:${standard}`;
+  }
   const pw = d.planW * k, ph = d.planH * k;
   const px = box.x + (box.w - pw) / 2, py = box.y + (box.h - ph) / 2;
   out += d.planSvg.replace(/^<svg([^>]*?) class="[^"]*"/, "<svg$1").replace("<svg", `<svg x="${px}" y="${py}" width="${pw}" height="${ph}"`);
 
-  // مقياس رسم خطي (صحيح مهما كان حجم الطباعة)
-  if (d.scaleBar) {
-    const mm = pw / d.scaleBar; // مليمتر على الورق لكل متر
-    const meters = [5, 2, 1, 0.5].find((m) => m * mm <= 60) || 0.5;
-    const bx = 14, by = 268;
-    out += rect(bx, by, (meters * mm) / 2, 2, NAVY) + rect(bx + (meters * mm) / 2, by, (meters * mm) / 2, 2);
-    out += text(bx, by - 1, "0", 2.8) + text(bx + meters * mm, by - 1, `${meters} م`, 2.8);
+  // مقياس الرسم ومقياس خطي وسهم الشمال
+  if (d.metersPerWidth) {
+    const mm = pw / d.metersPerWidth; // مليمتر على الورق لكل متر
+    const meters = Math.min(5, Math.max(1, Math.floor(70 / mm)));
+    const bx = 190, by = 254;
+    for (let i = 0; i < meters; i++) out += rect(bx + i * mm, by, mm, 1.8, i % 2 ? "#fff" : INK);
+    for (let i = 0; i <= meters; i++) out += text(bx + i * mm, by - 1, i === meters ? `${i} m` : i, 2.6);
   }
+  out += `<circle cx="277" cy="252" r="6" fill="none" stroke="${INK}" stroke-width="0.3"/><path d="M277 246.5 L280 256 L277 254 L274 256 Z" fill="${INK}"/>` + text(277, 244.5, "N", 3.2, 'font-weight="bold"');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" font-family="Tahoma, Arial, sans-serif" fill="#111">${out}</svg>`;
+  // الخرطوشة
+  const ty = 264, th = 26;
+  out += `<line x1="7" y1="${ty}" x2="413" y2="${ty}" stroke="${INK}" stroke-width="0.6"/>`;
+  const cells: [number, string, string, number][] = [
+    [72, "Office:", "GOLDEN DECORATION", 4],
+    [80, "Project:", d.project, 4],
+    [48, "Owner:", d.owner, 3.6],
+    [100, "Drawing Title:", d.heading, 3.6],
+    [46, "Drawing No.:", d.drawingNo, 4.2],
+    [30, "Scale:", scale, 4.2],
+    [30, "Sheet:", "A3 Landscape", 3.2]
+  ];
+  let x = 7;
+  cells.forEach(([w, label, value, size], i) => {
+    out += rect(x, ty, w, th);
+    out += text(x + 2.5, ty + 4.5, label, 2.8, "", "start");
+    const shift = i === 0 && d.logo ? 9 : 0;
+    out += text(x + w / 2 + shift, ty + 14, cut(value || "-", Math.floor((w - shift) / (size * 0.55))), size, i === 0 || i === 3 ? 'font-weight="bold"' : "");
+    if (i === 0 && d.logo) out += `<image href="${d.logo}" x="${x + 3}" y="${ty + 7}" width="16" height="16"/>`;
+    if (i === 1) out += `<line x1="${x}" y1="${ty + 18}" x2="${x + w}" y2="${ty + 18}" stroke="${INK}" stroke-width="0.2"/>` + `<text x="${x + w / 2}" y="${ty + 23.5}" font-size="2.8" text-anchor="middle" direction="ltr">Block: ${esc(d.block || "-")} | Model: \u2068${esc(d.model || "-")}\u2069</text>`;
+    if (i === 5) out += text(x + w / 2, ty + 21, "(to be verified)", 2.3);
+    if (i === 6) out += text(x + w / 2, ty + 21, `Rev. ${d.revision} · ${d.approved ? "APPROVED" : "DRAFT"}`, 2.6, `fill="${d.approved ? "#15803d" : "#b45309"}"`);
+    x += w;
+  });
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" font-family="Arial, Tahoma, sans-serif" fill="${INK}">${out}</svg>`;
 }
 
 export async function toDataUrl(src: string): Promise<string> {

@@ -62,11 +62,22 @@ function Furniture({ kind, w, h, sw }: { kind: string; w: number; h: number; sw:
     case "shower": detail = <>{circle(0.5, 0.5, 0.08)}<path d={`M${x},${y} L${-x},${-y} M${-x},${y} L${x},${-y}`} strokeDasharray={`${sw * 3}`} /></>; break;
     case "washer": detail = circle(0.5, 0.55, 0.32); break;
     case "tv_unit": detail = rect(0.2, 0.15, 0.6, 0.25); break;
+    case "console": detail = <>{rect(0.08, 0.15, 0.84, 0.7)}{circle(0.5, 0.5, 0.18)}</>; break;
+    case "nightstand": detail = <>{circle(0.5, 0.5, 0.32)}<path d={`M0,${y} V${-y} M${x},0 H${-x}`} /></>; break;
+    case "chair": detail = rect(0, 0, 1, 0.2); break;
+    case "oven": detail = <>{rect(0.1, 0.25, 0.8, 0.65)}{circle(0.25, 0.12, 0.05)}{circle(0.75, 0.12, 0.05)}</>; break;
+    case "microwave": detail = rect(0.08, 0.15, 0.62, 0.7); break;
+    case "hood": detail = <path d={`M${x},${y} L${x + w * 0.3},0 H${-x - w * 0.3} L${-x},${y}`} fill="none" />; break;
+    case "dishwasher": detail = <>{circle(0.5, 0.55, 0.3)}{rect(0, 0, 1, 0.15)}</>; break;
+    case "ac_unit": detail = <>{rect(0.04, 0.6, 0.92, 0.25)}</>; break;
+    case "tv_screen": detail = <path d={`M${x},0 H${-x}`} />; break;
+    case "water_heater": detail = <>{circle(0.5, 0.5, 0.4)}<path d={`M${x * 0.5},${y * 0.5} L${-x * 0.5},${-y * 0.5} M${-x * 0.5},${y * 0.5} L${x * 0.5},${-y * 0.5}`} /></>; break;
+    case "exhaust_fan": detail = <><path d={`M${x},${y} L${-x},${-y} M${-x},${y} L${x},${-y}`} />{circle(0.5, 0.5, 0.3)}</>; break;
     case "kitchen_counter": detail = rect(0.03, 0.06, 0.94, 0.88); break;
   }
   return (
-    <g stroke="#1d4ed8" strokeWidth={sw}>
-      <rect x={x} y={y} width={w} height={h} rx={m * 0.05} fill="#1d4ed8" fillOpacity={0.08} />
+    <g stroke="#374151" strokeWidth={sw}>
+      <rect x={x} y={y} width={w} height={h} rx={m * 0.05} fill="#fff" fillOpacity={0.85} />
       {detail}
     </g>
   );
@@ -169,7 +180,12 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
             <g transform={`translate(${mid.x} ${mid.y}) rotate(${el.rotation || 0})`}>
               <Furniture kind={el.kind} w={turned ? h : w} h={turned ? w : h} sw={1.5 * u} />
             </g>
-            {!asBuilt && el.text && text(mid.x, mid.y, el.text, "#1e3a8a", 9)}
+            {!asBuilt && el.tag && (
+              <>
+                {text(mid.x, mid.y + h / 2 + 9 * u, el.tag, "#111827", 11)}
+                {el.spec && (el.kind === "ac_unit" || el.kind === "tv_screen") && text(mid.x, mid.y + h / 2 + 20 * u, el.kind === "tv_screen" ? "(WALL MOUNT)" : `(${el.spec})`, "#111827", 8)}
+              </>
+            )}
           </>
         );
       }
@@ -194,6 +210,18 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
         );
       }
       case "zone": {
+        if (el.kind.startsWith("ceiling")) {
+          const c = zoneCorners(el.points).map(px);
+          const cx = Math.min(c[0].x, c[2].x) + 34 * u;
+          const cy = Math.min(c[0].y, c[2].y) + 24 * u;
+          return (
+            <>
+              <path d={path(zoneCorners(el.points), true)} fill="none" stroke={el.kind === "ceiling_cove" ? "#c026d3" : "#0891b2"} strokeWidth={1.8 * u} strokeDasharray={`${8 * u} ${5 * u}`} />
+              {!asBuilt && el.tag && text(cx, cy - 7 * u, el.tag, "#111827", 11)}
+              {!asBuilt && el.height && text(cx, cy + 7 * u, `(H=${el.height}m)`, "#111827", 9)}
+            </>
+          );
+        }
         const corners = zoneCorners(el.points);
         const c = corners.map(px);
         const minX = Math.min(...c.map((p) => p.x)), maxX = Math.max(...c.map((p) => p.x));
@@ -233,6 +261,23 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
           </g>
         );
       default:
+        if (el.kind === "room") {
+          return (
+            <>
+              {el.tag && text(a.x, a.y - 14 * u, el.tag, "#111827", 13)}
+              {text(a.x, a.y, el.name || "", "#111827", 11)}
+              {el.size && text(a.x, a.y + 13 * u, `${el.size} m`, "#111827", 9)}
+            </>
+          );
+        }
+        if (el.kind === "door_tag" || el.kind === "window_tag") {
+          return (
+            <>
+              <circle cx={a.x} cy={a.y} r={12 * u} fill="#fff" stroke="#111827" strokeWidth={u} />
+              {text(a.x, a.y, el.tag || "", "#111827", 9)}
+            </>
+          );
+        }
         return text(a.x, a.y, el.text || "", "#111827", 12);
     }
   };
@@ -263,7 +308,7 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
       <rect width={width} height={height} fill="#fff" />
       {imageSrc && <image href={imageSrc} width={width} height={height} />}
       {underlay.map((el) => (
-        <g key={el.id} opacity={el.type === "furniture" ? 0.35 : 1}>{draw(el, true)}</g>
+        <g key={el.id}>{draw(el, true)}</g>
       ))}
       {elements.map((el) => (
         <g key={el.id}>{draw(el)}</g>

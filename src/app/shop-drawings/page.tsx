@@ -35,7 +35,10 @@ import { KIND_LABELS, toSizedDataUrl, type CadElement } from "@/lib/cadTypes";
 import { ARC_KINDS, findConflicts, type ArcItem } from "@/lib/arcItems";
 import ArcPanel from "@/components/shop-drawings/ArcPanel";
 import FurniturePanel from "@/components/shop-drawings/FurniturePanel";
-import { FURNITURE_PRESETS, boxAt, centerOf, footprint, furnitureRows, groupKey, rotateElement } from "@/lib/furniture";
+import { FURNITURE_PRESETS, boxAt, centerOf, footprint, rotateElement } from "@/lib/furniture";
+import { EQUIPMENT, equipmentTables, furnitureTables, nextRef, type SheetTable } from "@/lib/sheetData";
+import AnnotationPanel from "@/components/shop-drawings/AnnotationPanel";
+import EquipmentPanel, { type EquipmentForm } from "@/components/shop-drawings/EquipmentPanel";
 import type { ShopDrawingsState, ShopDrawingStepState } from "@/lib/shopDrawingsTypes";
 
 // إحداثيات الرسم مرتبطة بصورة المسقط، فتغييرها يلغي نتائج كل اللوحات
@@ -102,7 +105,9 @@ export default function ShopDrawingsHubPage() {
   const metersPerPx = metersPerWidth && planSize ? metersPerWidth / planSize.w : null;
   const [thickness, setThickness] = useState(10);
   const [preset, setPreset] = useState(0);
-  const [dims, setDims] = useState({ w: "1.6", d: "2" });
+  const [noteForm, setNoteForm] = useState({ name: "", size: "" });
+  const [equipment, setEquipment] = useState<EquipmentForm>({ key: "ac", room: "", spec: EQUIPMENT.ac.spec, height: "2.80" });
+  const [dims, setDims] = useState({ w: "2.2", d: "0.9" });
   const [rotation, setRotation] = useState(0);
   const [saving, setSaving] = useState(false);
   const [loadingSaved, setLoadingSaved] = useState(false);
@@ -481,7 +486,7 @@ export default function ShopDrawingsHubPage() {
       const base = state.steps[baseCode];
       if (SHOP_DRAWING_STEPS_ORDER.indexOf(baseCode) >= index || base?.status !== "approved") return [];
       return (base.elements || []).filter((e) =>
-        baseCode === "GD-ARC-00" ? e.type === "wall" || e.type === "opening" : e.type === "furniture"
+        baseCode === "GD-ARC-00" ? e.type === "wall" || e.type === "opening" : true
       );
     });
   };
@@ -587,20 +592,25 @@ export default function ShopDrawingsHubPage() {
   const activeKind = tool === "scale" ? "new" : activeItem?.kind;
 
   const isFurniture = currentStepCode === "GD-FUR-01";
-  const pieces = state.steps["GD-FUR-01"]?.elements || [];
-  const movingPiece = tool?.startsWith("move:") ? pieces.find((e) => `move:${e.id}` === tool) : undefined;
+  const isEquipment = currentStepCode === "GD-EQP-01";
+  const isManual = isFurniture || isEquipment || currentStepCode === "GD-ARC-00";
+  const furSheet = state.steps["GD-FUR-01"]?.elements || [];
+  const pieces = furSheet.filter((e) => e.type === "furniture");
+  const devices = state.steps["GD-EQP-01"]?.elements || [];
+  const sheetElements = isEquipment ? devices : furSheet;
+  const movingPiece = tool?.startsWith("move:") ? sheetElements.find((e) => `move:${e.id}` === tool) : undefined;
   const width = Number(dims.w.replace(",", "."));
   const depth = Number(dims.d.replace(",", "."));
 
-  const setPieces = (change: (list: CadElement[]) => CadElement[]) =>
+  const setSheet = (code: string, change: (list: CadElement[]) => CadElement[]) =>
     setState((prev) => {
-      const step = prev.steps["GD-FUR-01"];
+      const step = prev.steps[code];
       const elements = change(step.elements || []);
       return {
         ...prev,
         steps: {
           ...prev.steps,
-          "GD-FUR-01": {
+          [code]: {
             ...step,
             status: elements.length ? "generated" : "not_started",
             approvedAt: null,
@@ -610,20 +620,28 @@ export default function ShopDrawingsHubPage() {
         }
       };
     });
+  const setPieces = (change: (list: CadElement[]) => CadElement[]) => setSheet("GD-FUR-01", change);
 
-  const furnitureTool = (): DrawTool | null => {
+  const manualTool = (): DrawTool | null => {
     if (tool === "scale") return { type: "wall", kind: "new" };
+    if (tool === "note:dim" || tool === "measure") return { type: "dimension", kind: "dimension" };
+    if (tool?.startsWith("note:")) return { type: "label", kind: "label", box: { w: 0, h: 0 } };
     if (!metersPerWidth || !planSize) return null;
     if (movingPiece) {
       const [a, b] = movingPiece.points;
       return { type: "furniture", kind: movingPiece.kind, rotation: movingPiece.rotation, box: { w: b.x - a.x, h: b.y - a.y } };
     }
+    if (tool === "eq" && isEquipment) {
+      const item = EQUIPMENT[equipment.key];
+      if (item.kind.startsWith("ceiling")) return { type: "zone", kind: item.kind };
+      return { type: "furniture", kind: item.kind, rotation, box: footprint(item.w, item.d, rotation, metersPerWidth, planSize) };
+    }
     if (tool !== "place" || !(width > 0 && depth > 0)) return null;
     const box = footprint(width, depth, rotation, metersPerWidth, planSize);
     return { type: "furniture", kind: FURNITURE_PRESETS[preset].kind, rotation, box };
   };
-  const drawTool: DrawTool | null = isFurniture
-    ? furnitureTool()
+  const drawTool: DrawTool | null = isFurniture || isEquipment
+    ? manualTool()
     : currentStepCode === "GD-ARC-00" && activeKind
     ? { type: activeKind === "door" || activeKind === "window" ? "opening" : "wall", kind: activeKind }
     : null;
@@ -652,30 +670,91 @@ export default function ShopDrawingsHubPage() {
     setArcElements((list) => list.filter((e) => e.id !== elementId(item)));
   };
 
+  // بعد ضبط المقياس تُعاد كل القطع المرسومة لمقاسها الحقيقي حول مركزها
+  const resizePlaced = (newMetersPerWidth: number, plan: { w: number; h: number }) =>
+    setState((prev) => {
+      const steps = { ...prev.steps };
+      for (const code of ["GD-FUR-01", "GD-EQP-01"]) {
+        const elements = (steps[code]?.elements || []).map((e) => {
+          if (e.type !== "furniture") return e;
+          const device = Object.values(EQUIPMENT).find((d) => d.kind === e.kind);
+          const [w, d] = device ? [device.w, device.d] : (e.size || "").replace(/[^0-9.×]/g, "").split("×").map(Number);
+          if (!(w > 0 && d > 0)) return e;
+          return { ...e, points: boxAt(centerOf(e), footprint(w, d, e.rotation || 0, newMetersPerWidth, plan)) };
+        });
+        if (steps[code]) steps[code] = { ...steps[code], elements };
+      }
+      return { ...prev, steps };
+    });
+
   const handleDraw = (points: CadElement["points"]) => {
-    if (pixelLength(points) === 0) return;
+    if (tool === "measure") {
+      if (metersPerPx && pixelLength(points) > 0) {
+        alert(`الطول حسب المقياس الحالي: ${(pixelLength(points) * metersPerPx).toFixed(2)} م\nلو مختلف عن مقاس المسقط أعد ضبط المقياس.`);
+        setTool(null);
+      }
+      return;
+    }
+    const isClick = pixelLength(points) === 0;
     if (tool === "scale") {
+      if (isClick) return;
       const answer = window.prompt("طول المسافة دي بالمتر؟ (مثلاً 5.6)") || "";
       const meters = Number(answer.replace(",", "."));
-      if (meters > 0 && planSize) setMetersPerWidth((meters / pixelLength(points)) * planSize.w);
+      if (meters > 0 && planSize) {
+        const next = (meters / pixelLength(points)) * planSize.w;
+        setMetersPerWidth(next);
+        resizePlaced(next, planSize);
+      }
       setTool(null);
       return;
     }
-    if (isFurniture) {
+    if (isFurniture || isEquipment) {
+      const id = `${currentStepCode}-${Date.now()}`;
+      const code = currentStepCode;
       if (movingPiece) {
         const moved = boxAt(centerOf({ ...movingPiece, points }), {
           w: movingPiece.points[1].x - movingPiece.points[0].x,
           h: movingPiece.points[1].y - movingPiece.points[0].y
         });
-        setPieces((list) => list.map((e) => (e.id === movingPiece.id ? { ...e, points: moved } : e)));
+        setSheet(code, (list) => list.map((e) => (e.id === movingPiece.id ? { ...e, points: moved } : e)));
         setTool(null);
-      } else {
+      } else if (tool === "note:dim") {
+        if (isClick || !metersPerPx) return;
+        const text = `${(pixelLength(points) * metersPerPx).toFixed(2)}m`;
+        setSheet(code, (list) => [...list, { id, type: "dimension", kind: "dimension", points, text }]);
+      } else if (tool === "note:room") {
+        const { name, size } = noteForm;
+        if (!name.trim()) return alert("اكتب اسم الفراغ أولاً.");
+        const tag = String(furSheet.filter((e) => e.kind === "room").length + 1);
+        const clean = size.replace(/[×*]/g, "x").replace(/[^0-9x.]/g, "");
+        setSheet(code, (list) => [...list, { id, type: "label", kind: "room", points: [points[0]], tag, name: name.trim(), size: clean }]);
+        setNoteForm({ name: "", size: "" });
+        setTool(null);
+      } else if (tool === "note:door" || tool === "note:window") {
+        const door = tool === "note:door";
+        const kind = door ? "door_tag" : "window_tag";
+        setSheet(code, (list) => {
+          // نفس المقاس يأخذ نفس الرقم (D1, D2...)
+          const same = list.find((e) => e.kind === kind && e.size === noteForm.size);
+          const tag = same?.tag || `${door ? "D" : "W"}${new Set(list.filter((e) => e.kind === kind).map((e) => e.tag)).size + 1}`;
+          return [...list, { id, type: "label", kind, points: [points[0]], tag, size: noteForm.size }];
+        });
+      } else if (tool === "eq") {
+        const item = EQUIPMENT[equipment.key];
+        const ceiling = item.kind.startsWith("ceiling");
+        if (ceiling && isClick) return;
+        setSheet(code, (list) => [...list, {
+          id, type: ceiling ? "zone" : "furniture", kind: item.kind, points, rotation,
+          tag: nextRef(list, item.prefix), room: equipment.room, spec: equipment.spec,
+          height: ceiling ? equipment.height : undefined
+        }]);
+        if (ceiling) setTool(null);
+      } else if (tool === "place") {
         const item = FURNITURE_PRESETS[preset];
-        const piece: CadElement = {
-          id: `fur-${Date.now()}`, type: "furniture", kind: item.kind, name: item.name,
+        setSheet(code, (list) => [...list, {
+          id, type: "furniture", kind: item.kind, name: item.name,
           size: `\u2066${width} × ${depth}\u2069`, rotation, points
-        };
-        setPieces((list) => [...list, piece]); // الأداة تظل مفعلة لوضع قطع متتالية
+        }]);
       }
       return;
     }
@@ -694,9 +773,8 @@ export default function ShopDrawingsHubPage() {
 
   // جدول التعديلات من البنود والقياسات الفعلية
   const sheetTables = () => {
-    if (isFurniture) {
-      return [{ title: "جدول حصر الفرش", headers: ["القطعة", "المقاس (م)", "العدد"], rows: furnitureRows(pieces).map((g) => g.row) }];
-    }
+    if (isFurniture) return furnitureTables(furSheet);
+    if (isEquipment) return equipmentTables(devices, pieces);
     if (currentStepCode !== "GD-ARC-00") return currentStepState.tables || [];
     const height = Number(wallHeight.replace(",", "."));
     const rows = items.map((item) => {
@@ -715,9 +793,13 @@ export default function ShopDrawingsHubPage() {
   };
 
   const deleteRow = (tableIndex: number, rowIndex: number) => {
-    if (isFurniture) {
-      const key = furnitureRows(pieces)[rowIndex]?.key;
-      setPieces((list) => list.filter((e) => groupKey(e) !== key));
+    if (isFurniture || isEquipment) {
+      const table = (sheetTables() as SheetTable[])[tableIndex];
+      const ids = table?.ids?.[rowIndex] || [];
+      // أجهزة المطبخ في لوحة التجهيزات مصدرها لوحة الفرش
+      if (isFurniture) setPieces((list) => list.filter((e) => !ids.includes(e.id)));
+      else if (devices.some((e) => ids.includes(e.id))) setSheet("GD-EQP-01", (list) => list.filter((e) => !ids.includes(e.id)));
+      else alert("هذا البند من لوحة الفرش، احذفه من هناك.");
       return;
     }
     if (currentStepCode === "GD-ARC-00") {
@@ -1096,7 +1178,7 @@ export default function ShopDrawingsHubPage() {
             </div>
 
             <div className="space-y-3">
-            {currentStepCode !== "GD-ARC-00" && !isFurniture && (
+            {!isManual && (
             <div className="space-y-1.5 pt-2">
               <label className="block text-[11px] font-bold text-[#D4AF37]">✍️ ملاحظات خاصة لهذه اللوحة:</label>
               <textarea
@@ -1109,12 +1191,12 @@ export default function ShopDrawingsHubPage() {
             )}
 
             <div className="pt-2 flex flex-col gap-2">
-              {currentStepCode !== "GD-ARC-00" && !isFurniture && (
+              {!isManual && (
               <button
                 type="button"
                 onClick={handleGenerateDrawing}
                 disabled={generatingDrawing}
-                className="w-full h-11 rounded-xl bg-linear-to-r from-[#D4AF37] to-[#f3e3b3] text-[#020B1C] font-black text-xs shadow-lg hover:scale-[1.02] active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full h-11 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#f3e3b3] text-[#020B1C] font-black text-xs shadow-lg hover:scale-[1.02] active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {generatingDrawing ? (
                   <>
@@ -1157,6 +1239,34 @@ export default function ShopDrawingsHubPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-3 space-y-4 lg:max-h-[90vh] lg:overflow-y-auto">
+          {isEquipment && (
+            <EquipmentPanel
+              items={devices}
+              form={equipment}
+              setForm={setEquipment}
+              rooms={furSheet.filter((e) => e.kind === "room").map((e) => e.name || "")}
+              rotation={rotation}
+              setRotation={setRotation}
+              tool={tool}
+              setTool={setTool}
+              hasScale={metersPerWidth !== null}
+              baseApproved={state.steps["GD-FUR-01"]?.status === "approved"}
+              notes={notesByStep["GD-EQP-01"] || ""}
+              setNotes={(value) => setNotesByStep((prev) => ({ ...prev, "GD-EQP-01": value }))}
+              onRotate={(id) => planSize && setSheet("GD-EQP-01", (list) => list.map((e) => (e.id === id ? rotateElement(e, planSize) : e)))}
+              onDelete={(id) => {
+                setTool(null);
+                setHighlightId(null);
+                setSheet("GD-EQP-01", (list) => list.filter((e) => e.id !== id));
+              }}
+              onHover={setHighlightId}
+            />
+          )}
+
+          {isFurniture && (
+            <AnnotationPanel form={noteForm} setForm={setNoteForm} tool={tool} setTool={setTool} hasScale={metersPerWidth !== null} />
+          )}
+
           {isFurniture && (
             <FurniturePanel
               pieces={pieces}
@@ -1173,6 +1283,7 @@ export default function ShopDrawingsHubPage() {
               tool={tool}
               setTool={setTool}
               hasScale={metersPerWidth !== null}
+              planMeters={metersPerWidth}
               baseApproved={state.steps["GD-ARC-00"]?.status === "approved"}
               onRotate={(id) => planSize && setPieces((list) => list.map((e) => (e.id === id ? rotateElement(e, planSize) : e)))}
               onDelete={(id) => {
@@ -1208,7 +1319,7 @@ export default function ShopDrawingsHubPage() {
             </div>
           )}
 
-          {currentStepCode !== "GD-ARC-00" && !isFurniture && Boolean(currentStepState.elements?.length) && (
+          {!isManual && Boolean(currentStepState.elements?.length) && (
             <div className="bg-[#07132a] border border-[#243556] rounded-2xl p-4 shadow-xl space-y-2">
               <h3 className="text-xs font-bold text-[#D4AF37]">العناصر المرسومة (احذف الخاطئ قبل الاعتماد):</h3>
               <ul className="space-y-1 max-h-56 overflow-y-auto">
@@ -1256,6 +1367,7 @@ export default function ShopDrawingsHubPage() {
             elements={(currentStepState.elements || []).map((e) => (e.type === "wall" ? { ...e, thickness } : e))}
             underlay={underlay.map((e) => (e.type === "wall" ? { ...e, thickness } : e))}
             metersPerWidth={metersPerWidth}
+            exportNotes={isEquipment ? (notesByStep["GD-EQP-01"] || "").split("\n").filter((l) => l.trim()) : []}
             highlightId={highlightId}
             approved={currentStepState.status === "approved"}
           />

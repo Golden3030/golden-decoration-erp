@@ -15,6 +15,7 @@ interface Props {
   tool: string | null; // "place" أو "scale" أو "move:<id>"
   setTool: (tool: string | null) => void;
   hasScale: boolean;
+  planMeters: number | null;
   baseApproved: boolean;
   onRotate: (id: string) => void;
   onDelete: (id: string) => void;
@@ -28,11 +29,20 @@ const field = "w-full bg-[#020B1C] border border-[#243556] rounded-lg p-2 text-x
 export default function FurniturePanel(p: Props) {
   return (
     <div className="bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-2">
-      <h3 className="text-xs font-bold text-[#D4AF37]">توزيع الفرش</h3>
+      <h3 className="text-xs font-bold text-[#D4AF37]">توزيع الفرش (الإصدار 8)</h3>
       {!p.baseApproved && <p className="text-[11px] text-amber-300">اعتمد لوحة التعديل المعماري أولاً حتى يظهر الفرش فوق المسقط المعدل.</p>}
       <button type="button" className={p.tool === "scale" ? active : button} onClick={() => p.setTool(p.tool === "scale" ? null : "scale")}>
         {p.hasScale ? "إعادة ضبط المقياس ✓" : "1) اضبط المقياس أولاً (نقرتين)"}
       </button>
+
+      {p.hasScale && (
+        <div className="space-y-1 text-[11px] text-gray-400">
+          <button type="button" className={p.tool === "measure" ? active : button} onClick={() => p.setTool(p.tool === "measure" ? null : "measure")}>
+            تأكد من المقياس: قِس حائط معروف
+          </button>
+          <p>عرض صورة المسقط كاملة حسب المقياس: {p.planMeters?.toFixed(2)} م</p>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-1.5">
         {FURNITURE_PRESETS.map((item, i) => (

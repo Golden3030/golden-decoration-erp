@@ -12,6 +12,9 @@ export interface CadElement {
   text?: string;
   name?: string; // اسم قطعة الأثاث
   size?: string;
+  room?: string; // لوحة التجهيزات
+  spec?: string;
+  height?: string;
   tag?: string; // رقم البند (هـ1، ب1...)
   cols?: number;
   rows?: number;
