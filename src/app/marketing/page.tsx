@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabaseClient";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
+import Sidebar from "@/components/layout/Sidebar";
+import Header from "@/components/layout/Header";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import { parseSpendRows, responseMinutes, type SpendRow } from "@/lib/marketing";
 
@@ -112,32 +114,36 @@ export default function MarketingPage() {
   const mins = form.first_response_at ? responseMinutes(String(form.lead_at), String(form.first_response_at)) : null;
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#020B1C] text-[#F0E6D2] p-4 max-w-xl mx-auto space-y-3">
+    <main dir="rtl" className="min-h-screen bg-[#020B1C] text-[#F0E6D2] relative font-alexandria">
+      <Sidebar />
+      <section className="w-full lg:pr-sidebar min-h-screen flex flex-col relative">
+        <Header />
+        <div className="w-full max-w-6xl mx-auto p-4 lg:p-8 space-y-4">
       <h1 className="text-lg font-black text-[#D4AF37]">بيانات الإعلانات</h1>
       <SegmentedTabs options={[{ key: "spend", label: "الصرف" }, { key: "leads", label: "مصدر العملاء" }]} value={tab} onChange={(k) => { setTab(k); setMsg(""); }} />
       {msg && <p className="text-xs border border-[#D4AF37]/30 rounded-xl p-3">{msg}</p>}
 
       {tab === "spend" ? (
-        <div className="space-y-2">
-          <label className="block text-xs">ملف Meta (CSV أو Excel) بالأيام وعلى مستوى الإعلان
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+          <label className="block text-xs md:col-span-2">ملف Meta (CSV أو Excel) بالأيام وعلى مستوى الإعلان
             <input type="file" accept=".csv,.xlsx" disabled={busy} className={`${box} py-2`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
           </label>
-          <p className="text-xs text-[#D4AF37] pt-2">إدخال يدوي</p>
+          <p className="text-xs text-[#D4AF37] pt-2 md:col-span-2">إدخال يدوي</p>
           {([["campaign", "اسم الحملة", "text"], ["ad", "اسم الإعلان", "text"], ["day", "اليوم", "date"], ["spend", "المبلغ بالجنيه", "number"]] as const).map(([k, label, type]) => (
             <input key={k} type={type} aria-label={label} placeholder={label} className={box} value={manual[k]} onChange={(e) => setManual({ ...manual, [k]: e.target.value })} />
           ))}
           <button className={btn} disabled={busy} onClick={addManual}>حفظ الصرف</button>
         </div>
       ) : (
-        <div className="space-y-2">
-          <div className="flex gap-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+          <div className="flex gap-2 md:col-span-2">
             <input className={box} placeholder="اسم العميل أو الموبايل" value={query} onChange={(e) => setQuery(e.target.value)} />
             <button className={btn} disabled={busy} onClick={search}>بحث</button>
           </div>
           {!lead && found.map((c) => <button key={c.id} className={`${box} text-right`} onClick={() => openLead(c)}>{c.name} · {c.mobile}</button>)}
           {lead && (
             <>
-              <p className="text-xs font-bold text-[#D4AF37]">{lead.name}</p>
+              <p className="text-xs font-bold text-[#D4AF37] md:col-span-2">{lead.name}</p>
               <select aria-label="الإعلان" className={box} value={String(form.ad_id)} onChange={(e) => set("ad_id", e.target.value)}>
                 <option value="">مش من إعلان / غير معروف</option>
                 {ads.map((a) => <option key={a.id} value={a.id}>{a.mkt_campaigns?.name} ← {a.name}</option>)}
@@ -145,20 +151,24 @@ export default function MarketingPage() {
               {([["compound", "الكمبوند أو المنطقة"], ["area_m2", "المساحة م²"], ["budget", "الميزانية بالجنيه"], ["finish_state", "حالة التشطيب (طوب أحمر، نصف تشطيب...)"]] as const).map(([k, label]) => (
                 <input key={k} aria-label={label} placeholder={label} type={k === "area_m2" || k === "budget" ? "number" : "text"} className={box} value={String(form[k])} onChange={(e) => set(k, e.target.value)} />
               ))}
+              <div className="h-10 flex items-center gap-4">
               {([["unit_received", "استلم الوحدة"], ["qualified", "ليد مؤهل"]] as const).map(([k, label]) => (
-                <ToggleSwitch key={k} label={label} className="ml-4" checked={!!form[k]} onChange={(v) => set(k, v)} />
+                <ToggleSwitch key={k} label={label} checked={!!form[k]} onChange={(v) => set(k, v)} />
               ))}
+              </div>
               {dates.map(([k, label]) => (
                 <label key={k} className="block text-xs">{label}
                   <input type="datetime-local" className={box} value={String(form[k])} onChange={(e) => set(k, e.target.value)} />
                 </label>
               ))}
-              {mins !== null && <p className="text-xs">وقت أول رد: {mins} دقيقة</p>}
+              {mins !== null && <p className="text-xs md:col-span-2">وقت أول رد: {mins} دقيقة</p>}
               <button className={btn} disabled={busy} onClick={saveLead}>حفظ</button>
             </>
           )}
         </div>
       )}
+        </div>
+      </section>
     </main>
   );
 }
