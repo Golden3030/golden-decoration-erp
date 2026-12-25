@@ -33,7 +33,7 @@ export default function FurniturePanel(p: Props) {
 
   return (
     <div className="bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-3">
-      <h3 className="text-xs font-bold text-[#D4AF37]">توزيع الفرش (الإصدار 13)</h3>
+      <h3 className="text-xs font-bold text-[#D4AF37]">توزيع الفرش (الإصدار 14)</h3>
       {!p.baseApproved && <p className="text-[11px] text-amber-300">اعتمد لوحة التعديل المعماري أولاً حتى يظهر الفرش فوق المسقط المعدل.</p>}
 
       <h4 className={title}>1) المقياس</h4>

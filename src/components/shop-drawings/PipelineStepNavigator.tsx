@@ -42,7 +42,7 @@ export default function PipelineStepNavigator({
               onClick={() => onSelectStep(code)}
               className={`p-2.5 rounded-xl border text-right transition-all flex flex-col justify-between gap-1.5 cursor-pointer relative overflow-hidden ${
                 isCurrent
-                  ? "bg-linear-to-b from-[#0c1e3d] to-[#040e20] border-[#D4AF37] shadow-[0_0_16px_rgba(212,175,55,0.3)] scale-[1.02]"
+                  ? "bg-gradient-to-b from-[#0c1e3d] to-[#040e20] border-[#D4AF37] shadow-[0_0_16px_rgba(212,175,55,0.3)] scale-[1.02]"
                   : isApproved
                   ? "bg-[#020B1C] border-emerald-500/50 hover:border-emerald-400 text-gray-200"
                   : isGenerated
@@ -52,7 +52,7 @@ export default function PipelineStepNavigator({
             >
               <div className="flex items-center justify-between w-full">
                 <span className={`text-[10px] font-mono font-black ${isCurrent ? "text-[#D4AF37]" : "text-gray-400"}`}>
-                  0{index + 1}
+                  {String(index + 1).padStart(2, "0")}
                 </span>
                 {isApproved ? (
                   <CheckCircle2 size={13} className="text-emerald-400" />

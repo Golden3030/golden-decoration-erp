@@ -1,7 +1,7 @@
 // لوحة A3: المسقط يساراً، الجداول ومفتاح الرموز يميناً، والخرطوشة أسفل اللوحة
 import type { SheetTable } from "@/lib/sheetData";
 
-export interface LegendItem { label: string; code?: string; color?: string; dashed?: boolean }
+export interface LegendItem { label: string; code?: string; glyph?: string; color?: string; dashed?: boolean }
 
 export interface SheetData {
   planSvg: string; // رسم المسقط (CadSheet) بصيغة نص
@@ -44,7 +44,7 @@ export function buildSheetSvg(d: SheetData): string {
   // الجداول: ارتفاع الصف يتقلص حتى يتسع العمود لكل المحتوى
   const rowCount = d.tables.reduce((n, t) => n + t.rows.length + 1, 0);
   const fixed = d.tables.length * 9 + (d.notes.length ? 8 : 0) + (d.legend.length ? 8 : 0);
-  const units = rowCount + d.notes.length * 0.8 + d.legend.length * 0.9;
+  const units = rowCount + d.notes.length * 0.8 + Math.ceil(d.legend.length / 2) * 1.05;
   const h = Math.min(5.6, (250 - fixed) / Math.max(1, units));
   const font = Math.min(2.7, h * 0.58);
   let y = 12;
@@ -80,14 +80,15 @@ export function buildSheetSvg(d: SheetData): string {
 
   if (d.legend.length) {
     title("مفتاح الرموز");
-    for (const item of d.legend) {
-      const cy = y + h * 0.45;
-      const right = sx + sw;
-      if (item.code) out += rect(right - 11, cy - 1.8, 10, 3.6) + text(right - 6, cy + 0.9, item.code, 2.4);
+    d.legend.forEach((item, n) => {
+      // عمودان لتوفير المساحة
+      const right = sx + sw - (n % 2) * (sw / 2);
+      const cy = y + h * 0.5 + Math.floor(n / 2) * h * 1.05;
+      if (item.glyph) out += `<g transform="translate(${right - 6} ${cy})">${item.glyph}</g>`;
+      else if (item.code) out += rect(right - 11, cy - 1.8, 10, 3.6) + text(right - 6, cy + 0.9, item.code, 2.4);
       else out += `<line x1="${right - 11}" y1="${cy}" x2="${right - 1}" y2="${cy}" stroke="${item.color}" stroke-width="1.4" ${item.dashed ? 'stroke-dasharray="2 1.2"' : ""}/>`;
-      out += `<text x="${right - 15}" y="${cy + 1}" font-size="${font}" direction="rtl" text-anchor="start">${esc(item.label)}</text>`;
-      y += h * 0.9;
-    }
+      out += `<text x="${right - 14}" y="${cy + 1}" font-size="${font}" direction="rtl" text-anchor="start">${esc(item.label)}</text>`;
+    });
   }
 
   // المسقط
@@ -132,6 +133,7 @@ export function buildSheetSvg(d: SheetData): string {
     out += rect(x, ty, w, th);
     out += text(x + 2.5, ty + 4.5, label, 2.8, "", "start");
     const shift = i === 0 && d.logo ? 9 : 0;
+    if (i === 0) out += `<text x="${x + w / 2 + shift}" y="${ty + 21}" font-size="3" text-anchor="middle" direction="ltr">Tel: 01065282534</text>`;
     out += text(x + w / 2 + shift, ty + 14, cut(value || "-", Math.floor((w - shift) / (size * 0.55))), size, i === 0 || i === 3 ? 'font-weight="bold"' : "");
     if (i === 0 && d.logo) out += `<image href="${d.logo}" x="${x + 3}" y="${ty + 7}" width="16" height="16"/>`;
     if (i === 1) out += `<line x1="${x}" y1="${ty + 18}" x2="${x + w}" y2="${ty + 18}" stroke="${INK}" stroke-width="0.2"/>` + `<text x="${x + w / 2}" y="${ty + 23.5}" font-size="2.8" text-anchor="middle" direction="ltr">Block: ${esc(d.block || "-")} | Model: \u2068${esc(d.model || "-")}\u2069</text>`;

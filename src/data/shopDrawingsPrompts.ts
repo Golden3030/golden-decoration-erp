@@ -395,10 +395,10 @@ export const SHOP_DRAWING_STEPS_ORDER = [
   "GD-ARC-00",
   "GD-FUR-01",
   "GD-EQP-01",
+  "GD-PLM-01",
   "GD-ELC-01",
   "GD-HVC-01",
   "GD-GYP-01",
-  "GD-PLM-01",
   "GD-FLR-01",
   "GD-WAL-01",
   "GD-ELV-01"

@@ -6,6 +6,8 @@ import GoldButton from "@/components/ui/GoldButton";
 import CadSheet from "./CadSheet";
 import CadViewer, { type DrawTool } from "./CadViewer";
 import { KIND_LABELS, type CadElement } from "@/lib/cadTypes";
+import { ELEC, glyph } from "@/lib/electrical";
+import { PIPE_STYLE, PLUMB, plumbGlyph } from "@/lib/plumbing";
 import { buildSheetSvg, downloadPng, printSheets, toDataUrl } from "@/lib/sheetExport";
 
 interface TableDef {
@@ -99,7 +101,7 @@ export default function ShopDrawingA3Frame({
 }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
 
-  const kinds = Array.from(new Set(elements.filter((e) => KIND_LABELS[e.kind]).map((e) => e.kind)));
+  const kinds = Array.from(new Set(elements.filter((e) => KIND_LABELS[e.kind] && !["GD-ELC-01", "GD-PLM-01"].includes(drawingCode)).map((e) => e.kind)));
   const [planSize, setPlanSize] = useState<{ w: number; h: number } | null>(null);
   const [variant, setVariant] = useState("modified");
   const [exporting, setExporting] = useState(false);
@@ -138,6 +140,8 @@ export default function ShopDrawingA3Frame({
     ];
     const english: Record<string, string> = {
       "GD-FUR-01": "FURNITURE LAYOUT PLAN",
+      "GD-ELC-01": "ELECTRICAL & LIGHTING PLAN",
+      "GD-PLM-01": "PLUMBING PLAN",
       "GD-EQP-01": "EQUIPMENT & CEILING COORDINATION PLAN"
     };
     return picked.map((v) => {
@@ -157,7 +161,7 @@ export default function ShopDrawingA3Frame({
           planSvg: new XMLSerializer().serializeToString(svg),
           logo,
           heading: english[drawingCode] || v.title,
-          drawingNo: isArc ? `${drawingCode} / ${v.suffix.slice(0, 2)}` : drawingCode,
+          drawingNo: isArc ? `${drawingCode} / ${v.suffix.slice(0, 2)}` : drawingCode === "GD-PLM-01" ? "GD-PLB-06" : drawingCode,
           project: titleBlockProject || projectName,
           owner: titleBlockOwner || clientName,
           block: titleBlockBlock || "",
@@ -167,7 +171,16 @@ export default function ShopDrawingA3Frame({
           notes: [...totals, ...exportNotes],
           legend: isArc && v.key === "modified"
             ? legend.filter((l) => elements.some((e) => e.kind === l.kind))
-            : drawingCode === "GD-EQP-01" ? equipmentLegend : [],
+            : drawingCode === "GD-EQP-01" ? equipmentLegend
+            : drawingCode === "GD-ELC-01"
+            ? Object.keys(ELEC)
+                .filter((k) => elements.some((e) => e.kind === k))
+                .map((k) => (k === "el_led" ? { label: ELEC[k].label, color: "#ca8a04", dashed: true } : { label: ELEC[k].label, glyph: glyph(k, 1.5) }))
+            : drawingCode === "GD-PLM-01"
+            ? Object.keys(PLUMB)
+                .filter((k) => elements.some((e) => e.kind === k))
+                .map((k) => (PIPE_STYLE[k] ? { label: PLUMB[k].label, color: PIPE_STYLE[k].color, dashed: PIPE_STYLE[k].dash } : { label: PLUMB[k].label, glyph: plumbGlyph(k, 1.6) }))
+            : [],
           metersPerWidth: metersPerWidth || undefined,
           planW: planSize.w,
           planH: planSize.h,

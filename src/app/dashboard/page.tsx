@@ -19,18 +19,12 @@ import { supabase } from "@/lib/supabaseClient";
 import { 
   Users, 
   Activity, 
-  ClipboardList, 
   ShieldCheck, 
   TrendingUp, 
   TrendingDown, 
   RefreshCw,
   Clock,
-  Target,       
-  Bell,         
-  FileSignature,
-  Sparkles,
-  Wallet,
-  Loader2 // 👈 أضف هذه الأيقونة المفقودة في الاستيراد لحل المشكلة البرمجية رقم 5
+  Layers
 } from "lucide-react";
 
 interface DashboardStatsState {
@@ -165,7 +159,7 @@ const MiniCalendar = () => {
         })}
       </div>
 
-      <div className="bg-[#020B1C]/80 border border-[#D4AF37]/20 rounded-2xl p-4 text-right animate-fade-in space-y-2.5">
+      <div className="border-t border-[#D4AF37]/20 pt-3 text-right animate-fade-in space-y-2.5">
         <p className="text-[#D4AF37] text-xs font-black select-none">
           📍 تفاصيل يوم {selectedDay} {ARABIC_MONTH_NAMES[currentMonth]}:
         </p>
@@ -267,8 +261,8 @@ export default function DashboardPage() {
     return (
       <div className="min-h-screen bg-[#020B1C] flex items-center justify-center text-[#D4AF37] font-black select-none">
         <div className="text-center">
-          <Loader2 className="animate-spin text-[#D4AF37] mx-auto mb-4" size={40} />
-          <p className="text-[#D4AF37] text-lg font-bold select-none animate-pulse">جاري تحميل لوحة التحكم Golden Decoration ERP</p>
+          <Layers className="animate-spin text-[#D4AF37] mx-auto mb-3" size={40} />
+          <p className="text-[#D4AF37] text-sm font-bold select-none animate-pulse">جاري تحميل لوحة التحكم Golden Decoration ERP</p>
         </div>
       </div>
     );
@@ -350,120 +344,42 @@ export default function DashboardPage() {
             </button>
           </div>
 
-          {/* 1. الإحصائيات مع الإطارات شبه الشفافة الفاخرة */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            <StatCard icon={<Users />} label="عملاء CRM" value={stats.customers} onClick={() => router.push("/customers")} />
-            <StatCard icon={<Activity />} label="مشاريع جارية" value={stats.activeProjects} onClick={() => router.push("/projects")} />
-            <StatCard
-              icon={<Clock />}
-              label="مقايسات معلقة"
-              value={stats.pendingEstimates}
-              onClick={() => {
-                if (pendingEstimateProjectIds.length === 1) {
-                  router.push(`/CRM?project_id=${pendingEstimateProjectIds[0]}`);
-                } else {
-                  router.push("/CRM");
-                }
-              }}
-            />
-            <StatCard icon={<ShieldCheck />} label="تعاقدات نهائية" value={stats.contracted} onClick={() => router.push("/estimates")} />
-            
+          {/* 1. المؤشرات الرئيسية */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <StatCard icon={<Users />} label="عملاء CRM" hint="كل العملاء المسجلين" value={stats.customers} onClick={() => router.push("/customers")} />
+            <StatCard icon={<Activity />} label="مشاريع جارية" hint="جاري التنفيذ الميداني" value={stats.activeProjects} onClick={() => router.push("/projects")} />
+            <StatCard icon={<Clock />} label="مقايسات معلقة" hint="مشاريع في انتظار المقايسة" value={stats.pendingEstimates}
+              onClick={() => router.push(pendingEstimateProjectIds.length === 1 ? `/CRM?project_id=${pendingEstimateProjectIds[0]}` : "/CRM")} />
+            <StatCard icon={<ShieldCheck />} label="تعاقدات نهائية" hint="عملاء حالتهم تم التعاقد" value={stats.contracted} onClick={() => router.push("/estimates")} />
             {isFinancialStaff ? (
               <>
-                <StatCard icon={<TrendingUp className="text-emerald-400" />} label="إيرادات" value={`${stats.revenue.toLocaleString()} ج.م`} onClick={() => router.push("/reports")} />
-                <StatCard icon={<TrendingDown className="text-rose-400" />} label="تكاليف" value={`${stats.costs.toLocaleString()} ج.م`} onClick={() => router.push("/reports")} />
+                <StatCard icon={<TrendingUp className="text-emerald-400" />} label="إيرادات" hint="قيمة المقايسات النهائية" value={`${stats.revenue.toLocaleString()} ج.م`} onClick={() => router.push("/reports")} />
+                <StatCard icon={<TrendingDown className="text-rose-400" />} label="تكاليف" hint="خامات وعمالة المقايسات النهائية" value={`${stats.costs.toLocaleString()} ج.م`} onClick={() => router.push("/reports")} />
               </>
             ) : (
-              <div className="p-4 rounded-2xl bg-[#07132a]/40 border border-[#1f2d4d] flex flex-col justify-center items-center opacity-50 select-none">
-                <span className="text-[10px] font-black text-gray-500 italic">بيانات مالية محجوبة</span>
-              </div>
+              <p className="self-center text-center text-xs text-gray-500">بيانات مالية محجوبة</p>
             )}
           </div>
 
-          {/* 2. جدول المشاريع مدمج بالحدود شبه الشفافة */}
-          {isOperationalStaff && (
-            <div className="bg-[#07132a] border border-[#D4AF37] rounded-2xl shadow-2xl overflow-hidden">
-              <div className="p-4 border-b border-[#D4AF37] bg-[#0b1b3d]/60 flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-[#D4AF37] shrink-0" />
-                {/* تحويل لون ترويسة العنوان للون البني البرونزي المعتمد `#A17A4C` */}
-                <h3 className="text-[#D4AF37] text-md font-bold select-none">تتبع المشاريع الميدانية</h3>
-              </div>
-              <div className="overflow-x-auto max-h-100 ai-chat-scroll">
-                <ProjectsTable />
-              </div>
-            </div>
-          )}
+          {/* 2. المشاريع: كل مكون بطاقة مستقلة بعنوانها */}
+          {isOperationalStaff && <ProjectsTable />}
 
-          {/* 3. المهام والمخطط */}
+          {/* 3. المهام والتدفقات النقدية */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-            {isEngineeringStaff && (
-              <div className="xl:col-span-1 bg-[#07132a] border border-[#D4AF37] rounded-2xl shadow-xl h-105 overflow-auto">
-                <div className="p-4 border-b border-[#D4AF37] bg-[#0b1b3d]/60 flex items-center gap-2">
-                  <ClipboardList className="w-6 h-6 text-[#D4AF37]" />
-                  {/* تحويل لون ترويسة عنوان المهام للون البني البرونزي المعتمد `#A17A4C` */}
-                  <h3 className="text-[#D4AF37] text-md font-bold select-none">المهام الهندسية</h3>
-                </div>
-                <Tasks />
-              </div>
-            )}
-
-            {isFinancialStaff && (
-              <div className="xl:col-span-2 bg-[#07132a] border border-[#D4AF37] rounded-2xl shadow-xl overflow-hidden">
-                <div className="p-4 border-b border-[#D4AF37] bg-[#0b1b3d]/60 flex items-center gap-2">
-                  <Wallet className="w-6 h-6 text-[#D4AF37]" />
-                  {/* تحويل لون ترويسة العنوان للبني المعتمد `#A17A4C` */}
-                  <h3 className="text-[#D4AF37] text-md font-bold select-none">التدفقات النقدية</h3>
-                </div>
-                <PerformanceChart />
-              </div>
-            )}
+            {isEngineeringStaff && <div className="h-105 [&>div]:overflow-y-auto"><Tasks /></div>}
+            {isFinancialStaff && <div className="xl:col-span-2 h-105 [&>div]:overflow-y-auto"><PerformanceChart /></div>}
           </div>
 
           {/* 4. المؤشرات والتنبيهات */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-            {isFinancialStaff && (
-              <div className="xl:col-span-1 bg-[#07132a] border border-[#D4AF37] rounded-2xl shadow-xl overflow-hidden">
-                <div className="p-4 border-b border-[#D4AF37] bg-[#0b1b3d]/60 flex items-center gap-2">
-                  <Target className="w-6 h-6 text-[#D4AF37]" />
-                  {/* تحويل لون ترويسة العنوان للبني المعتمد `#A17A4C` */}
-                  <h3 className="text-[#D4AF37] text-md font-bold select-none">كفاءة الأداء</h3>
-                </div>
-                <PerformanceIndicators />
-              </div>
-            )}
-
-            {isOperationalStaff && (
-              <div className="xl:col-span-2 bg-[#07132a] border border-[#D4AF37] rounded-2xl shadow-xl h-100 overflow-auto">
-                <div className="p-4 border-b border-[#D4AF37] bg-[#0b1b3d]/60 flex items-center gap-2 sticky top-0 z-10">
-                  <Bell className="w-6 h-6 text-[#D4AF37]" />
-                  {/* تحويل لون ترويسة العنوان للبني المعتمد `#A17A4C` */}
-                  <h3 className="text-[#D4AF37] text-md font-bold select-none">مركز الإشعارات والتحليلات</h3>
-                </div>
-                <Notifications />
-              </div>
-            )}
+            {isFinancialStaff && <div className="h-105 [&>div]:overflow-y-auto"><PerformanceIndicators /></div>}
+            {isOperationalStaff && <div className="xl:col-span-2 h-105 [&>div]:overflow-y-auto"><Notifications /></div>}
           </div>
 
           {/* 5. الأنشطة والتعاقدات والتقويم */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="bg-[#07132a] border border-[#D4AF37] rounded-2xl shadow-xl h-105 overflow-auto">
-              <div className="p-4 border-b border-[#D4AF37] bg-[#0b1b3d]/60 flex items-center gap-2 sticky top-0 z-10">
-                <Activity className="w-6 h-6 text-[#D4AF37]" />
-                {/* تحويل لون ترويسة العنوان للبني المعتمد `#A17A4C` */}
-                <h3 className="text-[#D4AF37] text-md font-bold select-none">آخر الأنشطة والعمليات الميدانية</h3>
-              </div>
-              <RecentActivities />
-            </div>
-
-            <div className="bg-[#07132a] border border-[#D4AF37] rounded-2xl shadow-xl h-105 overflow-auto">
-              <div className="p-4 border-b border-[#D4AF37] bg-[#0b1b3d]/60 flex items-center gap-2">
-                <FileSignature className="w-6 h-6 text-[#D4AF37]" />
-                {/* تحويل لون ترويسة العنوان للبني المعتمد `#A17A4C` */}
-                <h3 className="text-[#D4AF37] text-md font-bold select-none">التعاقدات القادمة وعقود الملاك</h3>
-              </div>
-              <UpcomingProjects />
-            </div>
-
+            <div className="h-105 [&>div]:overflow-y-auto"><RecentActivities /></div>
+            <div className="h-105 [&>div]:overflow-y-auto"><UpcomingProjects /></div>
             <MiniCalendar />
           </div>
 
@@ -473,21 +389,14 @@ export default function DashboardPage() {
   );
 }
 
-// مكون فرعي لبطاقات الإحصائيات لتقليل التكرار مدمج بالإطارات الشفافة الرفيعة
-function StatCard({ icon, label, value, onClick }: { icon: any, label: string, value: any, onClick: () => void }) {
+// بطاقة مؤشر
+function StatCard({ icon, label, hint, value, onClick }: { icon: React.ReactNode, label: string, hint: string, value: number | string, onClick: () => void }) {
   return (
-    <div 
-      onClick={onClick}
-      className="p-4 rounded-2xl bg-[#07132a] border border-[#D4AF37]/40 flex flex-col justify-between hover:scale-[1.03] hover:border-[#D4AF37] transition duration-300 shadow-lg cursor-pointer group"
-    >
-      <div className="flex justify-between items-center w-full">
-        <div className="text-[#D4AF37] group-hover:scale-110 transition-transform">{icon}</div>
-        <span className="text-[#F0E6D2] text-xs md:text-sm font-mono">{value}</span>
-      </div>
-      <div className="mt-3 text-right">
-        {/* تحويل مسمى شارة الإحصاء للون البني البرونزي المعتمد `#A17A4C` */}
-        <p className="text-[#D4AF37] text-[10px] font-black uppercase tracking-wider">{label}</p>
-      </div>
-    </div>
+    <button type="button" onClick={onClick}
+      className="h-full text-right p-5 rounded-2xl bg-gradient-to-b from-[#0b1b3d] to-[#07132a] border border-[#D4AF37]/25 hover:border-[#D4AF37] hover:-translate-y-1 transition duration-300 shadow-lg cursor-pointer">
+      <span className="flex items-center gap-2 text-[#D4AF37]">{icon}<span className="text-sm font-bold text-white">{label}</span></span>
+      <span className="block mt-3 text-2xl font-black text-[#D4AF37]">{value}</span>
+      <span className="block mt-1 text-xs text-gray-400">{hint}</span>
+    </button>
   );
 }

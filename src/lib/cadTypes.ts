@@ -15,6 +15,7 @@ export interface CadElement {
   room?: string; // لوحة التجهيزات
   spec?: string;
   height?: string;
+  data?: Record<string, string>; // بيانات السباكة
   tag?: string; // رقم البند (هـ1، ب1...)
   cols?: number;
   rows?: number;

@@ -18,10 +18,11 @@ interface Props {
 }
 
 export interface DrawTool {
-  type: "wall" | "opening" | "furniture" | "zone" | "dimension" | "label" | "run";
+  type: "wall" | "opening" | "furniture" | "zone" | "dimension" | "label" | "run" | "symbol";
   kind: string;
   box?: { w: number; h: number }; // قطعة أثاث: توضع بنقرة واحدة
   rotation?: number;
+  chain?: boolean; // مسار متصل: نهاية كل قطعة بداية التالية
 }
 
 export interface CadViewerHandle {
@@ -162,7 +163,7 @@ const CadViewer = forwardRef<CadViewerHandle, Props>(function CadViewer(
             setCursor(point);
           } else {
             onDraw?.([start, point]);
-            setStart(null);
+            setStart(drawing.chain ? point : null);
           }
         }}
         onPointerCancel={() => (drag.current = null)}

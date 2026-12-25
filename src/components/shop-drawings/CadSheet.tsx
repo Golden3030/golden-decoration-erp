@@ -2,6 +2,8 @@
 
 import React, { forwardRef, useId } from "react";
 import { elementTag, type CadElement } from "@/lib/cadTypes";
+import { ELEC, glyph as elecGlyph } from "@/lib/electrical";
+import { PIPE_STYLE, PLUMB, plumbGlyph } from "@/lib/plumbing";
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -25,6 +27,7 @@ const RUN_STYLE: Record<string, { color: string; dash?: boolean; width: number }
   water_hot: { color: "#dc2626", width: 2.5 },
   sewage: { color: "#78350f", width: 4 },
   led: { color: "#ca8a04", dash: true, width: 3 },
+  el_led: { color: "#ca8a04", dash: true, width: 3 },
   curtain: { color: "#be185d", width: 5 },
   shadow_gap: { color: "#475569", dash: true, width: 2 },
   wall_tile: { color: "#0d9488", width: 6 },
@@ -181,7 +184,7 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
               <Furniture kind={el.kind} w={turned ? h : w} h={turned ? w : h} sw={1.5 * u} />
             </g>
             {!asBuilt && !el.tag && el.text && text(mid.x, mid.y, el.text, "#111827", 9)}
-            {!asBuilt && el.tag && (
+            {el.tag && (
               <>
                 {text(mid.x, mid.y + h / 2 + 9 * u, el.tag, "#111827", 11)}
                 {el.spec && (el.kind === "ac_unit" || el.kind === "tv_screen") && text(mid.x, mid.y + h / 2 + 20 * u, el.kind === "tv_screen" ? "(WALL MOUNT)" : `(${el.spec})`, "#111827", 8)}
@@ -191,6 +194,22 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
         );
       }
       case "symbol": {
+        if (PLUMB[el.kind]) {
+          return (
+            <>
+              <g transform={`translate(${a.x} ${a.y})`} dangerouslySetInnerHTML={{ __html: plumbGlyph(el.kind, 9 * u) }} />
+              {el.tag && text(a.x, a.y - 16 * u, el.tag, "#111827", 9)}
+            </>
+          );
+        }
+        if (ELEC[el.kind]) {
+          return (
+            <>
+              <g transform={`translate(${a.x} ${a.y}) rotate(${el.rotation || 0})`} dangerouslySetInnerHTML={{ __html: elecGlyph(el.kind, 9 * u) }} />
+              {el.kind === "el_db" && text(a.x, a.y + 16 * u, "DB", "#111827", 10)}
+            </>
+          );
+        }
         const [glyph, color] = SYMBOL_STYLE[el.kind] || ["?", "#111"];
         return (
           <>
@@ -201,7 +220,9 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
         );
       }
       case "run": {
-        const s = RUN_STYLE[el.kind] || { color: "#111", width: 2 };
+        const s = PIPE_STYLE[el.kind]
+          ? { ...PIPE_STYLE[el.kind], width: el.kind === "pl_soil" ? 4 : 2.5 }
+          : RUN_STYLE[el.kind] || { color: "#111", width: 2 };
         return (
           <>
             <path d={path(el.points)} fill="none" stroke={s.color} strokeWidth={s.width * u}
