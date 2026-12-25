@@ -10,14 +10,13 @@ export const FURNITURE_PRESETS: FurniturePreset[] = [
   { name: "كنسول", en: "Console", kind: "console", w: 1.2, d: 0.4 },
   { name: "وحدة تلفزيون", en: "TV Console", kind: "tv_unit", w: 1.8, d: 0.45 },
   { name: "سفرة", en: "Dining Table + Chairs", kind: "dining", w: 1.8, d: 1.4 },
-  { name: "سرير مزدوج", en: "Double Bed", kind: "bed", w: 1.6, d: 2 },
-  { name: "سرير مفرد", en: "Single Bed", kind: "bed", w: 1, d: 2 },
-  { name: "كومودينو", en: "Nightstand", kind: "nightstand", w: 0.45, d: 0.45 },
+  { name: "سرير", en: "Bed", kind: "bed", w: 1.6, d: 2 },
+  { name: "كومود", en: "Nightstand", kind: "nightstand", w: 0.45, d: 0.45 },
   { name: "دولاب", en: "Wardrobe", kind: "wardrobe", w: 2, d: 0.6 },
   { name: "مكتب", en: "Study Desk", kind: "desk", w: 1.4, d: 0.7 },
   { name: "كرسي", en: "Chair", kind: "chair", w: 0.5, d: 0.5 },
   { name: "وحدة مطبخ", en: "Kitchen Counter", kind: "kitchen_counter", w: 2, d: 0.6 },
-  { name: "حوض مطبخ", en: "Kitchen Sink", kind: "sink", w: 0.8, d: 0.6 },
+  { name: "حوض", en: "Kitchen Sink", kind: "sink", w: 0.8, d: 0.6 },
   { name: "بوتاجاز", en: "Cooker", kind: "stove", w: 0.6, d: 0.6, appliance: true },
   { name: "ثلاجة", en: "Refrigerator", kind: "fridge", w: 0.7, d: 0.7, appliance: true },
   { name: "فرن", en: "Oven", kind: "oven", w: 0.6, d: 0.6, appliance: true },
@@ -25,8 +24,8 @@ export const FURNITURE_PRESETS: FurniturePreset[] = [
   { name: "شفاط", en: "Cooker Hood", kind: "hood", w: 0.6, d: 0.5, appliance: true },
   { name: "غسالة أطباق", en: "Dishwasher", kind: "dishwasher", w: 0.6, d: 0.6, appliance: true },
   { name: "غسالة", en: "Washing Machine", kind: "washer", w: 0.6, d: 0.6, appliance: true },
-  { name: "مرحاض", en: "WC", kind: "toilet", w: 0.4, d: 0.7 },
-  { name: "حوض غسيل", en: "Wash Basin", kind: "basin", w: 0.6, d: 0.5 },
+  { name: "قاعدة", en: "WC", kind: "toilet", w: 0.4, d: 0.7 },
+  { name: "حوض", en: "Wash Basin", kind: "basin", w: 0.6, d: 0.5 },
   { name: "شاور", en: "Shower", kind: "shower", w: 0.9, d: 0.9 }
 ];
 
@@ -56,7 +55,7 @@ export function rotateElement(el: CadElement, plan: Size): CadElement {
 }
 
 export const FURNITURE_GROUPS: { label: string; kinds: string[] }[] = [
-  { label: "معيشة وسفرة", kinds: ["sofa", "armchair", "table", "console", "tv_unit", "dining", "chair"] },
+  { label: "ريسبشن", kinds: ["sofa", "armchair", "table", "console", "tv_unit", "dining", "chair"] },
   { label: "غرف النوم", kinds: ["bed", "nightstand", "wardrobe", "desk"] },
   { label: "المطبخ", kinds: ["kitchen_counter", "sink", "stove", "fridge", "oven", "microwave", "hood", "dishwasher", "washer"] },
   { label: "الحمام", kinds: ["toilet", "basin", "shower"] }

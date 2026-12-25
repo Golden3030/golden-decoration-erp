@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { ARC_KINDS, addItem, parseItems, type ArcItem, type ArcKind } from "@/lib/arcItems";
+import { button, active, field } from "./panelStyles";
 
 interface Props {
   items: ArcItem[];
@@ -19,9 +20,6 @@ interface Props {
 }
 
 const card = "bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-2";
-const button = "px-3 py-1.5 rounded-lg border border-[#243556] text-xs font-bold text-gray-200 cursor-pointer";
-const active = "px-3 py-1.5 rounded-lg border border-[#D4AF37] bg-[#D4AF37] text-black text-xs font-bold cursor-pointer";
-const field = "w-full bg-[#020B1C] border border-[#243556] rounded-lg p-2 text-xs text-gray-200 outline-none";
 
 export default function ArcPanel(p: Props) {
   const [reply, setReply] = useState("");
@@ -78,7 +76,7 @@ export default function ArcPanel(p: Props) {
       <p className="text-[11px] text-gray-400">اضغط «ارسم» ثم انقر البداية والنهاية على المسقط. العجلة للتكبير، السحب للتحريك، Esc للإلغاء.</p>
       {p.items.map((item) => (
         <div key={item.id} className="flex items-center gap-1.5">
-          <span className="text-[11px] text-gray-300 w-16 shrink-0">{item.tag} {ARC_KINDS[item.kind].label}</span>
+          <span className="text-[11px] text-[#D4AF37] w-16 shrink-0">{item.tag} {ARC_KINDS[item.kind].label}</span>
           <input value={item.location} onChange={(e) => update(item.id, { location: e.target.value })} placeholder="المكان" className={field} />
           <button
             type="button"

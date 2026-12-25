@@ -180,6 +180,7 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
             <g transform={`translate(${mid.x} ${mid.y}) rotate(${el.rotation || 0})`}>
               <Furniture kind={el.kind} w={turned ? h : w} h={turned ? w : h} sw={1.5 * u} />
             </g>
+            {!asBuilt && !el.tag && el.text && text(mid.x, mid.y, el.text, "#111827", 9)}
             {!asBuilt && el.tag && (
               <>
                 {text(mid.x, mid.y + h / 2 + 9 * u, el.tag, "#111827", 11)}
@@ -263,11 +264,11 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
       default:
         if (el.kind === "room") {
           return (
-            <>
+            <g transform={`rotate(${el.rotation === 90 ? -90 : el.rotation === 270 ? 90 : 0} ${a.x} ${a.y})`}>
               {el.tag && text(a.x, a.y - 14 * u, el.tag, "#111827", 13)}
               {text(a.x, a.y, el.name || "", "#111827", 11)}
               {el.size && text(a.x, a.y + 13 * u, `${el.size} m`, "#111827", 9)}
-            </>
+            </g>
           );
         }
         if (el.kind === "door_tag" || el.kind === "window_tag") {

@@ -12,8 +12,10 @@ export const EQUIPMENT = {
   tv: { label: "تلفزيون", prefix: "TV-", kind: "tv_screen", w: 1.2, d: 0.1, spec: "منتصف وحدة التلفزيون", specLabel: "الموضع" },
   wh: { label: "سخان", prefix: "WH-", kind: "water_heater", w: 0.35, d: 0.35, spec: "سخان فوري", specLabel: "النوع" },
   ef: { label: "شفاط حمام", prefix: "EF-", kind: "exhaust_fan", w: 0.3, d: 0.3, spec: "بالسقف", specLabel: "التركيب" },
-  cove: { label: "سقف مستعار + إضاءة مخفية", prefix: "FC-", kind: "ceiling_cove", w: 0, d: 0, spec: "جبس بورد / إضاءة مخفية", specLabel: "نوع السقف" },
-  flat: { label: "سقف مستعار مسطح", prefix: "FC-", kind: "ceiling_recessed", w: 0, d: 0, spec: "جبس بورد مسطح", specLabel: "نوع السقف" }
+  cove: { label: "سقف فلات + إضاءة مخفية", prefix: "FC-", kind: "ceiling_cove", w: 0, d: 0, spec: "سقف فلات مع إضاءة مخفية", specLabel: "نوع السقف" },
+  flat: { label: "سقف فلات", prefix: "FC-", kind: "ceiling_recessed", w: 0, d: 0, spec: "سقف فلات", specLabel: "نوع السقف" },
+  cornice: { label: "بيت نور", prefix: "BN-", kind: "led", w: 0, d: 0, spec: "بيت نور", specLabel: "الوصف" },
+  other: { label: "عنصر آخر", prefix: "X-", kind: "generic", w: 0.5, d: 0.5, spec: "", specLabel: "ملاحظة" }
 };
 export type EquipmentKey = keyof typeof EQUIPMENT;
 
@@ -60,13 +62,31 @@ export function furnitureTables(elements: CadElement[]): SheetTable[] {
   ]);
 }
 
+// الأسقف الفلات بالمتر المربع، وبيت النور بالمتر الطولي
+function ceilingTable(list: CadElement[]): SheetTable {
+  const numbers = (e: CadElement) => (e.size?.match(/\d+(\.\d+)?/g) || []).map(Number);
+  const quantity = (e: CadElement) => (e.kind === "led" ? numbers(e)[0] || 0 : (numbers(e)[0] || 0) * (numbers(e)[1] || 0));
+  const table = one("جدول الأسقف وبيت النور", ["الرمز", "الفراغ", "النوع", "المقاس (م)", "الكمية", "الارتفاع"], [10, 17, 29, 17, 15, 12], list, (e) => [
+    e.tag!, e.room || "-", e.spec || "-", e.size || "-", `${quantity(e).toFixed(2)} ${e.kind === "led" ? "م.ط" : "م²"}`, e.height || "-"
+  ]);
+  for (const [linear, name, unit] of [[false, "إجمالي الأسقف", "م²"], [true, "إجمالي بيت النور", "م.ط"]] as const) {
+    const total = list.filter((e) => (e.kind === "led") === linear).reduce((sum, e) => sum + quantity(e), 0);
+    if (total > 0) {
+      table.rows.push(["", "", name, "", `${total.toFixed(2)} ${unit}`, ""]);
+      table.ids!.push([]);
+    }
+  }
+  return table;
+}
+
 export function equipmentTables(elements: CadElement[], furniture: CadElement[]): SheetTable[] {
   const of = (...kinds: string[]) => elements.filter((e) => kinds.includes(e.kind));
   return filled([
     one("جدول التكييف", ["الرمز", "الفراغ", "القدرة", "التركيب"], [13, 35, 27, 25], of("ac_unit"), (e) => [e.tag!, e.room || "-", e.spec || "-", "معلق بالحائط"]),
     one("جدول التلفزيونات", ["الرمز", "الفراغ", "التركيب", "الموضع"], [13, 33, 27, 27], of("tv_screen"), (e) => [e.tag!, e.room || "-", "معلق بالحائط", e.spec || "-"]),
-    one("جدول تجهيزات الحمام", ["الرمز", "الفراغ", "النوع"], [13, 35, 52], of("water_heater", "exhaust_fan"), (e) => [e.tag!, e.room || "-", e.spec || "-"]),
-    one("جدول الأسقف", ["الرمز", "الفراغ", "نوع السقف", "الارتفاع"], [13, 30, 41, 16], of("ceiling_cove", "ceiling_recessed"), (e) => [e.tag!, e.room || "-", e.spec || "-", e.height ? `${e.height} م` : "-"]),
+    one("جدول تجهيزات الحمام", ["الرمز", "الفراغ", "النوع", "المقاس (م)"], [13, 27, 38, 22], of("water_heater", "exhaust_fan"), (e) => [e.tag!, e.room || "-", e.spec || "-", e.size || "-"]),
+    ceilingTable(of("ceiling_cove", "ceiling_recessed", "led")),
+    one("تجهيزات أخرى", ["الرمز", "البند", "الفراغ", "المقاس (م)"], [13, 37, 28, 22], of("generic"), (e) => [e.tag!, e.name || "-", e.room || "-", e.size || "-"]),
     grouped("أجهزة المطبخ", ["الجهاز", "المقاس (م)", "العدد"], [55, 30, 15],
       furniture.filter((e) => presetOf(e)?.appliance), (e) => [e.name!, e.size || "-"])
   ]);

@@ -132,8 +132,9 @@ export default function ShopDrawingA3Frame({
       { code: "TV", label: "تلفزيون معلق" },
       { code: "WH", label: "سخان فوري" },
       { code: "EF", label: "شفاط حمام" },
-      { label: "سقف مستعار / إضاءة مخفية", color: "#c026d3", dashed: true },
-      { label: "منطقة سقف مسطح", color: "#0891b2", dashed: true }
+      { label: "سقف فلات مع إضاءة مخفية", color: "#c026d3", dashed: true },
+      { label: "سقف فلات", color: "#0891b2", dashed: true },
+      { label: "بيت نور", color: "#ca8a04", dashed: true }
     ];
     const english: Record<string, string> = {
       "GD-FUR-01": "FURNITURE LAYOUT PLAN",

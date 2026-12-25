@@ -60,7 +60,7 @@ export default function ShopDrawingsHubPage() {
   const [state, setState] = useState<ShopDrawingsState>({
     project: {
       projectName: "مشروع سكني فاخر",
-      clientName: "العميل الكريم",
+      clientName: "اسم العميل",
       unitCode: "GD-UNIT-01",
       unitArea: "150",
       unitComponents: "ريسبشن، 3 غرف نوم، مطبخ، 2 حمام، تراس",
@@ -68,7 +68,7 @@ export default function ShopDrawingsHubPage() {
       titleBlockProject: "مشروع سكني فاخر",
       titleBlockBlock: "",
       titleBlockModel: "",
-      titleBlockOwner: "العميل الكريم",
+      titleBlockOwner: "اسم العميل",
       floorPlanImage: null,
       referenceLayoutImage: null,
       furnitureReferenceImage: null,
@@ -105,8 +105,12 @@ export default function ShopDrawingsHubPage() {
   const metersPerPx = metersPerWidth && planSize ? metersPerWidth / planSize.w : null;
   const [thickness, setThickness] = useState(10);
   const [preset, setPreset] = useState(0);
-  const [noteForm, setNoteForm] = useState({ name: "", size: "" });
-  const [equipment, setEquipment] = useState<EquipmentForm>({ key: "ac", room: "", spec: EQUIPMENT.ac.spec, height: "2.80" });
+  const [noteForm, setNoteForm] = useState({ name: "", size: "", rotation: 0 });
+  const [customName, setCustomName] = useState("");
+  const [equipment, setEquipment] = useState<EquipmentForm>({
+    key: "ac", name: "", room: "", spec: EQUIPMENT.ac.spec, height: "2.80",
+    w: String(EQUIPMENT.ac.w), d: String(EQUIPMENT.ac.d), length: ""
+  });
   const [dims, setDims] = useState({ w: "2.2", d: "0.9" });
   const [rotation, setRotation] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -570,6 +574,11 @@ export default function ShopDrawingsHubPage() {
     lastPlan.current = state.project.floorPlanImage;
   }, [state.project.floorPlanImage]);
   useEffect(() => setTool(null), [currentStepCode]);
+  useEffect(() => {
+    const exit = (e: KeyboardEvent) => e.key === "Escape" && setTool(null);
+    window.addEventListener("keydown", exit);
+    return () => window.removeEventListener("keydown", exit);
+  }, []);
 
   const pixelLength = (points: CadElement["points"]) =>
     planSize
@@ -614,6 +623,7 @@ export default function ShopDrawingsHubPage() {
             ...step,
             status: elements.length ? "generated" : "not_started",
             approvedAt: null,
+            revision: step.status === "approved" ? step.revision + 1 : step.revision,
             resultImage: prev.project.floorPlanImage,
             elements
           }
@@ -633,12 +643,18 @@ export default function ShopDrawingsHubPage() {
     }
     if (tool === "eq" && isEquipment) {
       const item = EQUIPMENT[equipment.key];
-      if (item.kind.startsWith("ceiling")) return { type: "zone", kind: item.kind };
-      return { type: "furniture", kind: item.kind, rotation, box: footprint(item.w, item.d, rotation, metersPerWidth, planSize) };
+      const [w, d, length] = [equipment.w, equipment.d, equipment.length].map(Number);
+      if (item.kind === "led") {
+        return { type: "run", kind: "led", box: length > 0 ? footprint(length, 0, rotation, metersPerWidth, planSize) : undefined };
+      }
+      const box = w > 0 && d > 0 ? footprint(w, d, rotation, metersPerWidth, planSize) : undefined;
+      if (item.kind.startsWith("ceiling")) return { type: "zone", kind: item.kind, box };
+      return box ? { type: "furniture", kind: item.kind, rotation, box } : null;
     }
+    if (tool === "draw") return { type: "furniture", kind: "generic" };
     if (tool !== "place" || !(width > 0 && depth > 0)) return null;
     const box = footprint(width, depth, rotation, metersPerWidth, planSize);
-    return { type: "furniture", kind: FURNITURE_PRESETS[preset].kind, rotation, box };
+    return { type: "furniture", kind: FURNITURE_PRESETS[preset]?.kind || "generic", rotation, box };
   };
   const drawTool: DrawTool | null = isFurniture || isEquipment
     ? manualTool()
@@ -660,6 +676,7 @@ export default function ShopDrawingsHubPage() {
             ...step,
             status: elements.length ? "generated" : "not_started",
             approvedAt: null,
+            revision: step.status === "approved" ? step.revision + 1 : step.revision,
             resultImage: prev.project.floorPlanImage,
             elements
           }
@@ -680,7 +697,8 @@ export default function ShopDrawingsHubPage() {
         const elements = (steps[code]?.elements || []).map((e) => {
           if (e.type !== "furniture") return e;
           const device = Object.values(EQUIPMENT).find((d) => d.kind === e.kind);
-          const [w, d] = device ? [device.w, device.d] : (e.size || "").replace(/[^0-9.×]/g, "").split("×").map(Number);
+          const typed = (e.size?.match(/\d+(\.\d+)?/g) || []).map(Number);
+          const [w, d] = typed.length === 2 ? typed : device ? [device.w, device.d] : [0, 0];
           if (!(w > 0 && d > 0)) return e;
           return { ...e, points: boxAt(centerOf(e), footprint(w, d, e.rotation || 0, newMetersPerWidth, plan)) };
         });
@@ -740,8 +758,8 @@ export default function ShopDrawingsHubPage() {
         if (!name.trim()) return alert("اكتب اسم الفراغ أولاً.");
         const tag = String(furSheet.filter((e) => e.kind === "room").length + 1);
         const clean = size.replace(/[×*]/g, "x").replace(/[^0-9x.]/g, "");
-        setSheet(code, (list) => [...list, { id, type: "label", kind: "room", points: [points[0]], tag, name: name.trim(), size: clean }]);
-        setNoteForm({ name: "", size: "" });
+        setSheet(code, (list) => [...list, { id, type: "label", kind: "room", points: [points[0]], tag, name: name.trim(), size: clean, rotation: noteForm.rotation }]);
+        setNoteForm({ ...noteForm, name: "", size: "" });
         setTool(null);
       } else if (tool === "note:door" || tool === "note:window") {
         const door = tool === "note:door";
@@ -752,21 +770,41 @@ export default function ShopDrawingsHubPage() {
           const tag = same?.tag || `${door ? "D" : "W"}${new Set(list.filter((e) => e.kind === kind).map((e) => e.tag)).size + 1}`;
           return [...list, { id, type: "label", kind, points: [points[0]], tag, size: noteForm.size }];
         });
-      } else if (tool === "eq") {
+      } else if (tool === "eq" && metersPerPx && planSize) {
         const item = EQUIPMENT[equipment.key];
         const ceiling = item.kind.startsWith("ceiling");
-        if (ceiling && isClick) return;
+        const linear = item.kind === "led";
+        const [w, d, length] = [equipment.w, equipment.d, equipment.length].map(Number);
+        const typed = linear ? length > 0 : w > 0 && d > 0;
+        if (!typed && isClick) return;
+        const ltr = (value: string) => `\u2066${value}\u2069`;
+        const acrossM = (Math.abs(points[1].x - points[0].x) / 1000) * planSize.w * metersPerPx;
+        const downM = (Math.abs(points[1].y - points[0].y) / 1000) * planSize.h * metersPerPx;
+        const meters = (typed ? length : pixelLength(points) * metersPerPx).toFixed(2);
+        const size = linear ? meters : typed ? ltr(`${w} × ${d}`) : ltr(`${acrossM.toFixed(2)} × ${downM.toFixed(2)}`);
+        setSheet(code, (list) => {
+          const tag = nextRef(list, item.prefix);
+          return [...list, {
+            id, type: linear ? "run" : ceiling ? "zone" : "furniture", kind: item.kind, points, rotation, tag, size,
+            name: equipment.key === "other" ? equipment.name || "عنصر" : undefined,
+            text: linear ? `${tag} (${meters}m)` : undefined,
+            room: equipment.room, spec: equipment.spec,
+            height: ceiling || linear ? equipment.height : undefined
+          }];
+        });
+        if (ceiling || linear) setTool(null);
+      } else if (tool === "place" || tool === "draw") {
+        const item = FURNITURE_PRESETS[preset] || { name: customName.trim() || "عنصر", kind: "generic" };
+        let [w, d] = [width, depth];
+        if (tool === "draw") {
+          if (isClick || !metersPerPx || !planSize) return;
+          w = Number(((Math.abs(points[1].x - points[0].x) / 1000) * planSize.w * metersPerPx).toFixed(2));
+          d = Number(((Math.abs(points[1].y - points[0].y) / 1000) * planSize.h * metersPerPx).toFixed(2));
+          setTool(null);
+        }
         setSheet(code, (list) => [...list, {
-          id, type: ceiling ? "zone" : "furniture", kind: item.kind, points, rotation,
-          tag: nextRef(list, item.prefix), room: equipment.room, spec: equipment.spec,
-          height: ceiling ? equipment.height : undefined
-        }]);
-        if (ceiling) setTool(null);
-      } else if (tool === "place") {
-        const item = FURNITURE_PRESETS[preset];
-        setSheet(code, (list) => [...list, {
-          id, type: "furniture", kind: item.kind, name: item.name,
-          size: `\u2066${width} × ${depth}\u2069`, rotation, points
+          id, type: "furniture", kind: item.kind, name: item.name, points, rotation: tool === "draw" ? 0 : rotation,
+          size: `\u2066${w} × ${d}\u2069`, text: preset < 0 ? item.name : undefined
         }]);
       }
       return;
@@ -809,6 +847,7 @@ export default function ShopDrawingsHubPage() {
     if (isFurniture || isEquipment) {
       const table = (sheetTables() as SheetTable[])[tableIndex];
       const ids = table?.ids?.[rowIndex] || [];
+      if (!ids.length) return;
       // أجهزة المطبخ في لوحة التجهيزات مصدرها لوحة الفرش
       if (isFurniture) setPieces((list) => list.filter((e) => !ids.includes(e.id)));
       else if (devices.some((e) => ids.includes(e.id))) setSheet("GD-EQP-01", (list) => list.filter((e) => !ids.includes(e.id)));
@@ -1047,7 +1086,7 @@ export default function ShopDrawingsHubPage() {
 
                 {/* 3. حقول بيانات الخرطوشة (Title Block) */}
                 <div className="space-y-1.5 pt-1">
-                  <span className="block text-[11px] font-bold text-[#D4AF37]">🏷️ بيانات الخرطوشة (Title Block):</span>
+                  <span className="block text-[11px] font-bold text-[#D4AF37]">🏷️ بيانات الوحدة:</span>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-[10px] text-gray-400 mb-0.5">Project</label>
@@ -1187,6 +1226,8 @@ export default function ShopDrawingsHubPage() {
               preset={preset}
               setPreset={(index) => {
                 setPreset(index);
+                if (index < 0) return setTool(null); // عنصر خارج القائمة
+                setCustomName("");
                 setDims({ w: String(FURNITURE_PRESETS[index].w), d: String(FURNITURE_PRESETS[index].d) });
                 setTool(metersPerWidth ? "place" : null);
               }}
@@ -1198,6 +1239,8 @@ export default function ShopDrawingsHubPage() {
               setTool={setTool}
               hasScale={metersPerWidth !== null}
               planMeters={metersPerWidth}
+              customName={customName}
+              setCustomName={setCustomName}
               baseApproved={state.steps["GD-ARC-00"]?.status === "approved"}
               onRotate={(id) => planSize && setPieces((list) => list.map((e) => (e.id === id ? rotateElement(e, planSize) : e)))}
               onDelete={(id) => {
@@ -1222,6 +1265,7 @@ export default function ShopDrawingsHubPage() {
                 setPieces((list) => list.filter((e) => e.id !== id));
               }}
               onHover={setHighlightId}
+              onRotate={(id) => setPieces((list) => list.map((e) => (e.id === id ? { ...e, rotation: e.rotation ? 0 : 90 } : e)))}
             />
           )}
 
@@ -1286,7 +1330,7 @@ export default function ShopDrawingsHubPage() {
             titleBlockBlock={state.project.titleBlockBlock}
             titleBlockModel={state.project.titleBlockModel}
             titleBlockOwner={state.project.titleBlockOwner}
-            revision={`0${currentStepState.revision}`}
+            revision={String(currentStepState.revision).padStart(2, "0")}
             imageSrc={state.project.floorPlanImage}
             notes={currentStepDef?.description}
             tables={sheetTables()}
