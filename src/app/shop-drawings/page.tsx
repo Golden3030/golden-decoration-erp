@@ -1016,52 +1016,9 @@ export default function ShopDrawingsHubPage() {
             </div>
 
             <div className="space-y-3">
-            {state.currentStepIndex === 0 ? (
               <div className="space-y-3 pt-2 border-t border-[#243556]/80">
-                {/* 1. نموذج لوحة مرجعية (Reference Layout Style) */}
-                <div className="space-y-1.5">
-                  <label className="block text-[11px] font-bold text-[#D4AF37]">
-                    🖼️ نموذج لوحة مرجعية (Reference Layout Style) — اختياري:
-                  </label>
-                  <p className="text-[10px] text-amber-200/90 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5 leading-relaxed">
-                    تعليمات للموديل: قلّد أسلوب الإخراج وتوزيع الجداول والرموز فقط — يُمنع نقل أي جدران أو أبعاد أو مساحات من الصورة المرجعية.
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <label className="flex-1 h-9 px-3 rounded-xl bg-[#020B1C] border border-dashed border-[#D4AF37]/50 text-gray-300 hover:border-[#D4AF37] text-xs flex items-center justify-center gap-2 cursor-pointer transition">
-                      <ImagePlus size={14} className="text-[#D4AF37]" />
-                      <span>{state.project.referenceLayoutImage ? "تغيير النموذج المرجعي" : "رفع نموذج لوحة مرجعية"}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleProjectImageUpload("referenceLayoutImage")}
-                        className="hidden"
-                      />
-                    </label>
-                    {state.project.referenceLayoutImage && (
-                      <button
-                        type="button"
-                        onClick={() => clearProjectImage("referenceLayoutImage")}
-                        title="إزالة النموذج المرجعي"
-                        className="h-9 w-9 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 hover:bg-red-500/25 flex items-center justify-center cursor-pointer transition"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </div>
-                  {state.project.referenceLayoutImage && (
-                    <div className="rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C] p-1">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={state.project.referenceLayoutImage}
-                        alt="Reference Layout Style"
-                        className="w-full h-24 object-contain rounded-lg"
-                      />
-                    </div>
-                  )}
-                </div>
-
                 {/* 2. المساحة الإجمالية المعلنة ومكونات الوحدة */}
-                <div className="grid grid-cols-1 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[11px] font-bold text-[#D4AF37] mb-1">
                       📐 المساحة الإجمالية المعلنة (م²):
@@ -1135,14 +1092,6 @@ export default function ShopDrawingsHubPage() {
                   </div>
                 </div>
               </div>
-            ) : (
-              state.project.referenceLayoutImage && (
-                <div className="rounded-xl bg-[#D4AF37]/10 border border-[#D4AF37]/30 px-2.5 py-1.5 text-[10px] text-[#D4AF37] flex items-center gap-1.5">
-                  <ImagePlus size={13} />
-                  <span>نموذج اللوحة المرجعية (Style Only) مرفق ونشط لهذه اللوحة</span>
-                </div>
-              )
-            )}
 
             </div>
 
@@ -1261,7 +1210,19 @@ export default function ShopDrawingsHubPage() {
           )}
 
           {isFurniture && (
-            <AnnotationPanel form={noteForm} setForm={setNoteForm} tool={tool} setTool={setTool} hasScale={metersPerWidth !== null} />
+            <AnnotationPanel
+              form={noteForm}
+              setForm={setNoteForm}
+              tool={tool}
+              setTool={setTool}
+              hasScale={metersPerWidth !== null}
+              items={furSheet.filter((e) => e.type !== "furniture")}
+              onDelete={(id) => {
+                setHighlightId(null);
+                setPieces((list) => list.filter((e) => e.id !== id));
+              }}
+              onHover={setHighlightId}
+            />
           )}
 
           {currentStepCode === "GD-ARC-00" && (

@@ -1,5 +1,7 @@
 "use client";
 
+import EstimateSourcePicker from "./EstimateSourcePicker";
+import { applySources } from "@/lib/estimateSources";
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useCRM } from "@/components/CRM/context/CRMContext";
 import QuickBomPanel from "@/components/CRM/estimate/QuickBomPanel";
@@ -731,7 +733,7 @@ export function generateDetailedBOQ(crmData: any, dbMaterials: any[], dbSpecs: a
           quantity: config.area,
           unitPrice: price,
           laborCost: 0,
-          description: "توريد وتركيب ألواح جبس بورد كناوف سمك 12.5 مم بالقطاعات المعدنية المعتمدة صاج مجلفن."
+          description: "توريد وتركيب ألواح جبس بورد كناوف، صاج 0.4 مم شامل الزوايا والأوميجا وقطاعات C."
         });
       }
     });
@@ -1707,7 +1709,7 @@ export function generateDetailedBOQ(crmData: any, dbMaterials: any[], dbSpecs: a
 }
 
 export default function InitialEstimate() {
-  const { crmData, saveEstimateSnapshot, autoSaveEstimateToDB, isHydrating, updateEstimate } = useCRM();
+  const { crmData, saveEstimateSnapshot, autoSaveEstimateToDB, isHydrating, updateEstimate, updateBulkFinishingSection } = useCRM();
 
   const [dbMaterials, setDbMaterials] = useState<any[]>([]);
   const [dbSpecs, setDbSpecs] = useState<any[]>([]);
@@ -1735,10 +1737,14 @@ export default function InitialEstimate() {
     fetchLibraries();
   }, []);
 
-  const detailedBOQ = useMemo(() => {
+  const allBOQ = useMemo(() => {
     if (loading || !crmData || dbMaterials.length === 0 || dbSpecs.length === 0) return [];
     return generateDetailedBOQ(crmData, dbMaterials, dbSpecs);
   }, [crmData, dbMaterials, dbSpecs, loading]);
+
+  // مصدر واحد لكل قسم (الاختيار بيتحفظ مع المشروع)
+  const sourceChoice = crmData?.finishing?.estimateSources?.choice;
+  const { items: detailedBOQ, categories: sourceCategories } = useMemo(() => applySources(allBOQ, sourceChoice), [allBOQ, sourceChoice]);
 
   const calculatedTotal = useMemo(() => {
     return detailedBOQ.reduce(
@@ -1892,6 +1898,8 @@ export default function InitialEstimate() {
       <QuickBomPanel />
 
       <TakeoffReviewPanel />
+
+      <EstimateSourcePicker categories={sourceCategories} onChoose={(category, source) => updateBulkFinishingSection("estimateSources", { enabled: true, choice: { ...sourceChoice, [category]: source } })} />
 
       {detailedBOQ.length === 0 ? (
         <div className="p-12 rounded-2xl bg-[#020B1C] border border-[#1f2d4d] border-dashed text-center">

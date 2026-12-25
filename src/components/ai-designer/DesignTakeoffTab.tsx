@@ -74,6 +74,7 @@ export default function DesignTakeoffTab({ project }: { project: DesignProjectRo
   const [warnings, setWarnings] = useState<string[]>([]);
   const [added, setAdded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [board, setBoard] = useState("كناوف");
   const [message, setMessage] = useState<string | null>(null);
   const linked = project.project_id;
 
@@ -94,7 +95,7 @@ export default function DesignTakeoffTab({ project }: { project: DesignProjectRo
         (i.data ?? []).map((x) => ({ ...x, labor_per_m2: Number(x.labor_per_m2 || 0) })),
         (m.data ?? []).map((x) => ({ ...x, coefficient: Number(x.coefficient), pack_size: Number(x.pack_size), unit_price: Number(x.unit_price || 0) })),
         (f.data ?? []).map((x) => ({ ...x, factor: Number(x.factor) })),
-        lab.config!, spaces, project.ceiling_height_m,
+        lab.config!, spaces, project.ceiling_height_m, board.trim() || "كناوف",
       );
       const saved = useSaved && design?.enabled && Array.isArray(design.lines);
       setLines((old) => (saved ? design.lines : keepManual(r.lines, old ?? design?.lines ?? [])));
@@ -133,6 +134,10 @@ export default function DesignTakeoffTab({ project }: { project: DesignProjectRo
           if (added) void save("unitDesign", designSpec(next), "اتحذف من المقايسة.");
         }} />
         <p className="text-xs font-bold text-[#D4AF37]">خامات {money(materials)} ج + مصنعيات {money(labor)} ج = {money(materials + labor)} ج</p>
+        <label className="flex items-center gap-2 text-[11px] text-gray-400">نوع لوح الجبس
+          <input value={board} maxLength={40} onChange={(e) => setBoard(e.target.value)} className="rounded-lg border border-[#243556] bg-[#020B1C] px-2 py-1 text-[#F0E6D2]" />
+          <span>(اضغط «إعادة الحساب» بعد تغييره)</span>
+        </label>
         <ActionButton variant="secondary" disabled={busy} onClick={() => compute(false)}>إعادة الحساب</ActionButton>
         <ActionButton disabled={busy || !linked || lines.length === 0} onClick={async () => { if (await save("unitDesign", designSpec(lines), "اتضافت للمقايسة.")) setAdded(true); }}>
           {added ? "تحديث المقايسة" : "إضافة للمقايسة"}

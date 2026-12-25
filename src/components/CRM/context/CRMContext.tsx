@@ -14,6 +14,7 @@ export const CRMContext = createContext<any>(null);
 export const DEFAULT_FINISHING_SCHEMA = {
   // الحصر السريع للمقايسة المبدئية (بنود من جدول المعاملات الفنية)
   unitDesign: { enabled: false, lines: [] as any[] },
+  estimateSources: { enabled: false, choice: {} as Record<string, string> },
   quickBom: {
     enabled: false,
     lines: [] as any[]

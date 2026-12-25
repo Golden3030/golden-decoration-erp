@@ -2,6 +2,7 @@
 
 // أسماء الفراغات ومقاساتها، أرقام الأبواب والشبابيك، وخطوط الأبعاد
 import React from "react";
+import type { CadElement } from "@/lib/cadTypes";
 
 export interface NoteForm { name: string; size: string }
 
@@ -11,7 +12,13 @@ interface Props {
   tool: string | null;
   setTool: (tool: string | null) => void;
   hasScale: boolean;
+  items: CadElement[]; // المضاف على المسقط، بترتيب الإضافة
+  onDelete: (id: string) => void;
+  onHover: (id: string | null) => void;
 }
+
+const describe = (e: CadElement) =>
+  e.kind === "dimension" ? `خط أبعاد ${e.text || ""}` : e.kind === "room" ? `فراغ ${e.name || ""}` : `${e.kind === "door_tag" ? "باب" : "شباك"} ${e.tag || ""}`;
 
 const button = "px-3 py-1.5 rounded-lg border border-[#243556] text-xs font-bold text-gray-200 cursor-pointer disabled:opacity-40";
 const active = "px-3 py-1.5 rounded-lg border border-[#D4AF37] bg-[#D4AF37] text-black text-xs font-bold cursor-pointer";
@@ -33,7 +40,22 @@ export default function AnnotationPanel(p: Props) {
           </button>
         ))}
       </div>
-      <p className="text-[11px] text-gray-400">الفراغ والباب والشباك بنقرة واحدة، وخط الأبعاد بنقرتين ويتحسب طوله من المقياس. الحذف من الجدول.</p>
+      <p className="text-[11px] text-gray-400">الفراغ والباب والشباك بنقرة واحدة، وخط الأبعاد بنقرتين ويتحسب طوله من المقياس. Esc يلغي الخط قبل النقرة الثانية.</p>
+      {p.items.length > 0 && (
+        <div className="space-y-1">
+          <button type="button" className={`${button} w-full`} onClick={() => p.onDelete(p.items[p.items.length - 1].id)}>
+            ↶ تراجع عن آخر إضافة
+          </button>
+          <div className="max-h-40 overflow-y-auto space-y-1">
+            {p.items.map((e) => (
+              <div key={e.id} onMouseEnter={() => p.onHover(e.id)} onMouseLeave={() => p.onHover(null)} className="flex items-center gap-2 bg-[#020B1C] rounded-lg px-2 py-1">
+                <span className="flex-1 text-[11px] text-gray-300 truncate">{describe(e)}</span>
+                <button type="button" title="حذف" className="text-red-400 text-sm px-1 cursor-pointer" onClick={() => p.onDelete(e.id)}>×</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       </div>
     </details>
   );
