@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { activeCustomers, avgProgress, contractGrowth, taskDone } from "@/lib/indicators";
 import { Gauge } from "lucide-react";
 
 export default function PerformanceIndicators() {
@@ -13,35 +14,24 @@ export default function PerformanceIndicators() {
       try {
         setLoading(true);
 
-        const [projRes, tasksRes, custRes] = await Promise.all([
+        const [projRes, tasksRes, custRes, finalRes] = await Promise.all([
           supabase.from("projects").select("progress_percentage"),
           supabase.from("tasks").select("status"),
-          supabase.from("customers").select("id")
+          supabase.from("customers").select("status"),
+          supabase.from("estimate_headers").select("project_id,created_at").eq("status", "نهائية")
         ]);
 
-        const rawProjects = projRes.data || [];
-        const rawTasks = tasksRes.data || [];
-        const rawCustomers = custRes.data || [];
-
-        // 1. حساب متوسط نسبة إنجاز المشاريع الجارية
-        const avgProgress = rawProjects.length > 0
-          ? Math.round(rawProjects.reduce((sum, p) => sum + (Number(p.progress_percentage) || 0), 0) / rawProjects.length)
-          : 64; // تراجع احتياطي آمن للمشاريع
-
-        // 2. حساب نسبة إنجاز المهام الكلية بالشركة
-        const completedTasks = rawTasks.filter(t => t.status === "completed" || t.status === "done").length;
-        const taskProgress = rawTasks.length > 0
-          ? Math.round((completedTasks / rawTasks.length) * 100)
-          : 78;
-
-        // 3. حساب العملاء النشطين بمعدل افتراضي مستند لقاعدة البيانات
-        const customerRating = rawCustomers.length > 0 ? 92 : 0;
+        const item = (title: string, value: number | null) => ({
+          title,
+          value: value === null ? "—" : `${value}%`,
+          progress: Math.min(100, Math.max(0, value ?? 0))
+        });
 
         setIndicators([
-          { title: "نسبة إنجاز مهام المواقع الجارية", value: `${taskProgress}%`, progress: taskProgress },
-          { title: "متوسط إنجاز المشاريع الميدانية", value: `${avgProgress}%`, progress: avgProgress },
-          { title: "معدل نمو التعاقدات الجديدة سنويًا", value: "18%", progress: 18 },
-          { title: "العملاء النشطون والمستهدفون بالـ CRM", value: `${customerRating}%`, progress: customerRating }
+          item("نسبة إنجاز مهام المواقع الجارية", taskDone(tasksRes.data || [])),
+          item("متوسط إنجاز المشاريع الميدانية", avgProgress(projRes.data || [])),
+          item("نمو التعاقدات عن نفس المدة من السنة اللي فاتت", contractGrowth(finalRes.data || [], new Date().toLocaleDateString("en-CA"))),
+          item("العملاء النشطون (غير المؤجلين والملغيين)", activeCustomers(custRes.data || []))
         ]);
 
       } catch (err) {
@@ -83,7 +73,7 @@ export default function PerformanceIndicators() {
               <div key={item.title} className="group cursor-pointer select-none">
                 
                 <div className="flex justify-between items-center mb-2">
-                  <span className="text-[#F0E6D2] font-mono font-bold text-sm transition duration-150 group-hover:scale-105">
+                  <span dir="ltr" className="text-[#F0E6D2] font-mono font-bold text-sm transition duration-150 group-hover:scale-105">
                     {item.value}
                   </span>
                   <span className="text-[#F0E6D2]/80 text-xs font-bold transition duration-150 group-hover:text-white leading-normal">
