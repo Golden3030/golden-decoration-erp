@@ -18,6 +18,7 @@ import {
   Printer,
   Share2
 } from "lucide-react";
+import { groupDigits } from "@/lib/marketing";
 import { DateField } from "@/components/marketing/Fields";
 
 // تعريف الخصائص الصارمة المطلوبة لضمان توافق تجميع التايب سكريبت والربط المتزامن
@@ -28,6 +29,7 @@ interface ProjectInfoProps {
   saving: boolean;
   advanceWorkflowStage: (projectId: string, stage: string, role: string, msg: string) => Promise<void>;
   userRole: string;
+  totalFromPath?: boolean; // الإجمالي محسوب من الباقة فمايتكتبش باليد
 }
 
 export default function ProjectInfo({
@@ -36,7 +38,8 @@ export default function ProjectInfo({
   handleSaveProject,
   saving,
   advanceWorkflowStage,
-  userRole
+  userRole,
+  totalFromPath = false
 }: ProjectInfoProps) {
   const { crmData, setCRMData, isLocked } = useCRM();
   // ✅ إصلاح: مرحلة "تجهيز وإصدار المقايسة" كانت متاحة لأي حد يدوس عليها (حتى سيلز)
@@ -300,14 +303,13 @@ export default function ProjectInfo({
           </div>
         )}
 
-        <p className="text-sm md:text-base font-bold text-[#D4AF37]">بيانات ومواصفات المشروع</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 text-xs font-semibold">
           
           <div>
             <label className="block text-[#D4AF37] mb-1.5 font-bold px-2 text-[12px]">رقم المقايسة </label>
             <input
               type="text"
-              value={liveEstimateNumber || "لسه ما اتصدرتش مقايسة"}
+              value={liveEstimateNumber || "لم تُصدر المقايسة بعد"}
               disabled
               className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/20 text-gray-500 px-3 outline-none text-center font-mono font-bold text-xs"
             />
@@ -403,21 +405,17 @@ export default function ProjectInfo({
 
           {/* 🌟 تم التحديث هنا: إضافة مستشعر مالي محاسبي حي لفصل الآلاف فوق حقل إدخال إجمالي العقد لمنع كوارث الملايين والمقاصة */}
           <div className="col-span-2">
-            <div className="flex justify-between items-center mb-1.5 px-1">
-              <label className="block text-[#D4AF37] font-bold px-2 text-[12px]">إجمالي القيمة المالية للعقد (ج.م) *</label>
-              {project.contractValue !== undefined && project.contractValue !== "" && project.contractValue !== 0 && (
-                <span className="text-emerald-400 font-mono font-bold text-xs text-center animate-pulse">
-                  {Number(project.contractValue).toLocaleString('en-US')} ج.م
-                </span>
-              )}
-            </div>
+            <label className="block text-[#D4AF37] mb-1.5 font-bold px-2 text-[12px]">الإجمالي (ج.م) *</label>
             <input
-              type="number"
+              type="text"
+              inputMode="numeric"
+              dir="ltr"
               disabled={isLocked}
-              placeholder="قيمة العقد الكلية"
-              value={project.contractValue === 0 ? "" : project.contractValue || ""}
-              onChange={(e) => handleChange("contractValue", e.target.value !== "" ? Number(e.target.value) : "")}
-              className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/20 text-center text-white px-3 outline-none font-mono font-bold focus:border-[#D4AF37] disabled:opacity-50 text-xs"
+              readOnly={totalFromPath}
+              placeholder={totalFromPath ? "" : "اكتب الإجمالي"}
+              value={project.contractValue ? groupDigits(String(project.contractValue)) : ""}
+              onChange={(e) => { const raw = groupDigits(e.target.value).replace(/,/g, ""); handleChange("contractValue", raw ? Number(raw) : ""); }}
+              className="w-full h-11 rounded-xl bg-[#020B1C] border border-emerald-500/30 text-center text-emerald-400 px-3 outline-none font-mono font-black focus:border-emerald-400 disabled:opacity-50 text-sm"
             />
           </div>
 

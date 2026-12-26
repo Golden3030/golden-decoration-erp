@@ -648,6 +648,7 @@ export default function CRMPage() {
 
   // بعد اختيار عميل من الجدول: انزل على كارت بياناته لما يجهز
   const [jump, setJump] = useState(0);
+  const [totalFromPath, setTotalFromPath] = useState(false);
   const jumped = useRef(0);
   useEffect(() => {
     const card = document.getElementById("crm-customer-card");
@@ -1444,11 +1445,22 @@ export default function CRMPage() {
                   customerCode={crmData.customer.customerCode}
                   area={Number(crmData.project?.area || 0)}
                   locked={crmData.customer.status === "تم التعاقد"}
+                  value={Number(crmData.project?.contractValue || 0)}
+                  projectId={crmData.project?.id}
+                  onComputed={setTotalFromPath}
+                  percent={Number(crmData.estimate?.engineeringPercentage || 0)}
+                  onPercent={(p) => setCRMData((prev: any) => {
+                    const e = prev.estimate || {};
+                    const direct = Number(e.materialsCost || 0) + Number(e.laborCost || 0);
+                    const fee = (direct * p) / 100;
+                    return { ...prev, estimate: { ...e, engineeringPercentage: p, engineeringValue: fee, ...(direct > 0 ? { total: direct + fee } : {}) } };
+                  })}
                   onUseValue={(v) => setCRMData((prev: any) => ({ ...prev, project: { ...(prev.project || {}), contractValue: v } }))}
                 />
 
                 <div>
                   <ProjectInfo 
+                    totalFromPath={totalFromPath}
                     customerProjects={selectedCustomerProjects}
                     handleSwitchActiveProject={handleSwitchActiveProject}
                     handleSaveProject={handleSaveProject}

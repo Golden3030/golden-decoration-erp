@@ -113,22 +113,6 @@ export default function CustomerInfo({ userRole, handleSaveCustomer, saving, cal
           </div>
 
           <div className="col-span-2">
-            <div className="flex justify-between items-center mb-1.5">
-              <span className="text-[#D4AF37] font-bold block px-2 text-[12px]">البريد الإلكتروني للعميل</span>
-              <span className="text-gray-500 font-bold font-mono text-[9px]">Email</span>
-            </div>
-            <input
-              type="email"
-              disabled={isLocked}
-              value={customer.email || ""}
-              onChange={(e) => handleChange("email", e.target.value)}
-              className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/20 text-white px-3 outline-none focus:border-[#D4AF37] font-mono text-left font-semibold text-xs disabled:opacity-40"
-              style={{ direction: "ltr" }}
-              placeholder="example@email.com"
-            />
-          </div>
-
-          <div className="col-span-2">
             <label className="block text-[#D4AF37] mb-1.5 font-bold px-2 text-[12px]">حالة حساب العميل الجارية بالـ CRM</label>
             <select
               disabled={isLocked}
@@ -146,31 +130,6 @@ export default function CustomerInfo({ userRole, handleSaveCustomer, saving, cal
             </select>
           </div>
 
-          {/* 🌟 تم التحديث هنا: تفتيت وفصل تقدير الحاسبة إلى خانتين من وإلى بالعملة الرسمية */}
-          <div className="col-span-2">
-            <label className="block text-[#D4AF37] mb-1.5 font-bold text-[10px]">تقدير ميزانية التشطيب (تلقائي)</label>
-            {calculatorEstimate ? (
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-gray-500 mb-1.5 font-bold px-2 text-[12px]">الحد الأدنى (من)</label>
-                  <div className="w-full h-11 rounded-xl bg-[#020B1C] border border-emerald-500/20 text-emerald-400 flex items-center justify-center font-mono font-black text-xs shadow-inner">
-                    {calculatorEstimate.min.toLocaleString('en-US')} ج.م
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-gray-500 mb-1.5 font-bold px-2 text-[12px]">الحد الأقصى (إلى)</label>
-                  <div className="w-full h-11 rounded-xl bg-[#020B1C] border border-emerald-500/20 text-emerald-400 flex items-center justify-center font-mono font-black text-xs shadow-inner">
-                    {calculatorEstimate.max.toLocaleString('en-US')} ج.م
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#1f2d4d] text-gray-500 flex items-center justify-center text-[10px] font-bold select-none">
-                — لم تُستخدم الحاسبة للتقدير التلقائي —
-              </div>
-            )}
-          </div>
-
         </div>
       </div>
 
@@ -180,9 +139,9 @@ export default function CustomerInfo({ userRole, handleSaveCustomer, saving, cal
           type="button" 
           onClick={(e) => { e.preventDefault(); handleSaveCustomer(); }}
           disabled={saving}
-          className="w-full h-11 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.01] active:scale-95 transition-all duration-300 font-black cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
+          className="h-10 px-5 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.01] active:scale-95 transition-all duration-300 font-black cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
         >
-          {saving ? <Loader2 className="animate-spin w-3.5 h-3.5" /> : "💾 حفظ ومزامنة ملف العميل"}
+          {saving ? <Loader2 className="animate-spin w-3.5 h-3.5" /> : "💾 حفظ العميل"}
           <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
         </button>
       </div>

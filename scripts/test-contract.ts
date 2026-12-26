@@ -8,3 +8,12 @@ assert.equal(autoRate("supervision", 0), null);
 assert.equal(90 * PACKAGES.find((p) => p.name === "Gold")!.price, 540000);
 assert.equal(PACKAGES.length, 6);
 console.log("OK");
+
+import { contractTotal } from "../src/lib/contractPath";
+// باليد (90 م² ، تكلفة 500 ألف): إشراف 20% = 600,000 ، ثابتة 500,000+90,000 = 590,000 ، Gold = 540,000
+const t = (path: "package" | "supervision" | "fixed", extra = {}) => contractTotal({ path, area: 90, packageName: "Gold", manual: 0, cost: 500000, ...extra });
+assert.deepEqual([t("supervision"), t("fixed"), t("package")], [600000, 590000, 540000]);
+assert.equal(t("fixed", { cost: 0 }), null);
+assert.equal(t("supervision", { area: 70 }), null);
+assert.equal(t("supervision", { area: 70, manual: 22 }), 610000);
+console.log("OK totals");
