@@ -1,0 +1,21 @@
+export interface AdRequest { id: string | number; ad_id: string | null; phone: string | null; status: string | null }
+
+export const isConverted = (status: string | null) => String(status ?? "").includes("تم تحويل") || status === "تم التحويل لعميل";
+
+// الطلبات اللي لسه ماتحولتش لعملاء بتتحسب ليدز (المتحولة محسوبة من ملف العميل). نفس الرقم على نفس الإعلان مرة واحدة
+export function requestLeads(requests: AdRequest[]) {
+  const seen = new Set<string>();
+  return requests.filter((r) => {
+    if (!r.ad_id || isConverted(r.status)) return false;
+    const key = `${r.ad_id}|${r.phone || r.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map((r) => ({ ad_id: r.ad_id, customer_id: `request:${r.id}`, visit_done_at: null }));
+}
+
+// رابط الإعلان: ?ad=<id> ، وأي قيمة مش معرّف صحيح بتتجاهل
+export const adFromUrl = (search: string) => {
+  const id = new URLSearchParams(search).get("ad") ?? "";
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : null;
+};

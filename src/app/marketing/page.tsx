@@ -8,6 +8,8 @@ import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import AdReport from "@/components/marketing/AdReport";
+import Link from "next/link";
+import AdLinks from "@/components/marketing/AdLinks";
 import CampaignList from "@/components/marketing/CampaignList";
 import { DateField, NumberField } from "@/components/marketing/Fields";
 import { parseSpendRows, responseMinutes, type SpendRow } from "@/lib/marketing";
@@ -123,7 +125,10 @@ export default function MarketingPage() {
       <section className="w-full lg:pr-sidebar min-h-screen flex flex-col relative">
         <Header />
         <div className="w-full max-w-6xl mx-auto p-4 lg:p-8 space-y-4">
-      <h1 className="text-lg font-black text-[#D4AF37]">بيانات الإعلانات</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-lg font-black text-[#D4AF37]">بيانات الإعلانات</h1>
+        <Link href="/customer-requests" className={`${btn} inline-flex items-center`}>طلبات العملاء</Link>
+      </div>
       <SegmentedTabs options={[{ key: "spend", label: "الصرف" }, { key: "leads", label: "مصدر العملاء" }, { key: "report", label: "التقييم" }]} value={tab} onChange={(k) => { setTab(k); setMsg(""); }} />
       {msg && <p className="text-xs border border-[#D4AF37]/30 rounded-xl p-3">{msg}</p>}
 
@@ -139,6 +144,7 @@ export default function MarketingPage() {
           <DateField value={manual.day} onChange={(day) => setManual((m) => ({ ...m, day }))} />
           <NumberField label="المبلغ بالجنيه" value={manual.spend} onChange={(v) => setManual((m) => ({ ...m, spend: v }))} />
           <button className={btn} disabled={busy} onClick={addManual}>حفظ الصرف</button>
+          <AdLinks ads={ads} />
           <CampaignList version={ads} onDeleted={() => { setMsg("تم حذف الحملة."); void loadAds(); }} />
         </div>
       ) : (

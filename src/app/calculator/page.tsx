@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { adFromUrl } from "@/lib/requestLeads";
 import { 
   Send, 
   CheckCircle, 
@@ -230,7 +231,9 @@ export default function PublicCampaignCalculator() {
       const finishingLevelArabic = finishingLevel === "standard" ? "لوكس" : finishingLevel === "luxury" ? "سوبر لوكس" : "ألترا لوكس";
       const requestDetailsText = `حاسبة صفحة الهبوط: الباقة المطلوبة [${finishingLevelArabic}]، المساحة الحالية للوحدة [${area} م²]. نطاق الميزانية المعتمد يتراوح بين [${formatNumber(estimatedMin)} ج.م] كحد أدنى و [${formatNumber(estimatedMax)} ج.م] كحد أقصى شامل الخامات والمصنعيات.`;
 
+      const adId = adFromUrl(window.location.search);
       const { error } = await supabase.from("customer_requests").insert({
+        ...(adId ? { ad_id: adId } : {}),
         name: name.trim(), 
         phone: sanitized, 
         area: Number(area), 

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import { supabase } from "@/lib/supabaseClient";
+import RequestAdPicker from "@/components/marketing/RequestAdPicker";
 import { 
   ClipboardList, 
   User, 
@@ -240,6 +241,19 @@ export default function CustomerRequestsPage() {
             .eq("customer_id", newCust.id);
         }
       }
+
+      // مصدر العميل وبيانات الطلب تتنقل لداشبورد الإعلانات
+      const { data: converted } = await supabase.from("customers").select("id").eq("customer_code", nextCustomerCode).single();
+      const { error: leadError } = converted
+        ? await supabase.from("mkt_lead_profiles").upsert({
+            customer_id: converted.id,
+            ad_id: selectedRequest.ad_id || null,
+            lead_at: selectedRequest.created_at,
+            area_m2: Number(selectedRequest.area) > 0 ? Number(selectedRequest.area) : null,
+            compound: selectedRequest.region || null,
+          }, { onConflict: "customer_id" })
+        : { error: { message: "العميل الجديد مش موجود" } };
+      if (leadError) alert("العميل اتحول، لكن مصدره ما اتسجلش: " + leadError.message);
 
       // 4. إرسال إشعار فوري للنظام
       await supabase.from("notifications").insert({
@@ -571,6 +585,15 @@ export default function CustomerRequestsPage() {
                     <span className="text-[10px] text-gray-500 font-bold mr-1">ج.م</span>
                   </div>
                 </div>
+
+                <RequestAdPicker
+                  request={selectedRequest}
+                  locked={String(selectedRequest.status || "").includes("تم تحويل") || selectedRequest.status === "تم التحويل لعميل"}
+                  onSaved={(ad_id) => {
+                    setSelectedRequest({ ...selectedRequest, ad_id });
+                    setRequests((list) => list.map((r) => (r.id === selectedRequest.id ? { ...r, ad_id } : r)));
+                  }}
+                />
 
                 {/* تعيين موظف المبيعات لترقية اليد */}
                 {!(String(selectedRequest.status || "").includes("تم تحويل") || selectedRequest.status === "تم التحويل لعميل") ? (
