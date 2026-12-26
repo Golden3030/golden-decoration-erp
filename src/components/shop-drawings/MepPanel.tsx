@@ -34,14 +34,15 @@ export default function MepPanel(p: Props) {
     p.setForm({ ...p.form, kind, name: "", data: Object.fromEntries(catalog[kind].fields.map(([k, , v]) => [k, v])) });
     p.setTool(null);
   };
-  const hint = item?.shape === "zone" ? "انقر ركنين متقابلين" : item?.shape === "run" ? "انقر نقاط المسار" : "انقر على المسقط";
+  const hint = item?.shape === "zone" ? "انقر ركنين متقابلين من الداخل" : item?.shape === "run" ? "انقر نقاط المسار" : "انقر على المسقط";
 
   return (
     <div className="bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-3">
-      <h3 className="text-xs font-bold text-[#D4AF37]">{p.code === "GD-HVC-01" ? "التكييف والفريون" : "الأسقف والجبس بورد"} (الإصدار 16)</h3>
+      <h3 className="text-xs font-bold text-[#D4AF37]">{p.code === "GD-HVC-01" ? "التكييف والفريون" : p.code === "GD-FLR-01" ? "الأرضيات" : p.code === "GD-WAL-01" ? "سيراميك الحوائط" : "الأسقف والجبس بورد"} (الإصدار 18)</h3>
       <button type="button" className={`${p.tool === "scale" ? active : button} w-full`} onClick={() => p.setTool(p.tool === "scale" ? null : "scale")}>
         {p.hasScale ? "إعادة ضبط المقياس ✓" : "اضبط المقياس (ركنين لغرفة)"}
       </button>
+      {p.code === "GD-WAL-01" && <p className="text-[11px] text-[#D4AF37]">ارسم كل حائط بنقرتين وأنت مواجهه: من اليسار إلى اليمين. المخارج تظهر على الواجهة من لوحتي السباكة والكهرباء المعتمدتين.</p>}
       {p.onImport && <button type="button" className={`${button} w-full`} onClick={p.onImport}>استيراد الوحدات من لوحة التجهيزات</button>}
       <div className="grid grid-cols-2 gap-1.5">
         {Object.entries(catalog).map(([kind, v]) => (
@@ -54,11 +55,20 @@ export default function MepPanel(p: Props) {
           {p.form.kind.endsWith("custom") && <input className={field} placeholder="اسم العنصر" value={p.form.name} onChange={(e) => p.setForm({ ...p.form, name: e.target.value })} />}
           <input className={field} placeholder="الفراغ / الموقع" value={p.form.room} onChange={(e) => p.setForm({ ...p.form, room: e.target.value })} />
           <div className="grid grid-cols-2 gap-2">
-            {item.fields.map(([key, name]) => (
-              <label key={key} className={label}>{name}
-                <input className={field} value={p.form.data[key] ?? ""} onChange={(e) => p.setForm({ ...p.form, data: { ...p.form.data, [key]: e.target.value } })} />
-              </label>
-            ))}
+            {item.fields.map(([key, name, , options]) => {
+              const change = (value: string) => p.setForm({ ...p.form, data: { ...p.form.data, [key]: value } });
+              return (
+                <label key={key} className={label}>{name}
+                  {options ? (
+                    <select className={field} value={p.form.data[key] ?? ""} onChange={(e) => change(e.target.value)}>
+                      {options.map((o) => <option key={o}>{o}</option>)}
+                    </select>
+                  ) : (
+                    <input className={field} value={p.form.data[key] ?? ""} onChange={(e) => change(e.target.value)} />
+                  )}
+                </label>
+              );
+            })}
           </div>
           <button type="button" disabled={!p.hasScale} className={`${p.tool === "mep" ? active : button} w-full`} onClick={() => p.setTool(p.tool === "mep" ? null : "mep")}>
             {p.tool === "mep" ? `${hint} (Esc للخروج)` : "ارسم على المسقط"}

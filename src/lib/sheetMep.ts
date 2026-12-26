@@ -1,9 +1,11 @@
 // لوحتا التكييف والجبس بورد: العناصر والرموز والجداول. البيانات غير المعتمدة تبقى [REV]
 import type { CadElement } from "@/lib/cadTypes";
 import type { SheetTable } from "@/lib/sheetData";
+import { PATTERNS, START_OPTIONS, floorSvg, floorTables } from "@/lib/sheetFloor";
+import { WALL_STARTS } from "@/lib/sheetWall";
 
 export type MepShape = "box" | "point" | "run" | "zone";
-export interface MepItem { label: string; shape: MepShape; code: string; color: string; dash?: boolean; fill?: string; w?: number; d?: number; chain?: boolean; fields: [string, string, string][] }
+export interface MepItem { label: string; shape: MepShape; code: string; color: string; dash?: boolean; fill?: string; w?: number; d?: number; chain?: boolean; fields: [string, string, string, string[]?][] }
 
 const REV = "[REV]";
 export const MEP: Record<string, Record<string, MepItem>> = {
@@ -16,6 +18,18 @@ export const MEP: Record<string, Record<string, MepItem>> = {
     ac_switch: { label: "مفتاح فصل DP", shape: "point", code: "DP", color: "#b45309", fields: [["circuit", "رقم الدائرة", REV]] },
     ac_custom: { label: "عنصر آخر", shape: "point", code: "X", color: "#111827", fields: [["note", "ملاحظة", ""]] }
   },
+  "GD-FLR-01": {
+    fl_zone: { label: "فراغ بلاط", shape: "zone", code: "T", color: "#6b7280", fields: [["type", "نوع البلاط", "بورسلين"], ["finish", "التشطيب", REV], ["tw", "عرض البلاطة (مم)", "600"], ["th", "طول البلاطة (مم)", "600"], ["grout", "الفاصل (مم)", "2"], ["spare", "احتياطي كسر %", "3"], ["start", "نقطة البداية", START_OPTIONS[0], START_OPTIONS], ["direction", "الاتجاه", "أفقي", ["أفقي", "رأسي"]], ["pattern", "النمط", PATTERNS[0], PATTERNS]] },
+    fl_strip: { label: "عتبة / شريحة انتقال", shape: "run", code: "TS", color: "#111827", fields: [["materials", "الخامتان", REV], ["type", "النوع", "عتبة رخام"], ["detail", "التفصيلة / المنسوب", REV]] },
+    fl_joint: { label: "فاصل تمدد", shape: "run", code: "EJ", color: "#0891b2", dash: true, fields: [["width", "العرض (مم)", REV]] },
+    fl_drain: { label: "صفاية وميول", shape: "point", code: "FD", color: "#15803d", fields: [["slope", "الميل", REV]] },
+    fl_custom: { label: "عنصر آخر", shape: "point", code: "X", color: "#111827", fields: [["note", "ملاحظة", ""]] }
+  },
+  "GD-WAL-01": {
+    wl_wall: { label: "حائط سيراميك", shape: "run", code: "W", color: "#0d9488", fields: [["height", "ارتفاع الكسوة (م) - فارغ = من السقف", ""], ["type", "نوع البلاط", "سيراميك حوائط"], ["finish", "التشطيب", REV], ["tw", "عرض البلاطة (مم)", "600"], ["th", "ارتفاع البلاطة (مم)", "300"], ["grout", "الفاصل (مم)", "2"], ["spare", "احتياطي كسر %", "3"], ["start", "نقطة البداية", WALL_STARTS[0], WALL_STARTS], ["direction", "الاتجاه", "أفقي", ["أفقي", "رأسي"]], ["pattern", "النمط", PATTERNS[0], PATTERNS]] },
+    wl_open: { label: "فتحة باب / شباك", shape: "point", code: "OP", color: "#c026d3", fields: [["width", "العرض (م)", "0.9"], ["height", "الارتفاع (م)", "2.2"], ["sill", "الجلسة من الأرض (م)", "0"]] },
+    wl_custom: { label: "عنصر آخر", shape: "point", code: "X", color: "#111827", fields: [["note", "ملاحظة", ""]] }
+  },
   "GD-GYP-01": {
     gy_std: { label: "جبس بورد عادي", shape: "zone", code: "C", color: "#6b7280", fill: "#9ca3af", fields: [["level", "المنسوب النهائي", REV], ["drop", "مقدار النزول", REV]] },
     gy_mr: { label: "جبس مقاوم رطوبة MR", shape: "zone", code: "C", color: "#15803d", fill: "#22c55e", fields: [["level", "المنسوب النهائي", REV], ["drop", "مقدار النزول", REV]] },
@@ -26,13 +40,13 @@ export const MEP: Record<string, Record<string, MepItem>> = {
     gy_custom: { label: "عنصر آخر", shape: "point", code: "X", color: "#111827", fields: [["note", "ملاحظة", ""]] }
   }
 };
-export const ALL_MEP: Record<string, MepItem> = { ...MEP["GD-HVC-01"], ...MEP["GD-GYP-01"] };
+export const ALL_MEP: Record<string, MepItem> = { ...MEP["GD-HVC-01"], ...MEP["GD-FLR-01"], ...MEP["GD-WAL-01"], ...MEP["GD-GYP-01"] };
 
 export const GYP_MATERIALS: [string, string][] = [["board", "نوع وسمك اللوح"], ["frame", "الهيكل المعدني"], ["spacing", "المسافات بين القطاعات"], ["fixing", "نظام التعليق والتثبيت"]];
 
 export const SHEET_NUMBERS: Record<string, string> = {
   "GD-ARC-00": "GD-ARC-00", "GD-FUR-01": "GD-FUR-01", "GD-EQP-01": "GD-EQP-01",
-  "GD-PLM-01": "GD-PLB-03", "GD-ELC-01": "GD-ELC-04", "GD-HVC-01": "GD-AC-05", "GD-GYP-01": "GD-CLG-06"
+  "GD-PLM-01": "GD-PLB-03", "GD-ELC-01": "GD-ELC-04", "GD-HVC-01": "GD-AC-05", "GD-GYP-01": "GD-CLG-06", "GD-FLR-01": "GD-TL-07", "GD-WAL-01": "GD-TL-08"
 };
 
 export const nextTag = (list: CadElement[], code: string) =>
@@ -49,6 +63,12 @@ export function mepSvg(el: CadElement, pts: { x: number; y: number }[], u: numbe
     `<text x="${x}" y="${y}" font-size="${size * u}" text-anchor="middle" dominant-baseline="central" fill="${color}" stroke="#fff" stroke-width="${2.5 * u}" paint-order="stroke">${esc(v)}</text>`;
   const stroke = (w: number) => `stroke="${c}" stroke-width="${w * u}" ${item.dash ? `stroke-dasharray="${8 * u} ${5 * u}"` : ""}`;
 
+  if (el.kind === "fl_zone") return floorSvg(el, a, b, u, `${patternId}-${el.id}`);
+  if (el.kind === "fl_drain") {
+    const r = 9 * u;
+    const slopes = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([x, y]) => `M${a.x + x * r * 4},${a.y + y * r * 4} L${a.x + x * r * 1.6},${a.y + y * r * 1.6} l${(x * 6 - y * 4) * u},${(y * 6 + x * 4) * u}`).join(" ");
+    return `<path d="${slopes}" fill="none" ${stroke(1.2)}/><rect x="${a.x - r}" y="${a.y - r}" width="${2 * r}" height="${2 * r}" fill="#fff" ${stroke(1.5)}/><path d="M${a.x - r},${a.y - r} l${2 * r},${2 * r} m0,${-2 * r} l${-2 * r},${2 * r}" fill="none" ${stroke(1)}/>` + word(a.x, a.y - r * 1.9, el.tag || "", 9);
+  }
   if (item.shape === "zone") {
     const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
     const hatch = el.kind === "gy_std" ? `url(#${patternId})` : item.fill;
@@ -56,10 +76,10 @@ export function mepSvg(el: CadElement, pts: { x: number; y: number }[], u: numbe
       word(x + w / 2, y + h / 2 - 7 * u, el.tag || "", 11) + word(x + w / 2, y + h / 2 + 7 * u, `CH = ${el.data?.level || REV}`, 9);
   }
   if (item.shape === "run") {
-    let out = `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" ${stroke(el.kind === "gy_pocket" ? 6 : 2.5)}/>`;
+    let out = `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" ${stroke(el.kind === "gy_pocket" || el.kind === "fl_strip" ? 6 : el.kind === "wl_wall" ? 7 : 2.5)}/>`;
     if (el.kind === "gy_section") {
       out += [a, b].map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${9 * u}" fill="#fff" stroke="${c}" stroke-width="${1.5 * u}"/>` + word(p.x, p.y, (el.tag || "S").replace("S-0", "").replace("S-", ""), 10, c)).join("");
-    } else if (el.tag) out += word((a.x + b.x) / 2, (a.y + b.y) / 2 - 9 * u, el.tag, 8, c);
+    } else if (el.tag) out += word((a.x + b.x) / 2, (a.y + b.y) / 2 - 11 * u, el.tag, el.kind === "wl_wall" ? 13 : 8, c);
     return out;
   }
   if (item.shape === "box") {
@@ -82,6 +102,7 @@ export function mepSvg(el: CadElement, pts: { x: number; y: number }[], u: numbe
 const num = (v?: string) => Number((v || "").replace(",", ".")) || 0;
 
 export function mepTables(code: string, elements: CadElement[], materials: Record<string, string>): SheetTable[] {
+  if (code === "GD-FLR-01") return floorTables(elements);
   const of = (...kinds: string[]) => elements.filter((e) => kinds.includes(e.kind));
   const rows = (title: string, headers: string[], widths: number[], list: CadElement[], row: (e: CadElement) => string[]): SheetTable => ({
     title, headers, widths, rows: list.map(row), ids: list.map((e) => [e.id])

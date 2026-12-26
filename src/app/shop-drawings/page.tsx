@@ -40,6 +40,7 @@ import { EQUIPMENT, equipmentTables, furnitureTables, nextRef, type SheetTable }
 import AnnotationPanel from "@/components/shop-drawings/AnnotationPanel";
 import MepPanel, { type MepForm } from "@/components/shop-drawings/MepPanel";
 import { MEP, SHEET_NUMBERS, mepTables, nextTag } from "@/lib/sheetMep";
+import { buildWalls, elevationPages, wallTables, type Wall } from "@/lib/sheetWall";
 import PlumbingPanel, { type PlumbForm } from "@/components/shop-drawings/PlumbingPanel";
 import { DEFAULT_MATERIALS, PLUMB, plumbingTables } from "@/lib/sheetPlumbing";
 import ElectricalPanel, { type ElecForm } from "@/components/shop-drawings/ElectricalPanel";
@@ -507,11 +508,17 @@ export default function ShopDrawingsHubPage() {
   // الأساس المعتمد: تعديلات GD-ARC-00 ثم فرش GD-FUR-01 تظهر تحت اللوحات التالية
   const underlayFor = (code: string) => {
     const index = SHOP_DRAWING_STEPS_ORDER.indexOf(code);
-    return ["GD-ARC-00", "GD-FUR-01", "GD-EQP-01", ...(code === "GD-GYP-01" ? ["GD-ELC-01"] : [])].flatMap((baseCode) => {
+    return ["GD-ARC-00", "GD-FUR-01", "GD-EQP-01", ...(code === "GD-GYP-01" ? ["GD-ELC-01"] : []), ...(code === "GD-FLR-01" ? ["GD-PLM-01"] : [])].flatMap((baseCode) => {
       const base = state.steps[baseCode];
       if (SHOP_DRAWING_STEPS_ORDER.indexOf(baseCode) >= index || base?.status !== "approved") return [];
       return (base.elements || []).filter((e) =>
-        baseCode === "GD-ARC-00" ? e.type === "wall" || e.type === "opening" : baseCode === "GD-FUR-01" || (baseCode === "GD-ELC-01" ? ELEC[e.kind]?.group === "light" : e.type === "furniture" && !(code === "GD-HVC-01" && e.kind === "ac_unit"))
+        baseCode === "GD-ARC-00" ? e.type === "wall" || e.type === "opening" : code === "GD-WAL-01" && baseCode !== "GD-ARC-00"
+          ? baseCode === "GD-FUR-01" && (e.kind === "room" || ["kitchen_counter", "sink", "stove", "toilet", "basin", "shower"].includes(e.kind))
+          : code === "GD-FLR-01" && baseCode !== "GD-ARC-00"
+          ? baseCode === "GD-FUR-01"
+            ? e.kind === "room" || ["kitchen_counter", "sink", "stove", "toilet", "basin", "shower"].includes(e.kind)
+            : e.kind.startsWith("pl_fd")
+          : baseCode === "GD-FUR-01" || (baseCode === "GD-ELC-01" ? ELEC[e.kind]?.group === "light" : e.type === "furniture" && !(code === "GD-HVC-01" && e.kind === "ac_unit"))
       );
     });
   };
@@ -630,7 +637,21 @@ export default function ShopDrawingsHubPage() {
   const isMep = currentStepCode in MEP;
   const mepItems = state.steps[currentStepCode]?.elements || [];
   const mepItem = isMep ? MEP[currentStepCode][mepForm.kind] : undefined;
-  const mepNotes = notesByStep[currentStepCode] ?? (currentStepCode === "GD-HVC-01"
+  // حوائط السيراميك مع المخارج من السباكة والكهرباء ومناسيب السقف المعتمدة
+  const approvedElements = (code: string) => (state.steps[code]?.status === "approved" ? state.steps[code].elements || [] : []);
+  const walls: Wall[] = currentStepCode === "GD-WAL-01" && metersPerPx && planSize
+    ? buildWalls(
+        mepItems,
+        [...approvedElements("GD-PLM-01").filter((e) => e.type === "symbol" && e.height), ...approvedElements("GD-ELC-01").filter((e) => e.type === "symbol" && e.height)],
+        approvedElements("GD-GYP-01").filter((e) => e.type === "zone"),
+        { x: (planSize.w / 1000) * metersPerPx, y: (planSize.h / 1000) * metersPerPx }
+      )
+    : [];
+  const mepNotes = notesByStep[currentStepCode] ?? (currentStepCode === "GD-WAL-01"
+    ? "تأكيد مقاسات البلاط وارتفاع الكسوة من العينة والسقف المعتمدين.\nالقصّات حول المخارج تنفذ بالقرص المخصص دون تغيير مواقعها.\nزوايا معدنية للأركان الخارجية ونهايات البلاط [REV]."
+    : currentStepCode === "GD-FLR-01"
+    ? "تأكيد مقاسات البلاط والفواصل من العينة المعتمدة قبل التوريد.\nمراجعة المقاسات الصافية بالموقع قبل التوقيع.\nميول الأرضيات ناحية الصفايات حسب لوحة السباكة."
+    : currentStepCode === "GD-HVC-01"
     ? "التركيب طبقاً لتعليمات الشركة المصنعة.\nاختبار ضغط لمواسير النحاس قبل العزل [REV].\nميل مستمر لصرف التكثيف لا يقل عن 1%."
     : "كل المناسيب منسوبة لمنسوب الأرضية النهائي (AFF).\nجبس مقاوم للرطوبة في المطبخ والحمام.\nالتنسيق مع لوحتي الكهرباء والتكييف قبل التنفيذ.");
   const isManual = isMep || isFurniture || isEquipment || isElectrical || isPlumbing || currentStepCode === "GD-ARC-00";
@@ -756,6 +777,29 @@ export default function ShopDrawingsHubPage() {
         });
         if (steps[code]) steps[code] = { ...steps[code], elements };
       }
+      // فراغات البلاط والأسقف: تحديث المقاس والمساحة بالمقياس الجديد
+      const mpp = newMetersPerWidth / plan.w;
+      if (steps["GD-WAL-01"]) {
+        steps["GD-WAL-01"] = {
+          ...steps["GD-WAL-01"],
+          elements: (steps["GD-WAL-01"].elements || []).map((e) => e.kind !== "wl_wall" ? e : {
+            ...e,
+            size: (Math.hypot(((e.points[1].x - e.points[0].x) / 1000) * plan.w, ((e.points[1].y - e.points[0].y) / 1000) * plan.h) * mpp).toFixed(2)
+          })
+        };
+      }
+      for (const code of ["GD-FLR-01", "GD-GYP-01"]) {
+        if (!steps[code]) continue;
+        steps[code] = {
+          ...steps[code],
+          elements: (steps[code].elements || []).map((e) => {
+            if (e.type !== "zone") return e;
+            const wm = (Math.abs(e.points[1].x - e.points[0].x) / 1000) * plan.w * mpp;
+            const hm = (Math.abs(e.points[1].y - e.points[0].y) / 1000) * plan.h * mpp;
+            return { ...e, size: (wm * hm).toFixed(2), data: { ...e.data, wm: wm.toFixed(3), hm: hm.toFixed(3) } };
+          })
+        };
+      }
       return { ...prev, steps };
     });
 
@@ -829,7 +873,8 @@ export default function ShopDrawingsHubPage() {
         const dy = (Math.abs(points[1].y - points[0].y) / 1000) * planSize.h * (metersPerPx || 0);
         const size = shape === "zone" ? (dx * dy).toFixed(2) : shape === "run" ? (pixelLength(points) * metersPerPx!).toFixed(2) : undefined;
         setSheet(code, (list) => [...list, {
-          id, kind: mepForm.kind, size, rotation: 0, room: mepForm.room, data: { ...mepForm.data },
+          id, kind: mepForm.kind, size, rotation: 0, room: mepForm.room,
+          data: { ...mepForm.data, ...(shape === "zone" ? { wm: dx.toFixed(3), hm: dy.toFixed(3) } : {}) },
           type: shape === "box" ? "furniture" : shape === "point" ? "symbol" : shape,
           points: shape === "point" ? [points[0], points[0]] : points,
           name: mepForm.kind.endsWith("custom") ? mepForm.name || "عنصر" : undefined,
@@ -926,6 +971,7 @@ export default function ShopDrawingsHubPage() {
       const scale = metersPerPx && planSize ? { x: (planSize.w / 1000) * metersPerPx, y: (planSize.h / 1000) * metersPerPx } : undefined;
       return plumbingTables(piping, materials, scale);
     }
+    if (currentStepCode === "GD-WAL-01") return wallTables(walls, mepItems);
     if (isMep) return mepTables(currentStepCode, mepItems, mepData);
     if (currentStepCode !== "GD-ARC-00") return currentStepState.tables || [];
     const height = Number(wallHeight.replace(",", "."));
@@ -1546,6 +1592,7 @@ export default function ShopDrawingsHubPage() {
             underlay={underlay.map((e) => (e.type === "wall" ? { ...e, thickness } : e))}
             metersPerWidth={metersPerWidth}
             sheetNumber={numbers[currentStepCode]}
+            extraPages={elevationPages(walls)}
             exportNotes={isMep ? mepNotes.split("\n").filter((l) => l.trim()) : isPlumbing ? plumbNotes.split("\n").filter((l) => l.trim()) : isElectrical ? elecNotes.split("\n").filter((l) => l.trim()) : isEquipment ? (notesByStep["GD-EQP-01"] || "").split("\n").filter((l) => l.trim()) : []}
             highlightId={highlightId}
             approved={currentStepState.status === "approved"}
