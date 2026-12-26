@@ -18,6 +18,7 @@ import {
   Printer,
   Share2
 } from "lucide-react";
+import { DateField } from "@/components/marketing/Fields";
 
 // تعريف الخصائص الصارمة المطلوبة لضمان توافق تجميع التايب سكريبت والربط المتزامن
 interface ProjectInfoProps {
@@ -256,7 +257,7 @@ export default function ProjectInfo({
   };
 
   return (
-    <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl p-6 space-y-4 select-none text-right text-white font-alexandria h-full flex flex-col justify-between relative overflow-hidden" dir="rtl">
+    <div className="space-y-4 select-none text-right text-white font-alexandria border-t border-[#D4AF37]/25 pt-4 flex flex-col justify-between relative overflow-hidden" dir="rtl">
       
       <div className="space-y-4">
         {/* ترويسة الكارت مدمج بها أيقونة تعديلات المقايسة البرونزية الفاخرة على اليسار */}
@@ -299,7 +300,8 @@ export default function ProjectInfo({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-4 text-xs font-semibold">
+        <p className="text-sm md:text-base font-bold text-[#D4AF37]">بيانات ومواصفات المشروع</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 text-xs font-semibold">
           
           <div>
             <label className="block text-[#D4AF37] mb-1.5 font-bold px-2 text-[12px]">رقم المقايسة </label>
@@ -325,13 +327,9 @@ export default function ProjectInfo({
 
           <div>
             <label className="block text-[#D4AF37] mb-1.5 font-bold px-2 text-[12px]">تاريخ إصدار المقايسة</label>
-            <input
-              type="date"
-              disabled={isLocked}
-              value={project.estimateDate || ""}
-              onChange={(e) => handleChange("estimateDate", e.target.value)}
-              className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/20 text-[#D4AF37] px-3 outline-none font-mono text-center text-xs font-bold disabled:opacity-40 animate-transition"
-            />
+            <fieldset disabled={isLocked} className="disabled:opacity-40">
+              <DateField key={`${project.id}-${project.estimateDate || ""}`} value={project.estimateDate || ""} onChange={(v) => handleChange("estimateDate", v)} />
+            </fieldset>
           </div>
 
           <div>

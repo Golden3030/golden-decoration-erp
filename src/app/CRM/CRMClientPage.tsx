@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
@@ -8,6 +8,7 @@ import Header from "@/components/layout/Header";
 import CRMSearch from "@/components/CRM/CRMSearch";
 import CustomerInfo from "@/components/CRM/CustomerInfo";
 import ProjectInfo from "@/components/CRM/ProjectInfo";
+import ContractPath from "@/components/CRM/ContractPath";
 import FinishingTabs from "@/components/CRM/FinishingTabs";
 import { useCRM, DEFAULT_FINISHING_SCHEMA } from "@/components/CRM/context/CRMContext";
 import { supabase } from "@/lib/supabaseClient";
@@ -644,6 +645,16 @@ export default function CRMPage() {
       setLoadingLogs(false);
     }
   }
+
+  // بعد اختيار عميل من الجدول: انزل على كارت بياناته لما يجهز
+  const [jump, setJump] = useState(0);
+  const jumped = useRef(0);
+  useEffect(() => {
+    const card = document.getElementById("crm-customer-card");
+    if (jump === jumped.current || !card) return;
+    jumped.current = jump;
+    setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+  });
 
   async function handleSelectCustomerFromGrid(customer: any) {
     try {
@@ -1312,7 +1323,7 @@ export default function CRMPage() {
                           return (
                             <tr
                               key={c.id}
-                              onClick={() => handleSelectCustomerFromGrid(c)}
+                              onClick={async () => { await handleSelectCustomerFromGrid(c); setJump((n) => n + 1); }}
                               className={`cursor-pointer transition whitespace-nowrap ${
                                 isSelected ? "bg-[#0b1b3d]/60 border-r-4 border-r-[#D4AF37] pr-2.5 pl-3" : ""
                               }`}
@@ -1349,8 +1360,8 @@ export default function CRMPage() {
             <div className="transition-all duration-300 space-y-6">
               
               {/* تفعيل نمط التمدد المرن h-full للتعادل البصري ومنع أي حظر قص بـ overflow-hidden */}
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-8 items-stretch font-bold text-white text-right">
-                <div className="flex flex-col h-full shadow-2xl">
+              <div id="crm-customer-card" className="scroll-mt-4 mt-8 space-y-6 rounded-4xl border-2 border-[#D4AF37] bg-[#07132a] p-4 md:p-6 shadow-2xl font-bold text-white text-right">
+                <div>
                   {/* معالجة الحفظ المباشر للمتصفح دون التسبب في تداخل كاش سوبابيز */}
                   <CustomerInfo 
                     userRole={userRole} 
@@ -1428,8 +1439,15 @@ export default function CRMPage() {
                     saving={saving}
                   />
                 </div>
-                
-                <div className="flex flex-col h-full shadow-2xl">
+
+                <ContractPath
+                  customerCode={crmData.customer.customerCode}
+                  area={Number(crmData.project?.area || 0)}
+                  locked={crmData.customer.status === "تم التعاقد"}
+                  onUseValue={(v) => setCRMData((prev: any) => ({ ...prev, project: { ...(prev.project || {}), contractValue: v } }))}
+                />
+
+                <div>
                   <ProjectInfo 
                     customerProjects={selectedCustomerProjects}
                     handleSwitchActiveProject={handleSwitchActiveProject}

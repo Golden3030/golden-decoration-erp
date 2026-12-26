@@ -33,16 +33,16 @@ export default function CustomerInfo({ userRole, handleSaveCustomer, saving, cal
     : "قيد المزامنة السحابية...";
 
   return (
-    <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] p-6 space-y-5 select-none text-right text-white font-alexandria h-full flex flex-col justify-between" dir="rtl">
+    <div className="space-y-5 select-none text-right text-white font-alexandria flex flex-col justify-between" dir="rtl">
       
       <div className="space-y-5">
         {/* ترويسة الكارت الفاخرة بالذهب الإمبراطوري #D4AF37 وأيقونة Lucide الرسمية */}
         <h3 className="text-[#D4AF37] text-sm md:text-base font-bold border-b border-[#D4AF37] pb-3 flex  gap-2 select-none">
           <UserCheck className="w-5 h-5 text-[#D4AF37] shrink-0" />
-          <span>بيانات ملف العميل الأساسية والميزانيات المعتمدة</span>
+          <span>بيانات العميل</span>
         </h3>
 
-        <div className="grid grid-cols-2 gap-4 text-xs font-semibold">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 text-xs font-semibold">
           
           {/* الصف الأول: البيانات المرجعية المولدة سحابياً تلقائياً */}
           <div>
