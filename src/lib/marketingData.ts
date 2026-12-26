@@ -21,7 +21,7 @@ export async function loadMarketing(): Promise<CampaignInput> {
   const [ads, spend, leads, customers, projects, payments, requests] = await Promise.all([
     all("mkt_ads", "id,name,mkt_campaigns(name)", ["id"]),
     all("mkt_ad_spend", "ad_id,day,spend,impressions,clicks", ["ad_id", "day"]),
-    all("mkt_lead_profiles", "ad_id,customer_id,qualified,visit_booked_at,visit_done_at,quoted_at,lead_at,first_response_at,compound", ["customer_id"]),
+    all("mkt_lead_profiles", "ad_id,customer_id,qualified,visit_booked_at,visit_done_at,quoted_at,lead_at,first_response_at,compound,area_m2,budget,unit_received", ["customer_id"]),
     all("customers", "id,status,assigned_to", ["id"]),
     all("projects", "id,customer_id,contract_value,estimate_headers(grand_total,status,created_at)", ["id"]),
     all("transactions", "id,project_id,amount,type", ["id"]),

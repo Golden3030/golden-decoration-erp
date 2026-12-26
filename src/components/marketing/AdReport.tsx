@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import type { CampaignInput } from "@/lib/campaignStats";
 import PeriodOverview from "@/components/marketing/PeriodOverview";
+import { averageQuality, qualityLabel } from "@/lib/leadQuality";
 import { inPeriod } from "@/lib/reportStats";
 import { loadMarketing } from "@/lib/marketingData";
 import { adStats, funnel, type AdRow, type Stage } from "@/lib/adStats";
@@ -62,12 +63,16 @@ export default function AdReport() {
         {!data.rows.length ? <p className="text-xs text-gray-400">مفيش إعلانات مسجلة.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-xs text-center">
-              <thead><tr className="text-[#D4AF37]">{["الإعلان", "الصرف", "ليدز", "تكلفة الليد", "معاينات", "تكلفة المعاينة", "تعاقدات", "ROAS", "التوصية"].map((h) => <th key={h} className="py-2">{h}</th>)}</tr></thead>
+              <thead><tr className="text-[#D4AF37]">{["الإعلان", "الصرف", "ليدز", "تكلفة الليد", "معاينات", "تكلفة المعاينة", "تعاقدات", "جودة الليد", "ROAS", "التوصية"].map((h) => <th key={h} className="py-2">{h}</th>)}</tr></thead>
               <tbody>
                 {data.rows.map((r) => (
                   <tr key={r.id} className="border-t border-white/10 font-bold">
                     <td className="py-3 text-right">{r.name}<span className="block text-[10px] text-gray-400">{r.campaign}</span></td>
                     <td>{money(r.spend)}</td><td>{r.leads}</td><td>{money(r.costPerLead)}</td><td>{r.visits}</td><td>{money(r.costPerVisit)}</td><td>{r.contracts}</td>
+                    <td>{(() => {
+                      const q = averageQuality(scoped.leads.filter((l) => l.ad_id === r.id));
+                      return q ? <>{q.score} · {qualityLabel(q.score)}<span className="block text-[10px] text-gray-400">من {q.rated} متقيم</span></> : <span className="text-gray-400">لسه متقيمش</span>;
+                    })()}</td>
                     <td className="text-[#D4AF37]">{r.roas === null ? "—" : r.roas.toFixed(1)}</td>
                     <td><span className={`inline-block rounded-full border px-3 py-1 text-[10px] ${advice[r.state][1]}`}>{advice[r.state][0]}</span></td>
                   </tr>

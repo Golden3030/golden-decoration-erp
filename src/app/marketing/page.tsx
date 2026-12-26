@@ -11,6 +11,7 @@ import AdReport from "@/components/marketing/AdReport";
 import Link from "next/link";
 import AdLinks from "@/components/marketing/AdLinks";
 import ImportLeadsModal from "@/components/CRM/ImportLeadsModal";
+import { leadQuality, qualityLabel } from "@/lib/leadQuality";
 import CampaignList from "@/components/marketing/CampaignList";
 import { DateField, NumberField } from "@/components/marketing/Fields";
 import { parseSpendRows, responseMinutes, type SpendRow } from "@/lib/marketing";
@@ -171,7 +172,7 @@ export default function MarketingPage() {
                   : <input key={k} aria-label={label} placeholder={label} className={box} value={String(form[k])} onChange={(e) => set(k, e.target.value)} />
               ))}
               <div className="h-10 flex items-center gap-4">
-              {([["unit_received", "استلم الوحدة"], ["qualified", "ليد مؤهل"]] as const).map(([k, label]) => (
+              {([["unit_received", "الشقة جاهزة للتشطيب"], ["qualified", "عميل جاد"]] as const).map(([k, label]) => (
                 <ToggleSwitch key={k} label={label} checked={!!form[k]} onChange={(v) => set(k, v)} />
               ))}
               </div>
@@ -180,6 +181,12 @@ export default function MarketingPage() {
                   <DateField withTime value={String(form[k])} onChange={(v) => set(k, v)} />
                 </div>
               ))}
+              <p className="text-xs font-bold text-[#D4AF37] md:col-span-2">
+                {(() => {
+                  const q = leadQuality({ area_m2: String(form.area_m2), budget: String(form.budget), unit_received: !!form.unit_received, qualified: !!form.qualified });
+                  return q ? `جودة العميل: ${q.score} من 100 (${qualityLabel(q.score)}) · ${Math.round(q.perMeter).toLocaleString("en-US")} للمتر، ${q.tier}` : "اكتب المساحة والميزانية علشان العميل يتقيم.";
+                })()}
+              </p>
               {mins !== null && <p className="text-xs md:col-span-2">وقت أول رد: {mins} دقيقة</p>}
               <button className={btn} disabled={busy} onClick={saveLead}>حفظ</button>
             </>
