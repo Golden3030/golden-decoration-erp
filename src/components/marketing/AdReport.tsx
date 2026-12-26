@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import type { CampaignInput } from "@/lib/campaignStats";
+import PeriodOverview from "@/components/marketing/PeriodOverview";
+import { inPeriod } from "@/lib/reportStats";
 import { loadMarketing } from "@/lib/marketingData";
 import { adStats, funnel, type AdRow, type Stage } from "@/lib/adStats";
 import { breakevenRoas } from "@/lib/campaignStats";
@@ -15,18 +18,29 @@ const money = (n: number | null) => (n === null ? "—" : Math.round(n).toLocale
 const card = "rounded-2xl border border-[#D4AF37]/35 bg-gradient-to-br from-[#0E1D40] to-[#08122B] p-4";
 
 export default function AdReport() {
-  const [data, setData] = useState<{ rows: AdRow[]; stages: Stage[] } | null>(null);
+  const [source, setRaw] = useState<CampaignInput | null>(null);
+  const [days, setDays] = useState(0);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    loadMarketing().then((d) => setData({ rows: adStats(d), stages: funnel(d) })).catch((e) => { console.error("Ad report:", e); setFailed(true); });
+    loadMarketing().then(setRaw).catch((e) => { console.error("Ad report:", e); setFailed(true); });
   }, []);
 
   if (failed) return <p className="text-xs text-red-400">تعذّر تحميل التقييم.</p>;
-  if (!data) return <p className="text-xs text-gray-400 animate-pulse">جاري الحساب...</p>;
+  if (!source) return <p className="text-xs text-gray-400 animate-pulse">جاري الحساب...</p>;
+  const from = days ? new Date(Date.now() - (days - 1) * 86400000).toLocaleDateString("en-CA") : null;
+  const scoped = inPeriod(source, from);
+  const data: { rows: AdRow[]; stages: Stage[] } = { rows: adStats(scoped), stages: funnel(scoped) };
   const total = data.stages[0].count;
 
   return (
     <div className="space-y-4">
+      <div className="flex gap-2">
+        {([[1, "النهارده"], [7, "7 أيام"], [30, "30 يوم"], [0, "الكل"]] as const).map(([n, label]) => (
+          <button key={n} type="button" aria-pressed={days === n} onClick={() => setDays(n)}
+            className={`h-9 px-3 rounded-lg border border-[#D4AF37]/50 text-xs font-bold cursor-pointer ${days === n ? "bg-[#D4AF37] text-[#020B1C]" : "text-[#D4AF37]"}`}>{label}</button>
+        ))}
+      </div>
+      <PeriodOverview data={scoped} />
       <section className={card}>
         <h2 className="text-sm font-bold text-[#D4AF37] mb-3">قمع الليدز</h2>
         {!total ? <p className="text-xs text-gray-400">مفيش عملاء مربوطين بإعلانات لسه.</p> : data.stages.map((s) => (
@@ -44,7 +58,7 @@ export default function AdReport() {
 
       <section className={card}>
         <h2 className="text-sm font-bold text-[#D4AF37]">ترتيب الإعلانات</h2>
-        <p className="text-[11px] text-gray-400 mb-2">الأعلى ROAS أولاً · التعادل {breakevenRoas()} · من أول تسجيل</p>
+        <p className="text-[11px] text-gray-400 mb-2">الأعلى ROAS أولاً · التعادل {breakevenRoas()} · حسب الفترة المختارة</p>
         {!data.rows.length ? <p className="text-xs text-gray-400">مفيش إعلانات مسجلة.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-xs text-center">

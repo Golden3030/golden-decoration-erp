@@ -298,31 +298,9 @@ export default function CustomersPage() {
           }
 
           /* كشوف رؤوس الجداول الموحدة والمحصورة داخل الصفحة فقط */
-          .premium-customers-table thead th {
-            font-size: 0.80rem !important;
-            font-weight: 500 !important;
-            color: #D4AF37 !important;
-            text-align: right !important;
-            background-color: #020B1C !important;
-            border-bottom: 2px solid rgba(212, 175, 55, 0.3) !important;
-            padding: 14px 16px !important;
-            letter-spacing: normal !important;
-          }
-
-          /* كشوف البيانات العاجية الناعمة والمقروءة */
-          .premium-customers-table tbody td {
-            font-size: 0.8rem !important;
-            font-weight: 400 !important;
-            color: #F0E6D2 !important;
-            text-align: right !important;
-            border-bottom: 1px solid rgba(212, 175, 55, 0.1) !important;
-            padding: 14px 16px !important;
-            letter-spacing: normal !important;
-          }
-
-          .premium-customers-table tbody tr:hover {
-            background-color: rgba(7, 19, 42, 0.8) !important;
-          }
+          .premium-customers-table thead th { font-size: 0.75rem !important; font-weight: 700 !important; color: #D4AF37 !important; text-align: center !important; background: #0b1b3d !important; border-bottom: 2px solid rgba(212,175,55,0.25) !important; position: sticky; top: 0; }
+          .premium-customers-table tbody td { font-size: 0.75rem !important; font-weight: 700 !important; color: #F0E6D2 !important; text-align: center !important; padding: 14px 8px !important; border-bottom: 1px solid rgba(255,255,255,0.08) !important; }
+          .premium-customers-table tbody tr:hover { background-color: rgba(212,175,55,0.06) !important; }
         `}} />
 
         <div className="p-4 md:p-8 space-y-6 text-right select-none animate-fade-in">
@@ -339,10 +317,8 @@ export default function CustomersPage() {
 
           {/* 1. جدول تتبع وتدفق العملاء مع إطار زجاجي رفيع وشبه شفاف وموحد */}
           {isOperationalStaff && (
-            <div className="w-full bg-[#07132a] border border-[#D4AF37] rounded-4x1 shadow-2xl overflow-hidden flex flex-col relative">
-              <div className="absolute top-0 right-0 w-1.5 h-full bg-linear-to-b from-[#C9A45D] to-transparent opacity-40" />
-              
-              <div className="p-4 border-b border-[#D4AF37] bg-[#050914]/80 flex items-center justify-between gap-2 select-none">
+            <div className="w-full bg-gradient-to-br from-[#0E1D40] to-[#08122B] border border-[#D4AF37]/45 border-t-[3px] border-t-[#D4AF37] rounded-2xl shadow-lg overflow-hidden flex flex-col relative">
+              <div className="p-5 border-b border-[#D4AF37] flex items-center justify-between gap-2 select-none">
                 <div className="flex items-center gap-2">
                   <Users className="w-6 h-6 text-[#D4AF37]" />
                   <h3 className="text-[#D4AF37] font-black text-xs md:text-sm">سجل العملاء والـ CRM المسجل ({customers.length})</h3>

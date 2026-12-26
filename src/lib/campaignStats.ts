@@ -10,7 +10,7 @@ export interface CampaignRow { name: string; spend: number; leads: number; visit
 export interface CampaignInput {
   ads: { id: string; campaign: string; name?: string }[];
   spend: { ad_id: string; day: string; spend: number | string; impressions?: number; clicks?: number }[];
-  leads: { ad_id: string | null; customer_id: string; visit_done_at: string | null; visit_booked_at?: string | null; quoted_at?: string | null; qualified?: boolean }[];
+  leads: { ad_id: string | null; customer_id: string; visit_done_at: string | null; visit_booked_at?: string | null; quoted_at?: string | null; qualified?: boolean; lead_at?: string | null; first_response_at?: string | null; sales?: string | null; area?: string | null }[];
   contracted: string[];
   projects: { id: string; customer_id: string; value: number }[];
   payments: { project_id: string | null; amount: number | string }[];

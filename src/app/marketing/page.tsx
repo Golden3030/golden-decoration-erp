@@ -10,6 +10,7 @@ import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import AdReport from "@/components/marketing/AdReport";
 import Link from "next/link";
 import AdLinks from "@/components/marketing/AdLinks";
+import ImportLeadsModal from "@/components/CRM/ImportLeadsModal";
 import CampaignList from "@/components/marketing/CampaignList";
 import { DateField, NumberField } from "@/components/marketing/Fields";
 import { parseSpendRows, responseMinutes, type SpendRow } from "@/lib/marketing";
@@ -40,6 +41,7 @@ export default function MarketingPage() {
   const [tab, setTab] = useState<"spend" | "leads" | "report">("spend");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [ads, setAds] = useState<Ad[]>([]);
   const [manual, setManual] = useState({ campaign: "", ad: "", day: "", spend: "" });
   const [query, setQuery] = useState("");
@@ -149,6 +151,8 @@ export default function MarketingPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+          <button className={`${btn} md:col-span-2`} onClick={() => setImporting(true)}>استيراد ملف الليدز (العملاء + إعلان كل عميل)</button>
+          <ImportLeadsModal isOpen={importing} onClose={() => setImporting(false)} onImportSuccess={() => void loadAds()} />
           <div className="flex gap-2 md:col-span-2">
             <input className={box} placeholder="اسم العميل أو الموبايل" value={query} onChange={(e) => setQuery(e.target.value)} />
             <button className={btn} disabled={busy} onClick={search}>بحث</button>

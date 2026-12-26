@@ -21,15 +21,18 @@ export async function loadMarketing(): Promise<CampaignInput> {
   const [ads, spend, leads, customers, projects, payments, requests] = await Promise.all([
     all("mkt_ads", "id,name,mkt_campaigns(name)", ["id"]),
     all("mkt_ad_spend", "ad_id,day,spend,impressions,clicks", ["ad_id", "day"]),
-    all("mkt_lead_profiles", "ad_id,customer_id,qualified,visit_booked_at,visit_done_at,quoted_at", ["customer_id"]),
-    all("customers", "id,status", ["id"]),
+    all("mkt_lead_profiles", "ad_id,customer_id,qualified,visit_booked_at,visit_done_at,quoted_at,lead_at,first_response_at,compound", ["customer_id"]),
+    all("customers", "id,status,assigned_to", ["id"]),
     all("projects", "id,customer_id,contract_value,estimate_headers(grand_total,status,created_at)", ["id"]),
     all("transactions", "id,project_id,amount,type", ["id"]),
-    all("customer_requests", "id,ad_id,phone,status", ["id"]),
+    all("customer_requests", "id,ad_id,phone,status,created_at,region", ["id"]),
   ]);
+  const users = await all("users", "id,name", ["id"]);
+  const userName = new Map(users.map((u) => [u.id, u.name]));
+  const salesOf = new Map(customers.map((c) => [c.id, userName.get(c.assigned_to) ?? null]));
   return {
     ads: ads.map((a) => ({ id: a.id, name: a.name, campaign: a.mkt_campaigns?.name ?? "—" })),
-    spend, leads: [...leads, ...requestLeads(requests)],
+    spend, leads: [...leads.map((l) => ({ ...l, sales: salesOf.get(l.customer_id), area: l.compound })), ...requestLeads(requests)],
     contracted: customers.filter((c) => c.status === "تم التعاقد").map((c) => c.id),
     projects: projects.map((p) => ({ id: p.id, customer_id: p.customer_id, value: Number(pickEstimateHeader<any>(p.estimate_headers)?.grand_total || p.contract_value || 0) })),
     payments: payments.filter((t) => t.type === "inflow"),

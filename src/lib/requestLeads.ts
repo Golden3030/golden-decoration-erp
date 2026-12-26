@@ -1,4 +1,4 @@
-export interface AdRequest { id: string | number; ad_id: string | null; phone: string | null; status: string | null }
+export interface AdRequest { id: string | number; ad_id: string | null; phone: string | null; status: string | null; created_at?: string | null; region?: string | null }
 
 export const isConverted = (status: string | null) => String(status ?? "").includes("تم تحويل") || status === "تم التحويل لعميل";
 
@@ -11,7 +11,7 @@ export function requestLeads(requests: AdRequest[]) {
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
-  }).map((r) => ({ ad_id: r.ad_id, customer_id: `request:${r.id}`, visit_done_at: null }));
+  }).map((r) => ({ ad_id: r.ad_id, customer_id: `request:${r.id}`, visit_done_at: null, lead_at: r.created_at ?? null, area: r.region ?? null }));
 }
 
 // رابط الإعلان: ?ad=<id> ، وأي قيمة مش معرّف صحيح بتتجاهل

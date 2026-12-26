@@ -3,6 +3,8 @@
 import React, { useState, useRef } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabaseClient";
+import { adOfRow, cleanMobile, isAdHeader } from "@/lib/leadImport";
+import { linkLeads } from "@/lib/linkLeads";
 import { Loader2, Sparkles, Check, RefreshCw, FolderCheck } from "lucide-react";
 
 interface ImportLeadsModalProps {
@@ -74,6 +76,7 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
         
         sheetHeaders.forEach((h: string) => {
           const lower = h.toLowerCase();
+          if (isAdHeader(h)) return; // أعمدة الإعلان مش اسم العميل
           if (lower.includes("اسم") || lower.includes("name") || lower.includes("العميل")) {
             autoMapping.name = h;
           } else if (
@@ -147,7 +150,7 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
         return mobile;
       });
 
-      const excelMobiles = Array.from(new Set(rawMobiles));
+      const excelMobiles = Array.from(new Set(rawMobiles.map(cleanMobile)));
 
       const { data: existingCustomers, error: fetchError } = await supabase
         .from("customers")
@@ -159,6 +162,7 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
       const existingMobileSet = new Set((existingCustomers || []).map(c => String(c.mobile || "").trim()));
 
       const finalToInsert: any[] = [];
+      const adByMobile = new Map<string, { campaign: string; ad: string }>();
       let duplicateCount = 0;
 
       validRows.forEach((row, idx) => {
@@ -169,6 +173,7 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
           mobile = "0" + mobile;
         }
 
+        mobile = cleanMobile(row[mapping.mobile]);
         const name = String(row[mapping.name] || "").trim();
         const email = mapping.email ? String(row[mapping.email] || "").trim() : "";
         const address = mapping.address ? String(row[mapping.address] || "").trim() : "";
@@ -178,6 +183,9 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
         } else {
           existingMobileSet.add(mobile);
           
+          const ad = adOfRow(row);
+          if (ad) adByMobile.set(mobile, ad);
+
           let assignedTo = null;
           if (agentsCount > 0) {
             assignedTo = salesAgents[idx % agentsCount].id;
@@ -199,11 +207,23 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
       });
 
       if (finalToInsert.length > 0) {
-        const { error: insertError } = await supabase
+        const { data: inserted, error: insertError } = await supabase
           .from("customers")
-          .insert(finalToInsert);
+          .insert(finalToInsert)
+          .select("id,mobile");
 
         if (insertError) throw insertError;
+
+        const linked = (inserted || []).flatMap((c) => {
+          const ad = adByMobile.get(String(c.mobile));
+          return ad ? [{ customer_id: c.id, ...ad }] : [];
+        });
+        try {
+          const n = await linkLeads(linked);
+          if (n) alert(`تم ربط ${n} عميل بإعلاناتهم.`);
+        } catch (e: any) {
+          alert("العملاء اتحفظوا، لكن ربطهم بالإعلانات فشل: " + e.message);
+        }
 
         await supabase.from("notifications").insert({
           title: "استيراد وتوزيع مبيعات تلقائي",
