@@ -16,3 +16,11 @@ assert.equal(parseSpendRows([{ "Campaign name": "a", "Ad name": "b", Day: "2026-
 assert.equal(responseMinutes("2026-12-01T10:00:00Z", "2026-12-01T10:45:00Z"), 45);
 assert.equal(responseMinutes("2026-12-01T10:00:00Z", "2026-12-01T09:00:00Z"), null);
 console.log("OK");
+
+import { groupDigits } from "../src/lib/marketing";
+assert.equal(groupDigits("10000"), "10,000");
+assert.equal(groupDigits("1250.5"), "1,250.5");
+assert.equal(groupDigits("١٢٣٤٥٦٧"), "1,234,567");
+assert.equal(groupDigits("12."), "12.");
+assert.equal(groupDigits(""), "");
+console.log("OK digits");

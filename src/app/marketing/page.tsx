@@ -7,6 +7,7 @@ import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
+import { DateField, NumberField } from "@/components/marketing/Fields";
 import { parseSpendRows, responseMinutes, type SpendRow } from "@/lib/marketing";
 
 type Ad = { id: string; name: string; mkt_campaigns: { name: string } | null };
@@ -69,6 +70,7 @@ export default function MarketingPage() {
   const addManual = () => run(async () => {
     const { rows, errors } = parseSpendRows([{ "Campaign name": manual.campaign, "Ad name": manual.ad, Day: manual.day, "Amount spent (EGP)": manual.spend }]);
     if (errors.length || !rows.length || !manual.spend) return "اكتب الحملة والإعلان واليوم والمبلغ.";
+    if (rows[0].day > new Date().toLocaleDateString("en-CA")) return "تاريخ الصرف في المستقبل، راجع اليوم والسنة.";
     const ad = ads.find((a) => a.name === rows[0].ad && a.mkt_campaigns?.name === rows[0].campaign);
     if (ad) {
       // ماتمسحش الظهور والنقرات المستوردة لنفس اليوم
@@ -129,9 +131,11 @@ export default function MarketingPage() {
             <input type="file" accept=".csv,.xlsx" disabled={busy} className={`${box} py-2`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
           </label>
           <p className="text-xs text-[#D4AF37] pt-2 md:col-span-2">إدخال يدوي</p>
-          {([["campaign", "اسم الحملة", "text"], ["ad", "اسم الإعلان", "text"], ["day", "اليوم", "date"], ["spend", "المبلغ بالجنيه", "number"]] as const).map(([k, label, type]) => (
-            <input key={k} type={type} aria-label={label} placeholder={label} className={box} value={manual[k]} onChange={(e) => setManual({ ...manual, [k]: e.target.value })} />
+          {([["campaign", "اسم الحملة"], ["ad", "اسم الإعلان"]] as const).map(([k, label]) => (
+            <input key={k} aria-label={label} placeholder={label} className={box} value={manual[k]} onChange={(e) => setManual({ ...manual, [k]: e.target.value })} />
           ))}
+          <DateField value={manual.day} onChange={(day) => setManual((m) => ({ ...m, day }))} />
+          <NumberField label="المبلغ بالجنيه" value={manual.spend} onChange={(v) => setManual((m) => ({ ...m, spend: v }))} />
           <button className={btn} disabled={busy} onClick={addManual}>حفظ الصرف</button>
         </div>
       ) : (
@@ -149,7 +153,9 @@ export default function MarketingPage() {
                 {ads.map((a) => <option key={a.id} value={a.id}>{a.mkt_campaigns?.name} ← {a.name}</option>)}
               </select>
               {([["compound", "الكمبوند أو المنطقة"], ["area_m2", "المساحة م²"], ["budget", "الميزانية بالجنيه"], ["finish_state", "حالة التشطيب (طوب أحمر، نصف تشطيب...)"]] as const).map(([k, label]) => (
-                <input key={k} aria-label={label} placeholder={label} type={k === "area_m2" || k === "budget" ? "number" : "text"} className={box} value={String(form[k])} onChange={(e) => set(k, e.target.value)} />
+                k === "area_m2" || k === "budget"
+                  ? <NumberField key={k} label={label} value={String(form[k])} onChange={(v) => set(k, v)} />
+                  : <input key={k} aria-label={label} placeholder={label} className={box} value={String(form[k])} onChange={(e) => set(k, e.target.value)} />
               ))}
               <div className="h-10 flex items-center gap-4">
               {([["unit_received", "استلم الوحدة"], ["qualified", "ليد مؤهل"]] as const).map(([k, label]) => (
@@ -157,9 +163,9 @@ export default function MarketingPage() {
               ))}
               </div>
               {dates.map(([k, label]) => (
-                <label key={k} className="block text-xs">{label}
-                  <input type="datetime-local" className={box} value={String(form[k])} onChange={(e) => set(k, e.target.value)} />
-                </label>
+                <div key={`${lead.id}-${k}`} className="text-xs">{label}
+                  <DateField withTime value={String(form[k])} onChange={(v) => set(k, v)} />
+                </div>
               ))}
               {mins !== null && <p className="text-xs md:col-span-2">وقت أول رد: {mins} دقيقة</p>}
               <button className={btn} disabled={busy} onClick={saveLead}>حفظ</button>

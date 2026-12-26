@@ -68,19 +68,19 @@ export default function CampaignStatus() {
         : !rows ? <p className="py-6 text-xs text-gray-400 animate-pulse">جاري حساب الحملات...</p>
         : !rows.length ? <p className="py-6 text-xs text-gray-400">مفيش حملات مسجلة لسه. سجّل الصرف من "بيانات الإعلانات".</p>
         : <>
-          <div className="my-4 flex flex-wrap gap-8">
+          <div className="my-4 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
             {[["الصرف", money(spend)], ["قيمة العقود", money(sum("revenue"))], ["المحصّل", money(sum("collected"))], ["ROAS", spend ? (sum("revenue") / spend).toFixed(1) : "—"]].map(([label, value]) => (
-              <div key={label}><div className="text-xs text-gray-400">{label}</div><div className="text-2xl font-black text-white">{value}</div></div>
+              <div key={label}><div className="text-xs text-gray-400">{label}</div><div className="text-3xl font-black text-[#D4AF37]" dir="ltr">{value}</div></div>
             ))}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px]">
-              <thead><tr>{["الحملة", "الصرف", "ليدز", "معاينات", "تعاقدات", "ROAS", "الحالة"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+              <thead><tr>{["الحملة", "الصرف", "ليدز", "معاينات", "تعاقدات", "ROAS", "الحالة"].map((h) => <th key={h} className="!text-center">{h}</th>)}</tr></thead>
               <tbody>
                 {rows.map((r) => {
                   const [label, style, Icon] = badge[r.state];
                   return (
-                    <tr key={r.name}>
+                    <tr key={r.name} className="[&>td]:!text-center [&>td:not(:first-child)]:!text-[#D4AF37]">
                       <td>{r.name}</td><td>{money(r.spend)}</td><td>{r.leads}</td><td>{r.visits}</td><td>{r.contracts}</td><td>{r.roas === null ? "—" : r.roas.toFixed(1)}</td>
                       <td><span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-bold ${style}`}><Icon size={11} className={r.state === "win" ? "animate-pulse" : ""} />{label}</span></td>
                     </tr>

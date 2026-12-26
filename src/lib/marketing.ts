@@ -37,3 +37,10 @@ export function responseMinutes(leadAt: string, firstAt: string): number | null 
   const m = (Date.parse(firstAt) - Date.parse(leadAt)) / 60000;
   return Number.isFinite(m) && m >= 0 ? Math.round(m) : null;
 }
+
+// فاصل الآلاف أثناء الكتابة: بيرجّع النص المعروض، وبيسيب العلامة العشرية زي ما هي
+export function groupDigits(value: string): string {
+  const clean = value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^\d.]/g, "");
+  const [int, ...rest] = clean.split(".");
+  return int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (rest.length ? "." + rest.join("").slice(0, 2) : "");
+}
