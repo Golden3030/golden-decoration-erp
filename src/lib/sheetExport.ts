@@ -20,6 +20,7 @@ export interface SheetData {
   planW: number;
   planH: number;
   approved: boolean;
+  noNorth?: boolean;
 }
 
 const INK = "#111";
@@ -114,7 +115,7 @@ export function buildSheetSvg(d: SheetData): string {
     for (let i = 0; i < meters; i++) out += rect(bx + i * mm, by, mm, 1.8, i % 2 ? "#fff" : INK);
     for (let i = 0; i <= meters; i++) out += text(bx + i * mm, by - 1, i === meters ? `${i} m` : i, 2.6);
   }
-  out += `<circle cx="277" cy="252" r="6" fill="none" stroke="${INK}" stroke-width="0.3"/><path d="M277 246.5 L280 256 L277 254 L274 256 Z" fill="${INK}"/>` + text(277, 244.5, "N", 3.2, 'font-weight="bold"');
+  if (!d.noNorth) out += `<circle cx="277" cy="252" r="6" fill="none" stroke="${INK}" stroke-width="0.3"/><path d="M277 246.5 L280 256 L277 254 L274 256 Z" fill="${INK}"/>` + text(277, 244.5, "N", 3.2, 'font-weight="bold"');
 
   // الخرطوشة
   const ty = 264, th = 26;

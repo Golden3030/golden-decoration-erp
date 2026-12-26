@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { BOX_SIZES, ELEC, ELEC_GROUPS, circuitWarnings, glyph, type Circuit } from "@/lib/electrical";
+import { BOX_SIZES, ELEC, ELEC_GROUPS, circuitWarnings, glyph, type Circuit } from "@/lib/sheetElectrical";
 import type { CadElement } from "@/lib/cadTypes";
 import { active, button, field, title } from "./panelStyles";
 
-export interface ElecForm { kind: string; circuit: string; height: string; box: string; length: string }
+export interface ElecForm { kind: string; circuit: string; height: string; box: string; length: string; name: string }
 
 interface Props {
   items: CadElement[];
@@ -34,7 +34,7 @@ export default function ElectricalPanel(p: Props) {
   const set = (change: Partial<ElecForm>) => p.setForm({ ...p.form, ...change });
   const pick = (kind: string) => {
     const next = ELEC[kind];
-    set({ kind, circuit: next.circuit, height: next.height || "", box: next.box || "بدون", length: "" });
+    set({ kind, circuit: next.circuit, height: next.height || "", box: next.box || "بدون", length: "", name: "" });
     p.setTool(p.hasScale ? "elec" : null);
   };
   const edit = (i: number, change: Partial<Circuit>) => p.setCircuits(p.circuits.map((c, n) => (n === i ? { ...c, ...change } : c)));
@@ -42,7 +42,7 @@ export default function ElectricalPanel(p: Props) {
 
   return (
     <div className="bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-3">
-      <h3 className="text-xs font-bold text-[#D4AF37]">الكهرباء والإنارة (الإصدار 14)</h3>
+      <h3 className="text-xs font-bold text-[#D4AF37]">الكهرباء والإنارة (الإصدار 15)</h3>
       {!p.baseApproved && <p className="text-[11px] text-amber-300">اعتمد لوحتي الفرش والتجهيزات أولاً حتى تظهرا تحت الكهرباء.</p>}
       <button type="button" className={`${p.tool === "scale" ? active : button} w-full`} onClick={() => p.setTool(p.tool === "scale" ? null : "scale")}>
         {p.hasScale ? "إعادة ضبط المقياس ✓" : "اضبط المقياس (ركنين لغرفة)"}
@@ -63,6 +63,7 @@ export default function ElectricalPanel(p: Props) {
       </div>
 
       <h4 className={title}>ضع «{item.label}»</h4>
+      {p.form.kind === "el_custom" && <input className={field} placeholder="اسم العنصر" value={p.form.name} onChange={(e) => set({ name: e.target.value })} />}
       <div className="grid grid-cols-2 gap-2">
         {item.circuit && (
           <label className={label}>الدائرة
@@ -94,7 +95,7 @@ export default function ElectricalPanel(p: Props) {
           {p.items.length > 0 && <button type="button" className={`${button} w-full`} onClick={() => p.onDelete(p.items[p.items.length - 1].id)}>↶ تراجع عن آخر إضافة</button>}
           {p.items.map((el) => (
             <div key={el.id} onMouseEnter={() => p.onHover(el.id)} onMouseLeave={() => p.onHover(null)} className="flex items-center gap-1.5 bg-[#020B1C] rounded-lg px-2 py-1">
-              <span className="flex-1 text-[11px] text-[#D4AF37] truncate">{ELEC[el.kind]?.label} {el.room} {el.kind === "el_led" ? `(${el.size} م)` : ""}</span>
+              <span className="flex-1 text-[11px] text-[#D4AF37] truncate">{el.name || ELEC[el.kind]?.label} {el.room} {el.kind === "el_led" ? `(${el.size} م)` : ""}</span>
               {el.type === "symbol" && <button type="button" className={p.tool === `move:${el.id}` ? active : button} onClick={() => p.setTool(p.tool === `move:${el.id}` ? null : `move:${el.id}`)}>انقل</button>}
               <button type="button" title="حذف" className="text-red-400 text-sm px-1 cursor-pointer" onClick={() => p.onDelete(el.id)}>×</button>
             </div>

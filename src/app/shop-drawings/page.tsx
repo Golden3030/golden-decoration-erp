@@ -38,10 +38,12 @@ import FurniturePanel from "@/components/shop-drawings/FurniturePanel";
 import { FURNITURE_PRESETS, boxAt, centerOf, footprint, rotateElement } from "@/lib/furniture";
 import { EQUIPMENT, equipmentTables, furnitureTables, nextRef, type SheetTable } from "@/lib/sheetData";
 import AnnotationPanel from "@/components/shop-drawings/AnnotationPanel";
+import MepPanel, { type MepForm } from "@/components/shop-drawings/MepPanel";
+import { MEP, SHEET_NUMBERS, mepTables, nextTag } from "@/lib/sheetMep";
 import PlumbingPanel, { type PlumbForm } from "@/components/shop-drawings/PlumbingPanel";
-import { DEFAULT_MATERIALS, PLUMB, plumbingTables } from "@/lib/plumbing";
+import { DEFAULT_MATERIALS, PLUMB, plumbingTables } from "@/lib/sheetPlumbing";
 import ElectricalPanel, { type ElecForm } from "@/components/shop-drawings/ElectricalPanel";
-import { DEFAULT_CIRCUITS, ELEC, electricalTables } from "@/lib/electrical";
+import { DEFAULT_CIRCUITS, ELEC, electricalTables } from "@/lib/sheetElectrical";
 import EquipmentPanel, { type EquipmentForm } from "@/components/shop-drawings/EquipmentPanel";
 import type { ShopDrawingsState, ShopDrawingStepState } from "@/lib/shopDrawingsTypes";
 
@@ -113,8 +115,11 @@ export default function ShopDrawingsHubPage() {
   const [customName, setCustomName] = useState("");
   const [circuits, setCircuits] = useState(DEFAULT_CIRCUITS);
   const [materials, setMaterials] = useState(DEFAULT_MATERIALS);
-  const [plumb, setPlumb] = useState<PlumbForm>({ kind: "pl_wc", install: "أرضي عادي", room: "", wd: '1/2"', height: "25", dd: '4" (110mm)', slope: "2%", to: "عمود الصرف" });
-  const [elec, setElec] = useState<ElecForm>({ kind: "el_spot", circuit: "C1", height: "", box: "بدون", length: "" });
+  const [mepForm, setMepForm] = useState<MepForm>({ kind: "", room: "", name: "", data: {} });
+  const [mepData, setMepData] = useState<Record<string, string>>({});
+  const [numbers, setNumbers] = useState<Record<string, string>>({});
+  const [plumb, setPlumb] = useState<PlumbForm>({ kind: "pl_wc", install: "أرضي عادي", room: "", wd: '1/2"', height: "25", dd: '4" (110mm)', slope: "2%", to: "عمود الصرف", size: "", name: "" });
+  const [elec, setElec] = useState<ElecForm>({ kind: "el_spot", circuit: "C1", height: "", box: "بدون", length: "", name: "" });
   const [equipment, setEquipment] = useState<EquipmentForm>({
     key: "ac", name: "", room: "", spec: EQUIPMENT.ac.spec, height: "2.80",
     w: String(EQUIPMENT.ac.w), d: String(EQUIPMENT.ac.d), length: ""
@@ -195,6 +200,8 @@ export default function ShopDrawingsHubPage() {
     setThickness(10);
     setCircuits(DEFAULT_CIRCUITS);
     setMaterials(DEFAULT_MATERIALS);
+    setMepData({});
+    setNumbers({});
     setTool(null);
     loadSaved(p.id);
     setState((prev) => ({
@@ -238,6 +245,8 @@ export default function ShopDrawingsHubPage() {
       setThickness(saved.thickness || 10);
       setCircuits(saved.circuits || DEFAULT_CIRCUITS);
       setMaterials(saved.materials || DEFAULT_MATERIALS);
+      setMepData(saved.mepData || {});
+      setNumbers(saved.numbers || {});
       setNotesByStep(saved.notesByStep || {});
       setState((prev) => ({
         ...prev,
@@ -268,7 +277,7 @@ export default function ShopDrawingsHubPage() {
         body: JSON.stringify({
           projectId: selectedProjectId,
           data: {
-            items, metersPerWidth, wallHeight, thickness, notesByStep, steps, circuits, materials,
+            items, metersPerWidth, wallHeight, thickness, notesByStep, steps, circuits, materials, mepData, numbers,
             currentStepIndex: state.currentStepIndex,
             project: { ...project, floorPlanImage: plan }
           }
@@ -498,11 +507,11 @@ export default function ShopDrawingsHubPage() {
   // الأساس المعتمد: تعديلات GD-ARC-00 ثم فرش GD-FUR-01 تظهر تحت اللوحات التالية
   const underlayFor = (code: string) => {
     const index = SHOP_DRAWING_STEPS_ORDER.indexOf(code);
-    return ["GD-ARC-00", "GD-FUR-01", "GD-EQP-01"].flatMap((baseCode) => {
+    return ["GD-ARC-00", "GD-FUR-01", "GD-EQP-01", ...(code === "GD-GYP-01" ? ["GD-ELC-01"] : [])].flatMap((baseCode) => {
       const base = state.steps[baseCode];
       if (SHOP_DRAWING_STEPS_ORDER.indexOf(baseCode) >= index || base?.status !== "approved") return [];
       return (base.elements || []).filter((e) =>
-        baseCode === "GD-ARC-00" ? e.type === "wall" || e.type === "opening" : baseCode === "GD-FUR-01" || e.type === "furniture"
+        baseCode === "GD-ARC-00" ? e.type === "wall" || e.type === "opening" : baseCode === "GD-FUR-01" || (baseCode === "GD-ELC-01" ? ELEC[e.kind]?.group === "light" : e.type === "furniture" && !(code === "GD-HVC-01" && e.kind === "ac_unit"))
       );
     });
   };
@@ -618,13 +627,19 @@ export default function ShopDrawingsHubPage() {
   const isPlumbing = currentStepCode === "GD-PLM-01";
   const piping = state.steps["GD-PLM-01"]?.elements || [];
   const plumbNotes = notesByStep["GD-PLM-01"] ?? "اختبار ضغط لخطوط التغذية قبل التبليط.\nميل مواسير الصرف لا يقل عن 1.5%.\nنقاط الغسالة وغسالة الأطباق بمحبس وسيفون مستقل.\nمطابقة ارتفاعات التأسيس مع موديلات الأجهزة المختارة.";
-  const isManual = isFurniture || isEquipment || isElectrical || isPlumbing || currentStepCode === "GD-ARC-00";
+  const isMep = currentStepCode in MEP;
+  const mepItems = state.steps[currentStepCode]?.elements || [];
+  const mepItem = isMep ? MEP[currentStepCode][mepForm.kind] : undefined;
+  const mepNotes = notesByStep[currentStepCode] ?? (currentStepCode === "GD-HVC-01"
+    ? "التركيب طبقاً لتعليمات الشركة المصنعة.\nاختبار ضغط لمواسير النحاس قبل العزل [REV].\nميل مستمر لصرف التكثيف لا يقل عن 1%."
+    : "كل المناسيب منسوبة لمنسوب الأرضية النهائي (AFF).\nجبس مقاوم للرطوبة في المطبخ والحمام.\nالتنسيق مع لوحتي الكهرباء والتكييف قبل التنفيذ.");
+  const isManual = isMep || isFurniture || isEquipment || isElectrical || isPlumbing || currentStepCode === "GD-ARC-00";
   const wiring = state.steps["GD-ELC-01"]?.elements || [];
   const elecNotes = notesByStep["GD-ELC-01"] ?? "كل الإنارة 4000K.\nالمفاتيح على ارتفاع 120 سم والبرايز 30 سم ما لم يذكر غير ذلك.\nدوائر الحمام والخارجية على قاطع تسريب أرضي 30mA.";
   const furSheet = state.steps["GD-FUR-01"]?.elements || [];
   const pieces = furSheet.filter((e) => e.type === "furniture");
   const devices = state.steps["GD-EQP-01"]?.elements || [];
-  const sheetElements = isPlumbing ? piping : isElectrical ? wiring : isEquipment ? devices : furSheet;
+  const sheetElements = isMep ? mepItems : isPlumbing ? piping : isElectrical ? wiring : isEquipment ? devices : furSheet;
   const movingPiece = tool?.startsWith("move:") ? sheetElements.find((e) => `move:${e.id}` === tool) : undefined;
   const width = Number(dims.w.replace(",", "."));
   const depth = Number(dims.d.replace(",", "."));
@@ -659,6 +674,13 @@ export default function ShopDrawingsHubPage() {
       const [a, b] = movingPiece.points;
       return { type: movingPiece.type as DrawTool["type"], kind: movingPiece.kind, rotation: movingPiece.rotation, box: { w: b.x - a.x, h: b.y - a.y } };
     }
+    if (tool === "mep" && mepItem) {
+      const kind = mepForm.kind;
+      if (mepItem.shape === "run") return { type: "run", kind, chain: mepItem.chain };
+      if (mepItem.shape === "zone") return { type: "zone", kind };
+      if (mepItem.shape === "box") return { type: "furniture", kind, box: footprint(mepItem.w!, mepItem.d!, 0, metersPerWidth, planSize) };
+      return { type: "symbol", kind, box: { w: 0, h: 0 } };
+    }
     if (tool === "plumb" && isPlumbing) {
       return PLUMB[plumb.kind].group === "pipe"
         ? { type: "run", kind: plumb.kind, chain: true }
@@ -686,7 +708,7 @@ export default function ShopDrawingsHubPage() {
     const box = footprint(width, depth, rotation, metersPerWidth, planSize);
     return { type: "furniture", kind: FURNITURE_PRESETS[preset]?.kind || "generic", rotation, box };
   };
-  const drawTool: DrawTool | null = isFurniture || isEquipment || isElectrical || isPlumbing
+  const drawTool: DrawTool | null = isFurniture || isEquipment || isElectrical || isPlumbing || isMep
     ? manualTool()
     : currentStepCode === "GD-ARC-00" && tool === "scale"
     ? { type: "zone", kind: "ceiling_recessed" }
@@ -769,7 +791,7 @@ export default function ShopDrawingsHubPage() {
       setTool(null);
       return;
     }
-    if (isFurniture || isEquipment || isElectrical || isPlumbing) {
+    if (isFurniture || isEquipment || isElectrical || isPlumbing || isMep) {
       const id = `${currentStepCode}-${Date.now()}`;
       const code = currentStepCode;
       if (movingPiece) {
@@ -800,6 +822,20 @@ export default function ShopDrawingsHubPage() {
           const tag = same?.tag || `${door ? "D" : "W"}${new Set(list.filter((e) => e.kind === kind).map((e) => e.tag)).size + 1}`;
           return [...list, { id, type: "label", kind, points: [points[0]], tag, size: noteForm.size }];
         });
+      } else if (tool === "mep" && mepItem && planSize) {
+        const { shape } = mepItem;
+        if ((shape === "run" || shape === "zone") && (isClick || !metersPerPx)) return;
+        const dx = (Math.abs(points[1].x - points[0].x) / 1000) * planSize.w * (metersPerPx || 0);
+        const dy = (Math.abs(points[1].y - points[0].y) / 1000) * planSize.h * (metersPerPx || 0);
+        const size = shape === "zone" ? (dx * dy).toFixed(2) : shape === "run" ? (pixelLength(points) * metersPerPx!).toFixed(2) : undefined;
+        setSheet(code, (list) => [...list, {
+          id, kind: mepForm.kind, size, rotation: 0, room: mepForm.room, data: { ...mepForm.data },
+          type: shape === "box" ? "furniture" : shape === "point" ? "symbol" : shape,
+          points: shape === "point" ? [points[0], points[0]] : points,
+          name: mepForm.kind.endsWith("custom") ? mepForm.name || "عنصر" : undefined,
+          tag: shape === "run" && mepItem.chain && mepForm.kind !== "gy_cove" ? undefined : nextTag(list, mepItem.code)
+        }]);
+        if (shape === "zone") setTool(null);
       } else if (tool === "plumb") {
         const item = PLUMB[plumb.kind];
         const data = { wd: plumb.wd, dd: plumb.dd, slope: plumb.slope, to: plumb.to };
@@ -810,7 +846,7 @@ export default function ShopDrawingsHubPage() {
         } else {
           setSheet(code, (list) => [...list, {
             id, type: "symbol", kind: plumb.kind, points: [points[0], points[0]], data,
-            tag: nextRef(list, `${item.code}-`), room: plumb.room, spec: item.install ? plumb.install : undefined,
+            tag: nextRef(list, `${item.code}-`), size: item.size ? plumb.size : undefined, name: plumb.kind === "pl_custom" ? plumb.name || "عنصر" : undefined, room: plumb.room, spec: item.install ? plumb.install : undefined,
             height: item.height ? plumb.height : undefined
           }]);
         }
@@ -826,7 +862,7 @@ export default function ShopDrawingsHubPage() {
           // room = رقم الدائرة، spec = مقاس علبة الماجيك. الأداة تظل مفعلة للنقاط التالية
           setSheet(code, (list) => [...list, {
             id, type: "symbol", kind: elec.kind, points: [points[0], points[0]], rotation,
-            room: circuit, height: item.height ? elec.height : undefined, spec: item.box ? elec.box : undefined
+            room: circuit, name: elec.kind === "el_custom" ? elec.name || "عنصر" : undefined, height: item.height ? elec.height : undefined, spec: item.box ? elec.box : undefined
           }]);
         }
       } else if (tool === "eq" && metersPerPx && planSize) {
@@ -886,7 +922,11 @@ export default function ShopDrawingsHubPage() {
     if (isFurniture) return furnitureTables(furSheet);
     if (isEquipment) return equipmentTables(devices, pieces);
     if (isElectrical) return electricalTables(wiring, circuits);
-    if (isPlumbing) return plumbingTables(piping, materials);
+    if (isPlumbing) {
+      const scale = metersPerPx && planSize ? { x: (planSize.w / 1000) * metersPerPx, y: (planSize.h / 1000) * metersPerPx } : undefined;
+      return plumbingTables(piping, materials, scale);
+    }
+    if (isMep) return mepTables(currentStepCode, mepItems, mepData);
     if (currentStepCode !== "GD-ARC-00") return currentStepState.tables || [];
     const height = Number(wallHeight.replace(",", "."));
     const rows = items.map((item) => {
@@ -905,6 +945,11 @@ export default function ShopDrawingsHubPage() {
   };
 
   const deleteRow = (tableIndex: number, rowIndex: number) => {
+    if (isMep) {
+      const ids = (sheetTables() as SheetTable[])[tableIndex]?.ids?.[rowIndex] || [];
+      if (ids.length) setSheet(currentStepCode, (list) => list.filter((e) => !ids.includes(e.id)));
+      return;
+    }
     if (isPlumbing) {
       const ids = (sheetTables() as SheetTable[])[tableIndex]?.ids?.[rowIndex] || [];
       if (ids.length) setSheet("GD-PLM-01", (list) => list.filter((e) => !ids.includes(e.id)));
@@ -1218,6 +1263,15 @@ export default function ShopDrawingsHubPage() {
             </div>
             )}
 
+            <label className="block text-[11px] text-[#D4AF37]">رقم اللوحة
+              <input
+                dir="ltr"
+                value={numbers[currentStepCode] ?? SHEET_NUMBERS[currentStepCode] ?? currentStepCode}
+                onChange={(e) => setNumbers((prev) => ({ ...prev, [currentStepCode]: e.target.value }))}
+                className="w-full bg-[#020B1C] border border-[#243556] rounded-lg p-2 text-xs text-[#D4AF37] outline-none"
+              />
+            </label>
+
             <div className="pt-2 flex flex-col gap-2">
               {!isManual && (
               <button
@@ -1267,6 +1321,38 @@ export default function ShopDrawingsHubPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-3 space-y-4 lg:max-h-[90vh] lg:overflow-y-auto">
+          {isMep && (
+            <MepPanel
+              code={currentStepCode}
+              items={mepItems}
+              form={mepForm}
+              setForm={setMepForm}
+              materials={mepData}
+              setMaterials={setMepData}
+              tool={tool}
+              setTool={setTool}
+              hasScale={metersPerWidth !== null}
+              notes={mepNotes}
+              setNotes={(value) => setNotesByStep((prev) => ({ ...prev, [currentStepCode]: value }))}
+              onRotate={(id) => planSize && setSheet(currentStepCode, (list) => list.map((e) => (e.id === id ? rotateElement(e, planSize) : e)))}
+              onImport={currentStepCode === "GD-HVC-01" ? () => setSheet("GD-HVC-01", (list) => {
+                const next = [...list];
+                for (const unit of devices.filter((e) => e.kind === "ac_unit")) {
+                  const id = `hvc-${unit.id}`;
+                  if (next.some((e) => e.id === id)) continue;
+                  next.push({ ...unit, id, kind: "ac_in", tag: nextTag(next, "AC"), data: { type: "Split High-Wall", capacity: unit.spec || "[REV]", model: "[REV]" } });
+                }
+                return next;
+              }) : undefined}
+              onDelete={(id) => {
+                setTool(null);
+                setHighlightId(null);
+                setSheet(currentStepCode, (list) => list.filter((e) => e.id !== id));
+              }}
+              onHover={setHighlightId}
+            />
+          )}
+
           {isPlumbing && (
             <PlumbingPanel
               items={piping}
@@ -1459,7 +1545,8 @@ export default function ShopDrawingsHubPage() {
             elements={(currentStepState.elements || []).map((e) => (e.type === "wall" ? { ...e, thickness } : e))}
             underlay={underlay.map((e) => (e.type === "wall" ? { ...e, thickness } : e))}
             metersPerWidth={metersPerWidth}
-            exportNotes={isPlumbing ? plumbNotes.split("\n").filter((l) => l.trim()) : isElectrical ? elecNotes.split("\n").filter((l) => l.trim()) : isEquipment ? (notesByStep["GD-EQP-01"] || "").split("\n").filter((l) => l.trim()) : []}
+            sheetNumber={numbers[currentStepCode]}
+            exportNotes={isMep ? mepNotes.split("\n").filter((l) => l.trim()) : isPlumbing ? plumbNotes.split("\n").filter((l) => l.trim()) : isElectrical ? elecNotes.split("\n").filter((l) => l.trim()) : isEquipment ? (notesByStep["GD-EQP-01"] || "").split("\n").filter((l) => l.trim()) : []}
             highlightId={highlightId}
             approved={currentStepState.status === "approved"}
           />

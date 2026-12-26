@@ -14,6 +14,8 @@ import PerformanceIndicators from "@/components/dashboard/PerformanceIndicators"
 
 import RecentActivities from "@/components/dashboard/RecentActivities";
 import UpcomingProjects from "@/components/dashboard/UpcomingProjects";
+import AppointmentsCalendar from "@/components/dashboard/AppointmentsCalendar";
+import CampaignStatus from "@/components/dashboard/CampaignStatus";
 
 import { supabase } from "@/lib/supabaseClient";
 import { 
@@ -35,153 +37,6 @@ interface DashboardStatsState {
   revenue: number;
   costs: number;
 }
-
-// 📅 مكون التقويم التفاعلي المطور لدعم المواعيد المتعددة والمزامنة الحية - ديناميكي بالكامل لأي شهر وسنة
-const ARABIC_MONTH_NAMES = [
-  "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
-  "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
-];
-
-const MiniCalendar = () => {
-  // ✅ إصلاح: كان الشهر/السنة/اليوم الحالي كلهم ثابتين يدوياً على يوليو 2026
-  // فكان التقويم هيتعطل تماماً (صفر مواعيد، تاريخ غلط) بمجرد ما يعدي الشهر ده
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth(); // 0-11
-  const todayDate = now.getDate();
-
-  const [selectedDay, setSelectedDay] = useState<number>(todayDate);
-  const [events, setEvents] = useState<Record<number, string[]>>({}); 
-  const [loadingEvents, setLoadingEvents] = useState(true);
-
-  // جلب المواعيد النشطة للشهر الحالي حيوياً من قاعدة البيانات
-  useEffect(() => {
-    async function fetchLiveCalendarEvents() {
-      try {
-        setLoadingEvents(true);
-
-        const monthStart = new Date(currentYear, currentMonth, 1, 0, 0, 0);
-        const monthEnd = new Date(currentYear, currentMonth + 1, 0, 23, 59, 59, 999);
-
-        const { data, error } = await supabase
-          .from("appointments")
-          .select("title, start_time")
-          .eq("status", "scheduled")
-          .gte("start_time", monthStart.toISOString())
-          .lte("start_time", monthEnd.toISOString());
-
-        if (error) throw error;
-
-        const mappedEvents: Record<number, string[]> = {};
-        (data || []).forEach((app: any) => {
-          const dateObj = new Date(app.start_time);
-          const day = dateObj.getDate(); // استخراج رقم اليوم الفعلي
-          
-          if (!mappedEvents[day]) {
-            mappedEvents[day] = [];
-          }
-          mappedEvents[day].push(app.title);
-        });
-
-        setEvents(mappedEvents);
-      } catch (err) {
-        console.error("Error loading live calendar events:", err);
-      } finally {
-        setLoadingEvents(false);
-      }
-    }
-
-    fetchLiveCalendarEvents();
-  }, [currentYear, currentMonth]);
-
-  // ✅ حساب عدد أيام الشهر الحالي فعلياً (بدل الرقم الثابت 31)
-  const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-  // ✅ حساب يوم بداية الشهر الفعلي في الأسبوع (0 = أحد) بدل الأوفست الثابت
-  const startOffset = new Date(currentYear, currentMonth, 1).getDay();
-
-  const daysArray = [];
-  for (let i = 0; i < startOffset; i++) {
-    daysArray.push(null);
-  }
-  for (let i = 1; i <= daysInMonth; i++) {
-    daysArray.push(i);
-  }
-
-  return (
-    <div className="bg-[#07132a] border border-[#D4AF37] rounded-2xl p-5 space-y-4 shadow-xl text-right ai-chat-scroll">
-      {/* تحويل لون ترويسة العنوان للون البني البرونزي المعتمد `#A17A4C` */}
-      <h3 className="text-[#D4AF37] font-black text-xs md:text-sm border-b border-[#D4AF37] pb-2 select-none flex items-center justify-between">
-        <span>📅 جدول المواعيد والمعاينات</span>
-        <span className="text-[10px] bg-[#020B1C] px-2.5 py-1 rounded-md text-gray-400 font-mono font-bold">{ARABIC_MONTH_NAMES[currentMonth]} {currentYear}</span>
-      </h3>
-
-      {/* أسماء الأيام */}
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[#FCE7F3] select-none pb-1">
-        <span>أحد</span>
-        <span>إثن</span>
-        <span>ثلا</span>
-        <span>أرب</span>
-        <span>خميس</span>
-        <span>جمع</span>
-        <span>سبت</span>
-      </div>
-
-      {/* شبكة الأيام */}
-      <div className="grid grid-cols-7 gap-1.5 text-center">
-        {daysArray.map((day, idx) => {
-          if (day === null) {
-            return <div key={`empty-${idx}`} />;
-          }
-
-          const hasEvent = !!events[day] && events[day].length > 0;
-          const isSelected = selectedDay === day;
-          const isCurrentToday = todayDate === day;
-
-          return (
-            <button
-              key={`day-${day}`}
-              type="button"
-              onClick={() => setSelectedDay(day)}
-              className={`w-8 h-8 rounded-lg text-[10px] font-bold transition-all duration-200 cursor-pointer flex flex-col items-center justify-center relative ${
-                isSelected
-                  ? "border-2 border-[#D4AF37] text-white bg-[#020B1C]/30 shadow-[0_0_12px_rgba(212,175,55,0.15)]" 
-                  : isCurrentToday
-                  ? "bg-[#D4AF37] text-[#020B1C]" 
-                  : "bg-[#FCE7F3] text-bold hover:border-slate-600 border border-transparent"
-              }`}
-            >
-              <span>{day}</span>
-              {hasEvent && (
-                <span className={`w-1.5 h-1.5 rounded-full absolute bottom-1 ${isSelected ? "bg-[#D4AF37]" : "bg-[#D4AF37]"}`} />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="border-t border-[#D4AF37]/20 pt-3 text-right animate-fade-in space-y-2.5">
-        <p className="text-[#D4AF37] text-xs font-black select-none">
-          📍 تفاصيل يوم {selectedDay} {ARABIC_MONTH_NAMES[currentMonth]}:
-        </p>
-        
-        {loadingEvents ? (
-          <span className="text-gray-500 animate-pulse font-bold block text-center text-[10px]">جاري استرجاع المواعيد من قاعدة البيانات...</span>
-        ) : events[selectedDay] && events[selectedDay].length > 0 ? (
-          <div className="space-y-2">
-            {events[selectedDay].map((eventTitle, index) => (
-              <div key={index} className="flex items-start gap-2 text-white text-xs font-black leading-relaxed">
-                <span className="text-[#D4AF37] select-none text-[9px] mt-0.5">◀</span>
-                <span className="flex-1">{eventTitle}</span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-slate-400 text-[10px] font-bold leading-relaxed">لا توجد مواعيد أو معاينات مجدولة لهذا اليوم بالسيستم.</p>
-        )}
-      </div>
-    </div>
-  );
-};
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -361,6 +216,8 @@ export default function DashboardPage() {
             )}
           </div>
 
+          {["admin", "owner", "manager", "sales_manager"].includes(userRole) && <CampaignStatus />}
+
           {/* 2. أداء الأعمال ومركز الإشعارات */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
             {isFinancialStaff && <div className="h-105 [&>div]:overflow-y-auto [&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B] xl:col-span-2"><PerformanceChart /></div>}
@@ -374,7 +231,7 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
             {isEngineeringStaff && <div className="h-105 [&>div]:overflow-y-auto [&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B]"><Tasks /></div>}
             {isFinancialStaff && <div className="h-105 [&>div]:overflow-y-auto [&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B]"><PerformanceIndicators /></div>}
-            <MiniCalendar />
+            <AppointmentsCalendar />
             <div className="h-105 [&>div]:overflow-y-auto [&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B]"><UpcomingProjects /></div>
             <div className="h-105 [&>div]:overflow-y-auto [&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B]"><RecentActivities /></div>
           </div>

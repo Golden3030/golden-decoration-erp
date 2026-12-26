@@ -1,0 +1,126 @@
+// لوحتا التكييف والجبس بورد: العناصر والرموز والجداول. البيانات غير المعتمدة تبقى [REV]
+import type { CadElement } from "@/lib/cadTypes";
+import type { SheetTable } from "@/lib/sheetData";
+
+export type MepShape = "box" | "point" | "run" | "zone";
+export interface MepItem { label: string; shape: MepShape; code: string; color: string; dash?: boolean; fill?: string; w?: number; d?: number; chain?: boolean; fields: [string, string, string][] }
+
+const REV = "[REV]";
+export const MEP: Record<string, Record<string, MepItem>> = {
+  "GD-HVC-01": {
+    ac_in: { label: "وحدة داخلية", shape: "box", code: "AC", color: "#374151", w: 0.9, d: 0.25, fields: [["type", "النوع", "Split High-Wall"], ["capacity", "القدرة", REV], ["model", "الموديل", REV]] },
+    ac_out: { label: "وحدة خارجية", shape: "box", code: "CU", color: "#374151", w: 0.8, d: 0.35, fields: [["capacity", "القدرة", REV], ["mount", "طريقة التثبيت", "كوابيل + قواعد مطاطية"], ["clearance", "خلوص الصيانة", REV]] },
+    ac_gas: { label: "مسار فريون", shape: "run", code: "R", color: "#7c3aed", chain: true, fields: [["unit", "الوحدة", "AC-01"], ["gas", "قطر السحب", REV], ["liquid", "قطر السائل", REV], ["insulation", "العزل", "Armaflex " + REV], ["rise", "صعود/نزول رأسي (م)", "0"]] },
+    ac_drain: { label: "صرف تكثيف", shape: "run", code: "D", color: "#0891b2", dash: true, chain: true, fields: [["unit", "الوحدة", "AC-01"], ["dia", "القطر", '3/4"'], ["material", "الخامة", "UPVC"], ["slope", "الميل", "1%"], ["to", "نقطة الربط", REV], ["rise", "نزول رأسي (م)", "0"]] },
+    ac_sleeve: { label: "اختراق حائط", shape: "point", code: "WS", color: "#111827", fields: [["dia", "قطر الجلبة", REV], ["type", "النوع", "PVC Sleeve"], ["seal", "العزل", "فوم + سيليكون"]] },
+    ac_switch: { label: "مفتاح فصل DP", shape: "point", code: "DP", color: "#b45309", fields: [["circuit", "رقم الدائرة", REV]] },
+    ac_custom: { label: "عنصر آخر", shape: "point", code: "X", color: "#111827", fields: [["note", "ملاحظة", ""]] }
+  },
+  "GD-GYP-01": {
+    gy_std: { label: "جبس بورد عادي", shape: "zone", code: "C", color: "#6b7280", fill: "#9ca3af", fields: [["level", "المنسوب النهائي", REV], ["drop", "مقدار النزول", REV]] },
+    gy_mr: { label: "جبس مقاوم رطوبة MR", shape: "zone", code: "C", color: "#15803d", fill: "#22c55e", fields: [["level", "المنسوب النهائي", REV], ["drop", "مقدار النزول", REV]] },
+    gy_cove: { label: "بيت نور / كوف", shape: "run", code: "LC", color: "#ca8a04", dash: true, chain: true, fields: [["width", "العرض (مم)", REV], ["depth", "العمق (مم)", REV], ["light", "الإضاءة", "LED"]] },
+    gy_pocket: { label: "بيت ستارة", shape: "run", code: "CP", color: "#be185d", fields: [["width", "العرض (مم)", REV], ["depth", "العمق (مم)", REV], ["light", "المجرى", "مزدوج"]] },
+    gy_ap: { label: "فتحة صيانة", shape: "point", code: "AP", color: "#111827", fields: [["size", "المقاس (سم)", "40×40"], ["use", "الغرض", "لوحة DB"]] },
+    gy_section: { label: "خط قطاع", shape: "run", code: "S", color: "#dc2626", fields: [["use", "يوضح", "بيت النور / اختلاف المنسوب"]] },
+    gy_custom: { label: "عنصر آخر", shape: "point", code: "X", color: "#111827", fields: [["note", "ملاحظة", ""]] }
+  }
+};
+export const ALL_MEP: Record<string, MepItem> = { ...MEP["GD-HVC-01"], ...MEP["GD-GYP-01"] };
+
+export const GYP_MATERIALS: [string, string][] = [["board", "نوع وسمك اللوح"], ["frame", "الهيكل المعدني"], ["spacing", "المسافات بين القطاعات"], ["fixing", "نظام التعليق والتثبيت"]];
+
+export const SHEET_NUMBERS: Record<string, string> = {
+  "GD-ARC-00": "GD-ARC-00", "GD-FUR-01": "GD-FUR-01", "GD-EQP-01": "GD-EQP-01",
+  "GD-PLM-01": "GD-PLB-03", "GD-ELC-01": "GD-ELC-04", "GD-HVC-01": "GD-AC-05", "GD-GYP-01": "GD-CLG-06"
+};
+
+export const nextTag = (list: CadElement[], code: string) =>
+  `${code}-${String(Math.max(0, ...list.filter((e) => e.tag?.startsWith(`${code}-`)).map((e) => Number(e.tag!.slice(code.length + 1)))) + 1).padStart(2, "0")}`;
+
+const esc = (v: string) => v.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]!);
+
+// رسم العنصر كنص SVG (نقاطه بالبكسل، u وحدة الرسم)
+export function mepSvg(el: CadElement, pts: { x: number; y: number }[], u: number, patternId: string): string {
+  const item = ALL_MEP[el.kind];
+  const [a, b = a] = pts;
+  const c = item.color;
+  const word = (x: number, y: number, v: string, size = 9, color = "#111827") =>
+    `<text x="${x}" y="${y}" font-size="${size * u}" text-anchor="middle" dominant-baseline="central" fill="${color}" stroke="#fff" stroke-width="${2.5 * u}" paint-order="stroke">${esc(v)}</text>`;
+  const stroke = (w: number) => `stroke="${c}" stroke-width="${w * u}" ${item.dash ? `stroke-dasharray="${8 * u} ${5 * u}"` : ""}`;
+
+  if (item.shape === "zone") {
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+    const hatch = el.kind === "gy_std" ? `url(#${patternId})` : item.fill;
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${hatch}" fill-opacity="${el.kind === "gy_std" ? 0.6 : 0.18}" ${stroke(1.5)}/>` +
+      word(x + w / 2, y + h / 2 - 7 * u, el.tag || "", 11) + word(x + w / 2, y + h / 2 + 7 * u, `CH = ${el.data?.level || REV}`, 9);
+  }
+  if (item.shape === "run") {
+    let out = `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" ${stroke(el.kind === "gy_pocket" ? 6 : 2.5)}/>`;
+    if (el.kind === "gy_section") {
+      out += [a, b].map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${9 * u}" fill="#fff" stroke="${c}" stroke-width="${1.5 * u}"/>` + word(p.x, p.y, (el.tag || "S").replace("S-0", "").replace("S-", ""), 10, c)).join("");
+    } else if (el.tag) out += word((a.x + b.x) / 2, (a.y + b.y) / 2 - 9 * u, el.tag, 8, c);
+    return out;
+  }
+  if (item.shape === "box") {
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+    const inner = el.kind === "ac_out"
+      ? `<circle cx="${x + w / 2}" cy="${y + h / 2}" r="${Math.min(w, h) * 0.38}" fill="none" ${stroke(1.2)}/>`
+      : `<line x1="${x + w * 0.05}" y1="${y + h * 0.7}" x2="${x + w * 0.95}" y2="${y + h * 0.7}" ${stroke(1.2)}/>`;
+    let arrows = "";
+    if (el.kind === "ac_in") {
+      const turn = el.rotation || 0;
+      const depth = (turn % 180 ? w : h) / 2;
+      arrows = `<g transform="translate(${x + w / 2} ${y + h / 2}) rotate(${turn})">` +
+        [-18, 0, 18].map((dx) => `<path d="M${dx * u},${depth + 3 * u} l${dx * 0.4 * u},${20 * u} m${-4 * u},${-6 * u} l${4 * u},${6 * u} l${4 * u},${-6 * u}" fill="none" stroke="${c}" stroke-width="${1.2 * u}"/>`).join("") + "</g>";
+    }
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" ${stroke(1.5)}/>${inner}${arrows}` + word(x + w / 2, el.kind === "ac_in" && !el.rotation ? y - 9 * u : y + h + 9 * u, el.tag || "", 10);
+  }
+  return `<circle cx="${a.x}" cy="${a.y}" r="${9 * u}" fill="#fff" ${stroke(1.5)}/>` + word(a.x, a.y, item.code, 7, c) + word(a.x, a.y - 16 * u, el.name || el.tag || "", 9);
+}
+
+const num = (v?: string) => Number((v || "").replace(",", ".")) || 0;
+
+export function mepTables(code: string, elements: CadElement[], materials: Record<string, string>): SheetTable[] {
+  const of = (...kinds: string[]) => elements.filter((e) => kinds.includes(e.kind));
+  const rows = (title: string, headers: string[], widths: number[], list: CadElement[], row: (e: CadElement) => string[]): SheetTable => ({
+    title, headers, widths, rows: list.map(row), ids: list.map((e) => [e.id])
+  });
+  // قطع المسار بنفس البيانات تُجمع: الأفقي المقاس + الرأسي المكتوب مرة واحدة
+  const runs = (title: string, headers: string[], widths: number[], list: CadElement[], row: (e: CadElement) => string[]): SheetTable => {
+    const map = new Map<string, CadElement[]>();
+    for (const e of list) map.set(row(e).join("|"), [...(map.get(row(e).join("|")) || []), e]);
+    const all = Array.from(map.values());
+    return {
+      title, headers, widths, ids: all.map((g) => g.map((e) => e.id)),
+      rows: all.map((g) => [...row(g[0]), (g.reduce((s, e) => s + num(e.size), 0) + Math.max(0, ...g.map((e) => num(e.data?.rise)))).toFixed(2)])
+    };
+  };
+  const d = (e: CadElement, k: string) => e.data?.[k] || "-";
+  const custom = rows("عناصر إضافية", ["الرمز", "البند", "الفراغ", "ملاحظة"], [14, 34, 26, 26], of("ac_custom", "gy_custom", "ac_switch"),
+    (e) => [e.tag!, e.name || ALL_MEP[e.kind].label, e.room || "-", d(e, e.kind === "ac_switch" ? "circuit" : "note")]);
+
+  const tables = code === "GD-HVC-01"
+    ? [
+        rows("جدول وحدات التكييف", ["الرمز", "الفراغ", "النوع", "القدرة", "الموديل"], [13, 24, 29, 18, 16], of("ac_in", "ac_out"),
+          (e) => [e.tag!, e.room || "-", e.kind === "ac_out" ? "وحدة خارجية" : d(e, "type"), d(e, "capacity"), d(e, "model")]),
+        runs("جدول مواسير الفريون", ["الوحدة", "السحب", "السائل", "العزل", "الطول م.ط"], [15, 16, 16, 34, 19], of("ac_gas"),
+          (e) => [d(e, "unit"), d(e, "gas"), d(e, "liquid"), d(e, "insulation")]),
+        runs("جدول صرف التكثيف", ["الوحدة", "القطر", "الخامة", "الميل", "الربط", "الطول"], [15, 13, 16, 11, 30, 15], of("ac_drain"),
+          (e) => [d(e, "unit"), d(e, "dia"), d(e, "material"), d(e, "slope"), d(e, "to")]),
+        rows("جدول الوحدات الخارجية", ["الرمز", "الموقع", "التثبيت", "خلوص الصيانة"], [14, 24, 40, 22], of("ac_out"),
+          (e) => [e.tag!, e.room || "-", d(e, "mount"), d(e, "clearance")]),
+        rows("جدول الاختراقات", ["الرمز", "الموقع", "القطر", "النوع", "العزل"], [13, 25, 16, 22, 24], of("ac_sleeve"),
+          (e) => [e.tag!, e.room || "-", d(e, "dia"), d(e, "type"), d(e, "seal")])
+      ]
+    : [
+        rows("جدول الأسقف", ["الرمز", "الفراغ", "النوع", "المنسوب", "النزول", "م²"], [11, 24, 30, 13, 11, 11], of("gy_std", "gy_mr"),
+          (e) => [e.tag!, e.room || "-", ALL_MEP[e.kind].label, d(e, "level"), d(e, "drop"), e.size || "-"]),
+        rows("جدول بيت النور وبيت الستارة", ["الرمز", "الموقع", "العرض", "العمق", "الإضاءة", "م.ط"], [13, 29, 14, 14, 17, 13], of("gy_cove", "gy_pocket"),
+          (e) => [e.tag!, e.room || "-", d(e, "width"), d(e, "depth"), d(e, "light"), e.size || "-"]),
+        rows("فتحات الصيانة والقطاعات", ["الرمز", "الموقع", "المقاس", "الغرض"], [13, 27, 18, 42], of("gy_ap", "gy_section"),
+          (e) => [e.tag!, e.room || "-", e.data?.size || "-", d(e, "use")]),
+        { title: "جدول الخامات", headers: ["البند", "المواصفة"], widths: [38, 62], rows: GYP_MATERIALS.map(([k, label]) => [label, materials[k] || REV]), ids: GYP_MATERIALS.map(() => []) }
+      ];
+  return [...tables, custom].filter((t) => t.rows.length);
+}

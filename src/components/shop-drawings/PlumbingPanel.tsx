@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { PIPE_STYLE, PLUMB, plumbGlyph, type Materials, type PlumbGroup } from "@/lib/plumbing";
+import { PIPE_STYLE, PLUMB, plumbGlyph, type Materials, type PlumbGroup } from "@/lib/sheetPlumbing";
 import type { CadElement } from "@/lib/cadTypes";
 import { active, button, field, title } from "./panelStyles";
 
-export interface PlumbForm { kind: string; install: string; room: string; wd: string; height: string; dd: string; slope: string; to: string }
+export interface PlumbForm { kind: string; install: string; room: string; wd: string; height: string; dd: string; slope: string; to: string; size: string; name: string }
 
 interface Props {
   items: CadElement[];
@@ -34,7 +34,7 @@ export default function PlumbingPanel(p: Props) {
   const set = (change: Partial<PlumbForm>) => p.setForm({ ...p.form, ...change });
   const pick = (kind: string) => {
     const n = PLUMB[kind];
-    set({ kind, install: n.install?.[0] || "", wd: n.wd || "", height: n.height || "", dd: n.dd || "", slope: n.slope || "", to: n.to || "" });
+    set({ kind, install: n.install?.[0] || "", wd: n.wd || "", height: n.height || "", dd: n.dd || "", slope: n.slope || "", to: n.to || "", size: n.size || "", name: "" });
     p.setTool(p.hasScale ? "plumb" : null);
   };
   const input = (key: "wd" | "height" | "dd" | "slope" | "to", text: string) => (
@@ -43,7 +43,7 @@ export default function PlumbingPanel(p: Props) {
 
   return (
     <div className="bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-3">
-      <h3 className="text-xs font-bold text-[#D4AF37]">السباكة (الإصدار 14)</h3>
+      <h3 className="text-xs font-bold text-[#D4AF37]">السباكة (الإصدار 15)</h3>
       {!p.baseApproved && <p className="text-[11px] text-amber-300">اعتمد لوحة الفرش أولاً حتى تظهر تحت السباكة.</p>}
       <button type="button" className={`${p.tool === "scale" ? active : button} w-full`} onClick={() => p.setTool(p.tool === "scale" ? null : "scale")}>
         {p.hasScale ? "إعادة ضبط المقياس ✓" : "اضبط المقياس (ركنين لغرفة)"}
@@ -67,6 +67,8 @@ export default function PlumbingPanel(p: Props) {
           {item.install.map((v) => <button key={v} type="button" className={p.form.install === v ? active : button} onClick={() => set({ install: v })}>{v}</button>)}
         </div>
       )}
+      {p.form.kind === "pl_custom" && <input className={field} placeholder="اسم العنصر" value={p.form.name} onChange={(e) => set({ name: e.target.value })} />}
+      {item.size && <label className={label}>مقاس الصفاية (طول×عرض سم)<input className={field} dir="ltr" value={p.form.size} onChange={(e) => set({ size: e.target.value })} /></label>}
       {!pipe && (
         <>
           <input className={field} list="gd-plumb-rooms" placeholder="الموقع / الفراغ" value={p.form.room} onChange={(e) => set({ room: e.target.value })} />
@@ -87,6 +89,7 @@ export default function PlumbingPanel(p: Props) {
       <div className="grid grid-cols-2 gap-2">
         <label className={label}>خامة التغذية<input className={field} value={p.materials.supply} onChange={(e) => p.setMaterials({ ...p.materials, supply: e.target.value })} /></label>
         <label className={label}>خامة الصرف<input className={field} value={p.materials.drain} onChange={(e) => p.setMaterials({ ...p.materials, drain: e.target.value })} /></label>
+        <label className={label}>منسوب المسير (سم)<input className={field} inputMode="numeric" value={p.materials.level ?? "0"} onChange={(e) => p.setMaterials({ ...p.materials, level: e.target.value })} /></label>
       </div>
 
       <details>

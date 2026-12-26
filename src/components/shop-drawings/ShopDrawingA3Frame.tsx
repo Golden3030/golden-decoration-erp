@@ -6,8 +6,10 @@ import GoldButton from "@/components/ui/GoldButton";
 import CadSheet from "./CadSheet";
 import CadViewer, { type DrawTool } from "./CadViewer";
 import { KIND_LABELS, type CadElement } from "@/lib/cadTypes";
-import { ELEC, glyph } from "@/lib/electrical";
-import { PIPE_STYLE, PLUMB, plumbGlyph } from "@/lib/plumbing";
+import { ELEC, glyph } from "@/lib/sheetElectrical";
+import { PIPE_STYLE, PLUMB, plumbGlyph } from "@/lib/sheetPlumbing";
+import { ALL_MEP, SHEET_NUMBERS } from "@/lib/sheetMep";
+import { ceilingDetailsSvg } from "@/lib/sheetDetails";
 import { buildSheetSvg, downloadPng, printSheets, toDataUrl } from "@/lib/sheetExport";
 
 interface TableDef {
@@ -43,6 +45,7 @@ interface Props {
   approved?: boolean;
   metersPerWidth?: number | null;
   exportNotes?: string[];
+  sheetNumber?: string;
   drawing?: DrawTool | null;
   onDraw?: (points: CadElement["points"]) => void;
   onSize?: (size: { w: number; h: number }) => void;
@@ -95,13 +98,14 @@ export default function ShopDrawingA3Frame({
   approved = false,
   metersPerWidth,
   exportNotes = [],
+  sheetNumber,
   drawing,
   onDraw,
   onSize
 }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
 
-  const kinds = Array.from(new Set(elements.filter((e) => KIND_LABELS[e.kind] && !["GD-ELC-01", "GD-PLM-01"].includes(drawingCode)).map((e) => e.kind)));
+  const kinds = Array.from(new Set(elements.filter((e) => KIND_LABELS[e.kind] && !["GD-ELC-01", "GD-PLM-01", "GD-HVC-01", "GD-GYP-01"].includes(drawingCode)).map((e) => e.kind)));
   const [planSize, setPlanSize] = useState<{ w: number; h: number } | null>(null);
   const [variant, setVariant] = useState("modified");
   const [exporting, setExporting] = useState(false);
@@ -142,9 +146,11 @@ export default function ShopDrawingA3Frame({
       "GD-FUR-01": "FURNITURE LAYOUT PLAN",
       "GD-ELC-01": "ELECTRICAL & LIGHTING PLAN",
       "GD-PLM-01": "PLUMBING PLAN",
+      "GD-HVC-01": "AIR CONDITIONING & REFRIGERANT PIPING PLAN",
+      "GD-GYP-01": "GYPSUM BOARD & CEILING PLAN",
       "GD-EQP-01": "EQUIPMENT & CEILING COORDINATION PLAN"
     };
-    return picked.map((v) => {
+    const sheets = picked.map((v) => {
       const node = sheetsRef.current?.querySelector(`[data-variant="${v.key}"] svg`);
       if (!node) throw new Error("تعذر تجهيز الرسم.");
       const svg = node.cloneNode(true) as SVGSVGElement;
@@ -161,7 +167,7 @@ export default function ShopDrawingA3Frame({
           planSvg: new XMLSerializer().serializeToString(svg),
           logo,
           heading: english[drawingCode] || v.title,
-          drawingNo: isArc ? `${drawingCode} / ${v.suffix.slice(0, 2)}` : drawingCode === "GD-PLM-01" ? "GD-PLB-06" : drawingCode,
+          drawingNo: isArc ? `${sheetNumber || drawingCode} / ${v.suffix.slice(0, 2)}` : sheetNumber || SHEET_NUMBERS[drawingCode] || drawingCode,
           project: titleBlockProject || projectName,
           owner: titleBlockOwner || clientName,
           block: titleBlockBlock || "",
@@ -180,6 +186,12 @@ export default function ShopDrawingA3Frame({
             ? Object.keys(PLUMB)
                 .filter((k) => elements.some((e) => e.kind === k))
                 .map((k) => (PIPE_STYLE[k] ? { label: PLUMB[k].label, color: PIPE_STYLE[k].color, dashed: PIPE_STYLE[k].dash } : { label: PLUMB[k].label, glyph: plumbGlyph(k, 1.6) }))
+            : ["GD-HVC-01", "GD-GYP-01"].includes(drawingCode)
+            ? Object.keys(ALL_MEP)
+                .filter((k) => elements.some((e) => e.kind === k))
+                .map((k) => (ALL_MEP[k].shape === "point" || ALL_MEP[k].shape === "box"
+                  ? { label: ALL_MEP[k].label, code: ALL_MEP[k].code }
+                  : { label: ALL_MEP[k].label, color: ALL_MEP[k].color, dashed: ALL_MEP[k].dash }))
             : [],
           metersPerWidth: metersPerWidth || undefined,
           planW: planSize.w,
@@ -188,6 +200,33 @@ export default function ShopDrawingA3Frame({
         })
       };
     });
+    // صفحة مستقلة لقطاعات وتفاصيل الجبس بورد (بدون ضغطها داخل المسقط)
+    if (drawingCode === "GD-GYP-01") {
+      const materialRows = tables.find((t) => t.title === "جدول الخامات");
+      const materials = Object.fromEntries((materialRows?.rows || []).map((r, i) => [["board", "frame", "spacing", "fixing"][i], r[1] === "[REV]" ? "" : String(r[1])]));
+      sheets.push({
+        suffix: "details",
+        svg: buildSheetSvg({
+          planSvg: ceilingDetailsSvg(elements, materials),
+          logo,
+          heading: "CEILING SECTIONS & DETAILS",
+          drawingNo: `${sheetNumber || SHEET_NUMBERS[drawingCode]}/D`,
+          project: titleBlockProject || projectName,
+          owner: titleBlockOwner || clientName,
+          block: titleBlockBlock || "",
+          model: titleBlockModel || "",
+          revision,
+          tables: materialRows ? [materialRows] : [],
+          notes: ["القطاعات كروكي توضيحي بدون مقياس، ويعتمدها المهندس قبل التنفيذ.", "التثبيت والمسافات طبقاً لنظام الشركة المصنعة."],
+          legend: [],
+          planW: 440,
+          noNorth: true,
+          planH: 200,
+          approved
+        })
+      });
+    }
+    return sheets;
   };
 
   const runExport = async (format: "png" | "pdf") => {
@@ -196,7 +235,7 @@ export default function ShopDrawingA3Frame({
       const sheets = await buildSheets();
       const name = `${drawingCode}-${projectName || "project"}`;
       if (format === "pdf") printSheets(sheets.map((s) => s.svg), name);
-      else for (const sheet of sheets) await downloadPng(sheet.svg, isArc ? `${name}-${sheet.suffix}` : name);
+      else for (const sheet of sheets) await downloadPng(sheet.svg, isArc || sheet.suffix === "details" ? `${name}-${sheet.suffix}` : name);
     } catch (err: any) {
       console.error(err);
       alert(`تعذر التصدير: ${err.message}`);

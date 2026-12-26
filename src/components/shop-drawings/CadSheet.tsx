@@ -2,8 +2,9 @@
 
 import React, { forwardRef, useId } from "react";
 import { elementTag, type CadElement } from "@/lib/cadTypes";
-import { ELEC, glyph as elecGlyph } from "@/lib/electrical";
-import { PIPE_STYLE, PLUMB, plumbGlyph } from "@/lib/plumbing";
+import { ALL_MEP, mepSvg } from "@/lib/sheetMep";
+import { ELEC, glyph as elecGlyph } from "@/lib/sheetElectrical";
+import { PIPE_STYLE, PLUMB, plumbGlyph } from "@/lib/sheetPlumbing";
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -100,7 +101,7 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
 
   const text = (x: number, y: number, value: string, color: string, size = 11, angle = 0) => (
     <text
-      x={x} y={y} fill={color} fontSize={size * u} fontWeight={700} textAnchor="middle" dominantBaseline="central"
+      x={x} y={y} fill={color} fontSize={size * u} fontWeight={400} textAnchor="middle" dominantBaseline="central"
       stroke="#fff" strokeWidth={3 * u} paintOrder="stroke" transform={angle ? `rotate(${angle} ${x} ${y})` : undefined}
       style={{ unicodeBidi: "plaintext" }}
     >
@@ -160,6 +161,9 @@ const CadSheet = forwardRef<SVGSVGElement, Props>(function CadSheet(
         );
       }
 
+    if (ALL_MEP[el.kind]) {
+      return <g dangerouslySetInnerHTML={{ __html: mepSvg(el, pts, u, `${uid}-gypsum`) }} />;
+    }
     switch (el.type) {
       case "wall":
       case "opening": {
