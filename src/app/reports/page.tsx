@@ -33,6 +33,7 @@ import {
   Box,
   ChevronLeft
 } from "lucide-react";
+import PageLoader from "@/components/ui/PageLoader";
 
 interface SubcontractorEV {
   id: string;
@@ -401,14 +402,7 @@ export default function ReportsDashboard() {
   }, [dbCustomers, dbProjects, approvedContractByProject]);
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-[#020B1C] flex items-center justify-center text-[#D4AF37] font-black select-none font-alexandria">
-        <div className="text-center space-y-4">
-          <Loader2 className="animate-spin text-[#D4AF37] mx-auto" size={48} />
-          <p className="text-sm font-light text-[#F0E6D2] animate-pulse">جاري تحميل وتحليل السجلات المالية والموازنات...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader text="جاري تحميل التقارير Golden Decoration ERP" />;
   }
 
   return (

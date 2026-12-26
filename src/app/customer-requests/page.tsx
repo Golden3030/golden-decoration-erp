@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import { supabase } from "@/lib/supabaseClient";
+import PageLoader from "@/components/ui/PageLoader";
 import RequestAdPicker from "@/components/marketing/RequestAdPicker";
 import { 
   ClipboardList, 
@@ -285,18 +286,7 @@ export default function CustomerRequestsPage() {
   }
 
   if (checkingAccess) {
-    return (
-      <main className="min-h-screen bg-[#020B1C] flex items-center justify-center text-[#D4AF37] font-black" dir="rtl">
-        <Sidebar />
-        <section className="w-full lg:pr-sidebar min-h-screen flex flex-col">
-          <Header />
-          <div className="p-12 text-center text-[#D4AF37] font-black text-lg animate-pulse flex items-center justify-center gap-2">
-            <Loader2 className="animate-spin" size={24} />
-            <span>جاري تحميل البيانات الإدارية وسحب سجلات الـ CRM...</span>
-          </div>
-        </section>
-      </main>
-    );
+    return <PageLoader text="جاري تحميل طلبات العملاء Golden Decoration ERP" />;
   }
 
   // جدار حماية الرتب غير المصرح لها

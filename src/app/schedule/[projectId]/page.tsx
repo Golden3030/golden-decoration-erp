@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { generateProjectSchedule } from "@/lib/generateProjectSchedule";
 import { openWhatsAppChat } from "@/lib/whatsapp";
 import { Loader2, CalendarDays, CheckCircle2, XCircle, PlayCircle, Send, ArrowRight, MessageCircle } from "lucide-react";
+import PageLoader from "@/components/ui/PageLoader";
 
 interface Phase {
   id: string;
@@ -154,11 +155,7 @@ export default function ProjectSchedulePage() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#020B1C]">
-        <Loader2 className="animate-spin text-[#D4AF37] w-8 h-8" />
-      </div>
-    );
+    return <PageLoader text="جاري تحميل الجدول الزمني Golden Decoration ERP" />;
   }
 
   return (

@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import PrintableEstimate from "@/components/CRM/estimate/PrintableEstimate";
 import { Printer, Sparkles, ShieldCheck, Check, Cpu, Layers, Search, Loader2 } from "lucide-react";
 import { categoryNames, getCategoryIconSvg } from "@/lib/categoryMeta";
+import PageLoader from "@/components/ui/PageLoader";
 
 const initialStages = [
   { id: 1, label: "أعمال الهدم والتعديل المعماري", cumulative: 5 },
@@ -677,11 +678,7 @@ function PublicEstimateContent() {
 
 export default function PublicEstimatePage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-[#020B1C] flex items-center justify-center text-[#D4AF37] font-black text-lg animate-pulse">
-        جاري تهيئة البوابة للعملاء...
-      </div>
-    }>
+    <Suspense fallback={<PageLoader text="جاري تحميل المقايسة Golden Decoration ERP" />}>
       <PublicEstimateContent />
     </Suspense>
   );

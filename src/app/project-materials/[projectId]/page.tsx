@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Loader2, ArrowRight, Package, AlertTriangle, Send } from "lucide-react";
+import PageLoader from "@/components/ui/PageLoader";
 
 interface MaterialRow {
   productId: string | null;
@@ -113,7 +114,7 @@ export default function ProjectMaterialsPage() {
   }
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center bg-[#020B1C]"><Loader2 className="animate-spin text-[#D4AF37] w-8 h-8" /></div>;
+    return <PageLoader text="جاري تحميل خامات المشروع Golden Decoration ERP" />;
   }
 
   return (

@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { generateSequentialCode } from "@/lib/generateSequentialCode";
 import { Loader2, Package, Plus, Trash2, CheckCircle2, Star } from "lucide-react";
+import PageLoader from "@/components/ui/PageLoader";
 
 interface POItem {
   product_id: string;
@@ -128,7 +129,7 @@ export default function PurchaseOrdersPage() {
   }
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center bg-[#020B1C]"><Loader2 className="animate-spin text-[#D4AF37] w-8 h-8" /></div>;
+    return <PageLoader text="جاري تحميل أوامر الشراء Golden Decoration ERP" />;
   }
 
   return (

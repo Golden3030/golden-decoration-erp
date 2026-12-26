@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Loader2, ArrowRight, Camera, Plus, CheckCircle2, ShieldCheck, X } from "lucide-react";
+import PageLoader from "@/components/ui/PageLoader";
 
 const severityConfig: { [key: string]: { label: string; color: string } } = {
   minor: { label: "بسيطة", color: "bg-slate-500/10 text-slate-300 border-slate-500/30" },
@@ -108,7 +109,7 @@ export default function SnagListPage() {
   }
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center bg-[#020B1C]"><Loader2 className="animate-spin text-[#D4AF37] w-8 h-8" /></div>;
+    return <PageLoader text="جاري تحميل ملاحظات المشروع Golden Decoration ERP" />;
   }
 
   const openCount = snags.filter((s) => s.status === "open" || s.status === "in_progress").length;

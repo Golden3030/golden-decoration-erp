@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import { Suspense } from "react";
 import CRMClientPage from "./CRMClientPage";
+import PageLoader from "@/components/ui/PageLoader";
 
 // 🌟 تصدير ترويسة المتصفح الرسمية لـ Next.js بشكل آمن وسريع على السيرفر
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#020B1C]" />}>
+    <Suspense fallback={<PageLoader text="جاري تحميل CRM Golden Decoration ERP" />}>
       <CRMClientPage />
     </Suspense>
   );

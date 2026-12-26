@@ -18,6 +18,7 @@ import AppointmentsCalendar from "@/components/dashboard/AppointmentsCalendar";
 import CampaignStatus from "@/components/dashboard/CampaignStatus";
 
 import { supabase } from "@/lib/supabaseClient";
+import PageLoader from "@/components/ui/PageLoader";
 import { 
   Users, 
   Activity, 
@@ -25,8 +26,7 @@ import {
   TrendingUp, 
   TrendingDown, 
   RefreshCw,
-  Clock,
-  Layers
+  Clock
 } from "lucide-react";
 
 interface DashboardStatsState {
@@ -113,14 +113,7 @@ export default function DashboardPage() {
   const isEngineeringStaff = ["admin", "owner", "manager", "engineer", "procurement"].includes(userRole);
 
   if (loadingRole) {
-    return (
-      <div className="min-h-screen bg-[#020B1C] flex items-center justify-center text-[#D4AF37] font-black select-none">
-        <div className="text-center">
-          <Layers className="animate-spin text-[#D4AF37] mx-auto mb-3" size={40} />
-          <p className="text-[#D4AF37] text-sm font-bold select-none animate-pulse">جاري تحميل لوحة التحكم Golden Decoration ERP</p>
-        </div>
-      </div>
-    );
+    return <PageLoader text="جاري تحميل لوحة التحكم Golden Decoration ERP" />;
   }
 
   return (

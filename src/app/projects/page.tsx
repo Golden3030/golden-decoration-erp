@@ -35,6 +35,7 @@ import {
   ChevronDown,
   Loader2 
 } from "lucide-react";
+import PageLoader from "@/components/ui/PageLoader";
 
 interface Customer {
   id: string;
@@ -1430,11 +1431,7 @@ function ProjectsPageInner() {
 // المطلوب — الكومبوننت الحقيقي فضل زي ما هو من غير أي تغيير فى منطقه الداخلي.
 export default function ProjectsPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-[#020B1C] text-[#D4AF37]">
-        جاري تحميل شاشة المشاريع...
-      </div>
-    }>
+    <Suspense fallback={<PageLoader text="جاري تحميل المشاريع Golden Decoration ERP" />}>
       <ProjectsPageInner />
     </Suspense>
   );

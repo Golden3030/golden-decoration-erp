@@ -35,6 +35,7 @@ import {
   Check,
   Banknote
 } from "lucide-react";
+import PageLoader from "@/components/ui/PageLoader";
 
 const categoryLabels: Record<string, string> = {
   customer_payment: "دفعة تشغيلية من العميل",
@@ -605,11 +606,7 @@ export default function TreasuryPage() {
   };
 
   if (!authChecked) {
-    return (
-      <div className="min-h-screen bg-[#020B1C] flex items-center justify-center text-[#D4AF37] font-black">
-        جاري التحقق من الصلاحيات...
-      </div>
-    );
+    return <PageLoader text="جاري تحميل الخزينة Golden Decoration ERP" />;
   }
 
   if (!isAuthorized) {

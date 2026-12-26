@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Loader2, ArrowRight, Camera, Star, Trash2 } from "lucide-react";
+import PageLoader from "@/components/ui/PageLoader";
 
 export default function ProjectGalleryPage() {
   const params = useParams();
@@ -83,7 +84,7 @@ export default function ProjectGalleryPage() {
   }
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center bg-[#020B1C]"><Loader2 className="animate-spin text-[#D4AF37] w-8 h-8" /></div>;
+    return <PageLoader text="جاري تحميل معرض المشروع Golden Decoration ERP" />;
   }
 
   const beforePhotos = photos.filter((p) => p.photo_type === "before");
