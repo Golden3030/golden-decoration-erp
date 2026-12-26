@@ -7,6 +7,7 @@ import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
+import CampaignList from "@/components/marketing/CampaignList";
 import { DateField, NumberField } from "@/components/marketing/Fields";
 import { parseSpendRows, responseMinutes, type SpendRow } from "@/lib/marketing";
 
@@ -137,6 +138,7 @@ export default function MarketingPage() {
           <DateField value={manual.day} onChange={(day) => setManual((m) => ({ ...m, day }))} />
           <NumberField label="المبلغ بالجنيه" value={manual.spend} onChange={(v) => setManual((m) => ({ ...m, spend: v }))} />
           <button className={btn} disabled={busy} onClick={addManual}>حفظ الصرف</button>
+          <CampaignList version={ads} onDeleted={() => { setMsg("تم حذف الحملة."); void loadAds(); }} />
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
