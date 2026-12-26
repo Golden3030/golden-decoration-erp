@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { PART_KINDS, presetParts, readParts, renderPrompt, type Part } from "@/lib/sheetDecor";
+import { DEFAULT_MEP_NOTES, PART_KINDS, presetParts, readParts, renderPrompt, type Part } from "@/lib/sheetDecor";
 import { toSizedDataUrl, type CadElement } from "@/lib/cadTypes";
 import { active, button, field, title } from "./panelStyles";
 
@@ -40,7 +40,7 @@ export default function DecorPanel(p: Props) {
 
   return (
     <div className="bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-3">
-      <h3 className="text-xs font-bold text-[#D4AF37]">الديكورات والنجارة (الإصدار 19)</h3>
+      <h3 className="text-xs font-bold text-[#D4AF37]">الديكورات والنجارة (الإصدار 20)</h3>
       <button type="button" className={`${p.tool === "scale" ? active : button} w-full`} onClick={() => p.setTool(p.tool === "scale" ? null : "scale")}>
         {p.hasScale ? "إعادة ضبط المقياس ✓" : "اضبط المقياس (ركنين لغرفة)"}
       </button>
@@ -78,6 +78,7 @@ export default function DecorPanel(p: Props) {
                   {NUMBERS.map(([key, name]) => <label key={key}>{name}<input className={field} inputMode="numeric" value={x[key]} onChange={(e) => edit(i, { [key]: Number(e.target.value) || 0 })} /></label>)}
                 </div>
                 <input className={field} placeholder="الخامة" value={x.material} onChange={(e) => edit(i, { material: e.target.value })} />
+                <input className={field} placeholder="المواصفة / المورد" value={x.spec || ""} onChange={(e) => edit(i, { spec: e.target.value })} />
                 {x.kind === "cabinet" && (
                   <div className="grid grid-cols-2 gap-1 text-[10px] text-gray-400">
                     <label>عدد الدرف<input className={field} value={x.doors} onChange={(e) => edit(i, { doors: Number(e.target.value) || 0 })} /></label>
@@ -89,6 +90,9 @@ export default function DecorPanel(p: Props) {
           </div>
           <button type="button" className={`${button} w-full`} onClick={() => save([...parts, { kind: "panel", name: "عنصر جديد", x: 0, y: 0, w: 60, h: 40, d: 2, material: "[REV]", doors: 0, shelves: 0 }])}>+ إضافة عنصر</button>
 
+          <label className="block text-[11px] text-[#D4AF37]">ملاحظات الكهرباء / HDMI / LED
+            <textarea className={`${field} h-24`} value={unit.data?.mep ?? DEFAULT_MEP_NOTES} onChange={(e) => p.onData(unit.id, { mep: e.target.value })} />
+          </label>
           <h4 className={title}>الصور</h4>
           <label className="block text-[11px] text-[#D4AF37]">الصورة المرجعية<input type="file" accept="image/*" className={field} onChange={(e) => upload("ref", e.target.files?.[0])} /></label>
           <button type="button" className={`${button} w-full`} onClick={async () => {

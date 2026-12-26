@@ -45,7 +45,7 @@ interface Props {
   approved?: boolean;
   metersPerWidth?: number | null;
   exportNotes?: string[];
-  extraPages?: { svg: string; heading: string; tables?: TableDef[]; notes?: string[] }[]; // واجهات الحوائط والديكور
+  extraPages?: { svg: string; heading: string; tables?: TableDef[]; notes?: string[]; sections?: { title: string; lines: string[] }[]; scaleText?: string }[]; // واجهات الحوائط والديكور
   sheetNumber?: string;
   drawing?: DrawTool | null;
   onDraw?: (points: CadElement["points"]) => void;
@@ -237,7 +237,7 @@ export default function ShopDrawingA3Frame({
         planSvg: page.svg,
         logo,
         heading: page.heading,
-        drawingNo: `${sheetNumber || SHEET_NUMBERS[drawingCode]}/E${i + 1}`,
+        drawingNo: i === 0 && page.heading.startsWith("TV UNIT") ? sheetNumber || SHEET_NUMBERS[drawingCode] : `${sheetNumber || SHEET_NUMBERS[drawingCode]}/E${i + 1}`,
         project: titleBlockProject || projectName,
         owner: titleBlockOwner || clientName,
         block: titleBlockBlock || "",
@@ -245,8 +245,10 @@ export default function ShopDrawingA3Frame({
         revision,
         tables: page.tables || [],
         notes: page.notes || [],
+        sections: page.sections,
+        scaleText: page.scaleText,
         legend: [],
-        planW: page.heading === "WALL ELEVATIONS" ? 274 : 290,
+        planW: page.heading === "REFERENCE & 3D VIEW" || page.heading === "CUTTING LIST" ? 290 : 274,
         planH: 236,
         noNorth: true,
         approved

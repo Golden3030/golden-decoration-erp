@@ -21,6 +21,8 @@ export interface SheetData {
   planH: number;
   approved: boolean;
   noNorth?: boolean;
+  scaleText?: string;
+  sections?: { title: string; lines: string[] }[];
 }
 
 const INK = "#111";
@@ -43,9 +45,10 @@ export function buildSheetSvg(d: SheetData): string {
   let out = `<rect width="420" height="297" fill="#fff"/>` + rect(7, 7, 406, 283, "none", 0.6);
 
   // الجداول: ارتفاع الصف يتقلص حتى يتسع العمود لكل المحتوى
+  const blocks = [...(d.sections || []), ...(d.notes.length ? [{ title: "ملاحظات", lines: d.notes }] : [])];
   const rowCount = d.tables.reduce((n, t) => n + t.rows.length + 1, 0);
-  const fixed = d.tables.length * 9 + (d.notes.length ? 8 : 0) + (d.legend.length ? 8 : 0);
-  const units = rowCount + d.notes.length * 0.8 + Math.ceil(d.legend.length / 2) * 1.05;
+  const fixed = d.tables.length * 9 + blocks.length * 8 + (d.legend.length ? 8 : 0);
+  const units = rowCount + blocks.reduce((n, b) => n + b.lines.length, 0) * 0.8 + Math.ceil(d.legend.length / 2) * 1.05;
   const h = Math.min(5.6, (250 - fixed) / Math.max(1, units));
   const font = Math.min(2.7, h * 0.58);
   let y = 12;
@@ -70,9 +73,9 @@ export function buildSheetSvg(d: SheetData): string {
     y += 3.5;
   });
 
-  if (d.notes.length) {
-    title("ملاحظات");
-    d.notes.forEach((note, i) => {
+  for (const block of blocks) {
+    title(block.title);
+    block.lines.forEach((note, i) => {
       out += `<text x="${sx + sw}" y="${y + 3}" font-size="${font}" direction="rtl" text-anchor="start">${esc(`${i + 1}. ${cut(note, 85)}`)}</text>`;
       y += h * 0.8;
     });
@@ -96,7 +99,7 @@ export function buildSheetSvg(d: SheetData): string {
   const box = { x: 12, y: 12, w: 274, h: 236 };
   let k = Math.min(box.w / d.planW, box.h / d.planH);
   // مع ضبط المقياس نرسم على أقرب مقياس قياسي يتسع في الورقة
-  let scale = "NTS";
+  let scale = d.scaleText || "NTS";
   if (d.metersPerWidth) {
     const needed = (d.metersPerWidth * 1000) / (d.planW * k);
     const standard = [20, 25, 50, 60, 75, 100, 125, 150, 200, 250, 500].find((n) => n >= needed * 0.995) || Math.ceil(needed);

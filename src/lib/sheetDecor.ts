@@ -2,8 +2,8 @@
 import type { CadElement } from "@/lib/cadTypes";
 import type { SheetTable } from "@/lib/sheetData";
 
-export const PART_KINDS: Record<string, string> = { panel: "لوح / تجليد", slats: "شرائح WPC", marble: "رخام / بديل", cabinet: "وحدة تخزين", shelf: "رف", tv: "تلفزيون", led: "إضاءة LED", frame: "برواز بانوه" };
-export interface Part { kind: string; name: string; x: number; y: number; w: number; h: number; d: number; material: string; doors: number; shelves: number }
+export const PART_KINDS: Record<string, string> = { panel: "لوح / تجليد", slats: "شرائح WPC", marble: "رخام / بديل", cabinet: "وحدة تخزين", shelf: "رف", tv: "تلفزيون", led: "إضاءة LED", frame: "برواز بانوه", niche: "تجويف عرض" };
+export interface Part { kind: string; name: string; x: number; y: number; w: number; h: number; d: number; material: string; doors: number; shelves: number; spec?: string }
 
 const num = (v?: string | number) => Number(String(v ?? "").replace(",", ".")) || 0;
 export const readParts = (el: CadElement): Part[] => {
@@ -12,16 +12,20 @@ export const readParts = (el: CadElement): Part[] => {
 const part = (kind: string, name: string, x: number, y: number, w: number, h: number, d: number, material = "[REV]", doors = 0, shelves = 0): Part =>
   ({ kind, name, x: Math.round(x), y, w: Math.round(w), h, d, material, doors, shelves });
 
-// نقطة بداية مقترحة حسب عرض وارتفاع الحائط، وكل القيم تُعدل
+// تكوين مبدئي بنسب اللوحة المرجعية، وكل القيم تُعدل
 export function presetParts(W: number, H: number): Part[] {
+  const at = (r: number) => W * r;
   return [
-    part("slats", "تجليد جانبي", 0, 0, W * 0.22, H, 3, "WPC خشبي [REV]"),
-    part("marble", "خلفية التلفزيون", W * 0.22, 0, W * 0.56, H, 2, "بديل رخام [REV]"),
-    part("panel", "تجليد جانبي", W * 0.78, 0, W * 0.22, H, 2, "قشرة أرو [REV]"),
-    part("cabinet", "وحدة سفلية", W * 0.1, 20, W * 0.8, 40, 40, "MDF 18مم [REV]", 4, 0),
-    part("tv", "شاشة", W / 2 - 73, 90, 145, 83, 5, "-"),
-    part("shelf", "رف", W * 0.8, 110, W * 0.16, 4, 25, "MDF قشرة [REV]"),
-    part("led", "إضاءة مخفية", W * 0.22, H - 8, W * 0.56, 2, 2, "3000K [REV]")
+    part("slats", "شرائح WPC", 0, 0, at(0.11), H, 3, "WPC بلوط طبيعي [REV]"),
+    part("led", "إضاءة رأسية مخفية", at(0.11), 0, 4, H, 2, "2700K في بروفيل ألومنيوم [REV]"),
+    part("slats", "شرائح WPC", at(0.11) + 4, 0, at(0.12), H, 3, "WPC بلوط طبيعي [REV]"),
+    part("marble", "خلفية رخام / حجر", at(0.23) + 4, 60, at(0.46), H - 60, 2, "حجر ملبد 20مم على أبلكاش [REV]"),
+    part("frame", "بانوه", at(0.71), 60, at(0.13), H - 70, 2, "MDF مقاوم للرطوبة / PU دوكو [REV]"),
+    part("frame", "بانوه", at(0.855), 60, at(0.135), H - 70, 2, "MDF مقاوم للرطوبة / PU دوكو [REV]"),
+    part("frame", "بانوه سفلي", at(0.855), 10, at(0.135), 40, 2, "MDF / PU دوكو [REV]"),
+    part("cabinet", "كونسول معلق", at(0.15), 20, at(0.68), 40, 40, "قشرة بلوط + لاكيه مطفي [REV]", 4, 0),
+    part("niche", "تجويف عرض مضاء", at(0.35), 75, at(0.23), 18, 20, "قشرة بلوط + LED [REV]"),
+    part("tv", "شاشة 75 بوصة", at(0.46) - 83, 110, 167, 95, 5, "-")
   ];
 }
 
@@ -38,7 +42,7 @@ export function cutList(parts: Part[], t: number): [string, string, number, numb
       add(i, p.name, "ظهر", p.w, p.h);
       if (p.doors) many(i, p, "درفة", p.w / p.doors - 0.3, p.h - 0.3, p.doors);
       many(i, p, "رف داخلي", p.w - 2 * t, p.d - 2, p.shelves);
-    } else if (p.kind === "slats") many(i, p, "شريحة", 12, p.h, Math.ceil(p.w / 12));
+    } else if (p.kind === "slats") many(i, p, "شريحة 3سم", 3, p.h, Math.ceil(p.w / 4.5));
     else if (p.kind !== "tv" && p.kind !== "led") add(i, p.name, p.kind === "shelf" ? "رف" : p.kind === "frame" ? "برواز (محيط)" : "لوح", p.w, p.kind === "shelf" ? p.d : p.h);
   });
   return rows;
@@ -52,35 +56,140 @@ export function decorTables(units: CadElement[]): SheetTable[] {
 }
 
 const esc = (v: string) => v.replace(/[<>&"]/g, "");
-const text = (x: number, y: number, v: string | number, size = 3, fill = "#111") =>
-  `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="middle" direction="${/[\u0600-\u06FF]/.test(String(v)) ? "rtl" : "ltr"}">${esc(String(v))}</text>`;
-const FILL: Record<string, string> = { panel: "#d9b98c", slats: "#b7834f", marble: "#e7e5e4", cabinet: "#c9a26b", shelf: "#a8743f", tv: "#1f2937", led: "#fbbf24", frame: "none" };
+const text = (x: number, y: number, v: string | number, size = 3, fill = "#111", extra = "") =>
+  `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="middle" direction="${/[\u0600-\u06FF]/.test(String(v)) ? "rtl" : "ltr"}" ${extra}>${esc(String(v))}</text>`;
+const line = (x1: number, y1: number, x2: number, y2: number, w = 0.2, color = "#111", dash = "") =>
+  `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`;
+const box = (x: number, y: number, w: number, h: number, fill = "none", sw = 0.3, extra = "") =>
+  `<rect x="${x}" y="${y}" width="${Math.max(0, w)}" height="${Math.max(0, h)}" fill="${fill}" stroke="#111" stroke-width="${sw}" ${extra}/>`;
+const tick = (x: number, y: number) => line(x - 0.9, y + 0.9, x + 0.9, y - 0.9, 0.35);
+const unique = (values: number[]) => Array.from(new Set(values.map((v) => Math.round(v)))).sort((a, b) => a - b).filter((v, i, list) => !i || v - list[i - 1] > 2);
 
 export interface Outlet { at: number; height: number; label: string }
+export const partCode = (parts: Part[], i: number) => {
+  const led = parts[i].kind === "led";
+  return `${led ? "EL" : "WD"}-${String(parts.slice(0, i + 1).filter((p) => (p.kind === "led") === led).length).padStart(2, "0")}`;
+};
+const fit = (size: number, room: number, list: number[]) => list.find((n) => (size * 10) / n <= room) || Math.ceil((size * 10) / room);
 
-// الواجهة بالأبعاد + منظور خطي مائل (ليس رندر)
+export function decorScales(unit: CadElement) {
+  const W = Math.round(num(unit.size) * 100) || 100, H = num(unit.data?.height) || 280;
+  return { W, H, front: Math.max(fit(W, 168, [20, 25, 30, 40, 50]), fit(H, 112, [20, 25, 30, 40, 50])), section: fit(H, 196, [10, 15, 20, 25, 30]) };
+}
+
+// لوحة الورشة (بالمليمتر على الورق): واجهة أمامية + مسقط أفقي + قطاع رأسي A-A
 export function decorDrawing(unit: CadElement, outlets: Outlet[]): string {
   const parts = readParts(unit);
-  const W = Math.round(num(unit.size) * 100), H = num(unit.data?.height) || 280;
-  const k = Math.min(150 / W, 150 / H), ox = 16, oy = 40 + 150;
+  const { W, H, front, section } = decorScales(unit);
+  const k = 10 / front, ox = 14, oy = 132;
   const X = (x: number) => ox + x * k, Y = (y: number) => oy - y * k;
-  const slats = (p: Part, dx = 0, dy = 0) => p.kind !== "slats" ? "" : Array.from({ length: Math.ceil(p.w / 12) - 1 }, (_, i) => `<line x1="${X(p.x + (i + 1) * 12) + dx}" y1="${Y(p.y) + dy}" x2="${X(p.x + (i + 1) * 12) + dx}" y2="${Y(p.y + p.h) + dy}" stroke="#7c4a21" stroke-width="0.3"/>`).join("");
-  const front = parts.map((p, i) => `<rect x="${X(p.x)}" y="${Y(p.y + p.h)}" width="${p.w * k}" height="${p.h * k}" fill="${FILL[p.kind]}" stroke="#111" stroke-width="0.35"/>${slats(p)}` +
-    (p.kind === "cabinet" ? Array.from({ length: Math.max(0, p.doors - 1) }, (_, d) => `<line x1="${X(p.x + ((d + 1) * p.w) / p.doors)}" y1="${Y(p.y)}" x2="${X(p.x + ((d + 1) * p.w) / p.doors)}" y2="${Y(p.y + p.h)}" stroke="#111" stroke-width="0.3"/>`).join("") : "") +
-    `<circle cx="${X(p.x) + 3}" cy="${Y(p.y + p.h) + 3}" r="2.4" fill="#fff" stroke="#111" stroke-width="0.25"/>${text(X(p.x) + 3, Y(p.y + p.h) + 4, i + 1, 2.6)}`).join("");
-  const marks = outlets.map((o) => `<circle cx="${X(o.at * 100)}" cy="${Y(o.height)}" r="2" fill="#fff" stroke="#1d4ed8" stroke-width="0.5"/>${text(X(o.at * 100), Y(o.height) + 5, `${o.label} +${o.height}`, 2.4, "#1d4ed8")}`).join("");
-  const dims = `<path d="M${X(0)},${oy + 7} H${X(W)} M${X(0)},${oy + 4} v6 M${X(W)},${oy + 4} v6 M${X(W) + 7},${oy} V${Y(H)} m-3,0 h6 M${X(W) + 4},${oy} h6" stroke="#111" stroke-width="0.3" fill="none"/>` +
-    text(X(W / 2), oy + 13, `${W} cm`, 4) + text(X(W) + 14, Y(H / 2), `${H} cm`, 4);
-  // المنظور: الأقل عمقاً أولاً
-  const k2 = Math.min(78 / W, 100 / H), bx = 196, by = 170;
-  const iso = [...parts].sort((a, b) => a.d - b.d).map((p) => {
-    const dx = p.d * k2 * 0.6, dy = -p.d * k2 * 0.35;
-    const x = bx + p.x * k2 - dx, y = by - (p.y + p.h) * k2 - dy, w = p.w * k2, h = p.h * k2, c = p.kind === "frame" ? "#fff" : FILL[p.kind];
-    return `<path d="M${x},${y} l${dx},${dy} h${w} l${-dx},${-dy} Z" fill="${c}" stroke="#111" stroke-width="0.25"/><path d="M${x + w},${y} l${dx},${dy} v${h} l${-dx},${-dy} Z" fill="${c}" stroke="#111" stroke-width="0.25"/><path d="M${x + w},${y} l${dx},${dy} v${h} l${-dx},${-dy} Z" fill="#000" fill-opacity="0.22"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="#111" stroke-width="0.25"/>`;
-  }).join("");
-  return `<svg viewBox="0 0 290 236" font-family="Arial, Tahoma, sans-serif" fill="#111">${front}${marks}${dims}${iso}` +
-    text(X(W / 2), 26, `واجهة أمامية ${unit.tag}`, 5) + text(236, 190, "منظور توضيحي (ليس رندر)", 4) + "</svg>";
+  const tv = parts.find((p) => p.kind === "tv");
+  const cutX = tv ? tv.x + tv.w / 2 : W / 2;
+
+  // ---------- الواجهة ----------
+  let out = box(X(0), Y(H), W * k, H * k, "#fff", 0.5);
+  parts.forEach((p) => {
+    const x = X(p.x), y = Y(p.y + p.h), w = p.w * k, h = p.h * k;
+    if (p.kind === "slats") {
+      out += box(x, y, w, h, "#f3ede4");
+      for (let v = 4.5; v < p.w; v += 4.5) out += line(x + v * k, y, x + v * k, y + h, 0.15, "#6b5a45");
+    } else if (p.kind === "marble") {
+      out += box(x, y, w, h, "#fafafa") + `<path d="M${x + w * 0.1},${y + h} L${x + w * 0.35},${y + h * 0.55} L${x + w * 0.5},${y + h * 0.4} L${x + w * 0.8},${y} M${x + w * 0.35},${y + h * 0.55} L${x + w * 0.75},${y + h * 0.7}" fill="none" stroke="#c4c4c4" stroke-width="0.25"/>`;
+    } else if (p.kind === "frame") {
+      out += box(x, y, w, h) + box(x + 2, y + 2, w - 4, h - 4) + box(x + 3, y + 3, w - 6, h - 6, "none", 0.15);
+    } else if (p.kind === "led") {
+      out += `<rect x="${x - 1}" y="${y}" width="${w + 2}" height="${h}" fill="#fde68a" fill-opacity="0.55"/>` + box(x, y, w, h, "#fbbf24", 0.15);
+    } else if (p.kind === "tv") {
+      out += box(x, y, w, h, "none", 0.35, 'stroke-dasharray="2 1"') + line(x, y, x + w, y + h, 0.12, "#999") + line(x + w, y, x, y + h, 0.12, "#999") + text(x + w / 2, y + h / 2, p.name, 3, "#111", 'stroke="#fff" stroke-width="1" paint-order="stroke"');
+    } else if (p.kind === "niche") {
+      out += box(x, y, w, h, "#fef3c7", 0.5) + line(x + 1, y + 1.2, x + w - 1, y + 1.2, 0.6, "#f59e0b");
+    } else if (p.kind === "cabinet") {
+      out += box(x, y, w, h, "#fff", 0.45) + line(x, y + 2, x + w, y + 2, 0.2);
+      for (let d = 1; d < p.doors; d++) out += line(x + (w * d) / p.doors, y + 2, x + (w * d) / p.doors, y + h, 0.25);
+    } else out += box(x, y, w, h, "#f7f2ea");
+  });
+  parts.forEach((p, i) => {
+    const cx = X(p.x + p.w / 2), cy = (p.kind === "marble" ? Y(p.y + p.h) + 7 : Y(p.y + p.h / 2)) + (p.kind === "tv" ? 8 : 0) + (p.kind === "led" ? -p.h * k * 0.3 : 0);
+    out += box(cx - 5.2, cy - 2.2, 10.4, 4, "#fff", 0.2) + text(cx, cy + 0.9, partCode(parts, i), 2.4);
+  });
+  outlets.forEach((o) => (out += `<circle cx="${X(o.at * 100)}" cy="${Y(o.height)}" r="1.4" fill="#fff" stroke="#1d4ed8" stroke-width="0.4"/>` + text(X(o.at * 100), Y(o.height) - 2, `+${(o.height / 100).toFixed(2)}`, 2, "#1d4ed8")));
+  // سلسلة العرض ثم العرض الكلي
+  const xs = unique([0, W, ...parts.filter((p) => p.kind !== "tv" && p.kind !== "niche").flatMap((p) => [p.x, p.x + p.w])].filter((v) => v >= 0 && v <= W));
+  out += line(X(0), oy + 6, X(W), oy + 6) + line(X(0), oy + 12, X(W), oy + 12);
+  xs.forEach((v, i) => {
+    out += line(X(v), oy + 1, X(v), oy + 8, 0.12) + tick(X(v), oy + 6);
+    if (i && (v - xs[i - 1]) * k > 6) out += text(X((v + xs[i - 1]) / 2), oy + 5.2, (v - xs[i - 1]) * 10, 2.3);
+  });
+  out += tick(X(0), oy + 12) + tick(X(W), oy + 12) + text(X(W / 2), oy + 11.2, W * 10, 2.6);
+  // المناسيب يميناً وسلسلة الارتفاع يساراً (مم)
+  const ys = unique([0, H, ...parts.filter((p) => p.kind !== "led").flatMap((p) => [p.y, p.y + p.h])].filter((v) => v >= 0 && v <= H));
+  out += line(X(0) - 5, Y(0), X(0) - 5, Y(H));
+  let lastLevel = 999;
+  ys.forEach((v, i) => {
+    out += tick(X(0) - 5, Y(v));
+    if (i && (v - ys[i - 1]) * k > 5) out += text(X(0) - 6.5, Y((v + ys[i - 1]) / 2), (v - ys[i - 1]) * 10, 2.2, "#111", `transform="rotate(-90 ${X(0) - 6.5} ${Y((v + ys[i - 1]) / 2)})"`);
+    if (lastLevel - Y(v) > 3.5) {
+      lastLevel = Y(v);
+      out += line(X(W), Y(v), X(W) + 9, Y(v), 0.12) + `<path d="M${X(W) + 2},${Y(v) - 1.8} h3 l-1.5,1.8 Z" fill="#111"/>` + text(X(W) + 8, Y(v) - 0.8, `+${(v / 100).toFixed(2)}`, 2.2);
+    }
+  });
+  out += `<circle cx="${X(cutX)}" cy="${oy + 17}" r="3" fill="#fff" stroke="#111" stroke-width="0.3"/>` + text(X(cutX), oy + 18.2, "A", 3) + line(X(cutX), Y(H) - 3, X(cutX), oy + 14, 0.15, "#b91c1c", "4 1 1 1");
+  out += text(ox + 24, oy + 21, "الواجهة الأمامية", 3.6) + text(ox + 24, oy + 25, `FRONT ELEVATION  1:${front}`, 2.4);
+
+  // ---------- المسقط الأفقي ----------
+  const py = 172;
+  out += box(X(0), py - 8, W * k, 8, "url(#hatch)", 0.3);
+  parts.forEach((p) => {
+    if (p.kind === "led" || p.kind === "niche") return;
+    const behind = p.kind === "tv" ? 4 : 0;
+    out += box(X(p.x), py + behind * k, p.w * k, p.d * k, p.kind === "tv" ? "#374151" : p.kind === "cabinet" ? "#fff" : "#f3ede4", 0.25);
+    if (p.kind === "cabinet") for (let d = 1; d < p.doors; d++) out += line(X(p.x + (p.w * d) / p.doors), py, X(p.x + (p.w * d) / p.doors), py + p.d * k, 0.15);
+  });
+  const deep = Math.max(10, ...parts.map((p) => p.d));
+  const cab = parts.find((p) => p.kind === "cabinet");
+  if (cab) out += line(X(cab.x + cab.w) + 4, py, X(cab.x + cab.w) + 4, py + cab.d * k) + tick(X(cab.x + cab.w) + 4, py) + tick(X(cab.x + cab.w) + 4, py + cab.d * k) + text(X(cab.x + cab.w) + 9, py + (cab.d * k) / 2 + 1, cab.d * 10, 2.4);
+  const base = py + deep * k + 5;
+  out += line(X(0), base, X(W), base) + tick(X(0), base) + tick(X(W), base) + text(X(W / 2), base - 0.8, W * 10, 2.5);
+  out += text(ox + 24, base + 8, "المسقط الأفقي", 3.6) + text(ox + 24, base + 12, `PLAN VIEW  1:${front}`, 2.4);
+
+  // ---------- القطاع الرأسي ----------
+  const s = 10 / section, wx = 214, sy = 214;
+  const SY = (y: number) => sy - y * s;
+  out += box(wx - 8, SY(H), 8, H * s, "url(#hatch)", 0.3) + box(wx - 8, SY(H) - 6, 34, 6, "url(#hatch)", 0.3) + box(wx - 8, sy, 34, 6, "url(#hatch)", 0.3);
+  const hit = parts.map((p, i) => ({ p, i })).filter(({ p }) => cutX >= p.x && cutX <= p.x + p.w);
+  const back = Math.max(0, ...hit.filter(({ p }) => p.kind === "marble" || p.kind === "panel" || p.kind === "slats").map(({ p }) => p.d));
+  let lastLabel = 0;
+  [...hit].sort((a, b) => b.p.y + b.p.h - (a.p.y + a.p.h)).forEach(({ p, i }) => {
+    const offset = p.kind === "tv" ? back + 3 : 0;
+    const x = wx + offset * s, y = SY(p.y + p.h), w = Math.max(0.8, p.d * s), h = p.h * s;
+    out += box(x, y, w, h, p.kind === "tv" ? "#374151" : p.kind === "niche" ? "#fef3c7" : "url(#wood)", 0.3);
+    if (p.kind === "cabinet") out += box(x + 0.8, y + 0.8, w - 1.6, h - 1.6, "#fff", 0.2) + `<circle cx="${x + w - 2}" cy="${y + h + 1.2}" r="1" fill="#fbbf24"/>`;
+    const ly = Math.max(lastLabel + 7.5, Math.min(sy - 4, y + h / 2));
+    lastLabel = ly;
+    out += line(x + w, y + h / 2, 240, ly, 0.12) + text(257, ly, partCode(parts, i), 2.5) + text(257, ly + 3.2, p.name, 2.3) + text(w < 6 ? x - 3.5 : x + w / 2, y + h / 2 + 0.8, p.h * 10, 1.9);
+  });
+  out += line(wx - 12, SY(0), wx - 12, SY(H)) + tick(wx - 12, SY(0)) + tick(wx - 12, SY(H)) + text(wx - 13.5, SY(H / 2), H * 10, 2.5, "#111", `transform="rotate(-90 ${wx - 13.5} ${SY(H / 2)})"`);
+  out += text(232, 226, "قطاع رأسي A-A", 3.6) + text(232, 230, `SECTION A-A  1:${section}`, 2.4);
+
+  return `<svg viewBox="0 0 274 236" font-family="Arial, Tahoma, sans-serif" fill="#111"><defs>` +
+    `<pattern id="hatch" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2.2" stroke="#555" stroke-width="0.3"/></pattern>` +
+    `<pattern id="wood" width="1.4" height="1.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="1.4" height="1.4" fill="#f3ede4"/><line x1="0" y1="0" x2="0" y2="1.4" stroke="#8a7458" stroke-width="0.2"/></pattern>` +
+    `</defs>${out}</svg>`;
 }
+
+// ملاحظات الأبعاد تُكتب من القطع نفسها
+export function dimensionNotes(unit: CadElement): string[] {
+  const parts = readParts(unit);
+  const { W, H } = decorScales(unit);
+  const main = parts.filter((p) => ["cabinet", "slats", "marble", "niche"].includes(p.kind));
+  const cab = parts.find((p) => p.kind === "cabinet");
+  return [
+    `العرض الكلي ${W * 10} مم، والارتفاع ${H * 10} مم من الأرضية.`,
+    ...main.filter((p, i) => main.findIndex((x) => x.name === p.name) === i).map((p) => `${p.name}: عرض ${p.w * 10} × ارتفاع ${p.h * 10} × عمق ${p.d * 10} مم.`),
+    ...(cab ? [`خلوص الكونسول عن الأرض ${cab.y * 10} مم.`] : [])
+  ];
+}
+export const DEFAULT_MEP_NOTES = "ماسورة PVC مخفية قطر 50 مم [REV] بين خلف الشاشة والكونسول.\nمخارج كهرباء + HDMI + داتا خلف الشاشة على منسوب [REV].\nمخارج كهرباء داخل الكونسول للأجهزة [REV].\nمكان درايفر الليد داخل الكونسول ويسهل الوصول إليه.";
 
 export function decorImages(unit: CadElement): string | null {
   const box = (src: string | undefined, x: number, title: string) => (src ? `<image href="${src}" x="${x}" y="10" width="140" height="200"/>${text(x + 70, 222, title, 5)}` : "");

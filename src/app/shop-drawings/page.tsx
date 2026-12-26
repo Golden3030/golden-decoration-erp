@@ -42,7 +42,7 @@ import MepPanel, { type MepForm } from "@/components/shop-drawings/MepPanel";
 import { MEP, SHEET_NUMBERS, mepTables, nextTag } from "@/lib/sheetMep";
 import { buildWalls, elevationPages, wallTables, type Wall } from "@/lib/sheetWall";
 import DecorPanel from "@/components/shop-drawings/DecorPanel";
-import { cutList, decorDrawing, decorImages, decorTables, readParts } from "@/lib/sheetDecor";
+import { DEFAULT_MEP_NOTES, cutList, decorDrawing, decorImages, decorScales, decorTables, dimensionNotes, partCode, readParts } from "@/lib/sheetDecor";
 import PlumbingPanel, { type PlumbForm } from "@/components/shop-drawings/PlumbingPanel";
 import { DEFAULT_MATERIALS, PLUMB, plumbingTables } from "@/lib/sheetPlumbing";
 import ElectricalPanel, { type ElecForm } from "@/components/shop-drawings/ElectricalPanel";
@@ -661,20 +661,30 @@ export default function ShopDrawingsHubPage() {
       const parts = readParts(unit);
       if (!parts.length) return [];
       const outlets = scale ? buildWalls([{ ...unit, kind: "wl_wall" }], sockets, [], scale)[0].outlets.map((o) => ({ at: o.at, height: Number(o.el.height), label: "S" })) : [];
-      const notes = ["تفريد مبدئي يراجعه النجار مع المقاسات الفعلية بالموقع.", "مسارات الكابلات ونقاط الكهرباء تنسق مع لوحة الكهرباء.", "الخامات غير المعتمدة [REV]."];
-      const pages = [{
-        svg: decorDrawing(unit, outlets), heading: "JOINERY SHOP DRAWING", notes,
-        tables: [
-          { title: "جدول الخامات", headers: ["رقم", "القطعة", "المقاس سم", "الخامة"], widths: [9, 26, 28, 37], rows: parts.map((x, i) => [i + 1, x.name, `\u2066${x.w}×${x.h}×${x.d}\u2069`, x.material]) },
-          { title: "تفريد القطع", headers: ["القطعة", "الجزء", "طول", "عرض", "عدد"], widths: [34, 30, 13, 13, 10], rows: cutList(parts, Number(unit.data?.thickness) || 1.8) }
+      const lines = (value: string) => value.split("\n").filter((l) => l.trim());
+      const scales = decorScales(unit);
+      const shop = {
+        svg: decorDrawing(unit, outlets), heading: "TV UNIT & WALL DECOR SHOP DRAWING", scaleText: `1:${scales.front} / 1:${scales.section}`,
+        tables: [{
+          title: "جدول المكونات والخامات", headers: ["الكود", "المكوّن", "الخامة والتشطيب", "المواصفة"], widths: [13, 23, 42, 22],
+          rows: parts.map((x, i) => [partCode(parts, i), x.name, x.material, x.spec || "-"])
+        }],
+        sections: [
+          { title: "ملاحظات الأبعاد والسماكات", lines: dimensionNotes(unit) },
+          { title: "تنسيق الكهرباء / HDMI / LED", lines: lines(unit.data?.mep ?? DEFAULT_MEP_NOTES) },
+          { title: "ملاحظات التنفيذ", lines: lines(mepNotes) }
         ]
-      }];
-      const images = decorImages(unit);
-      return images ? [...pages, { svg: images, heading: "REFERENCE & 3D VIEW", notes: ["التصور للشكل العام فقط، والتنفيذ بمقاسات رسم التصنيع."], tables: [] }] : pages;
+      };
+      const carpenter = {
+        svg: decorImages(unit) || `<svg viewBox="0 0 290 236"></svg>`, heading: decorImages(unit) ? "REFERENCE & 3D VIEW" : "CUTTING LIST",
+        notes: ["تفريد مبدئي (سم) يراجعه النجار مع مقاسات الموقع."],
+        tables: [{ title: "تفريد القطع", headers: ["القطعة", "الجزء", "طول", "عرض", "عدد"], widths: [34, 30, 13, 13, 10], rows: cutList(parts, Number(unit.data?.thickness) || 1.8) }]
+      };
+      return [shop, carpenter];
     });
   };
   const mepNotes = notesByStep[currentStepCode] ?? (isDecor
-    ? "المقاسات تؤخذ من الموقع قبل التصنيع.\nخلوص تهوية خلف الشاشة والأجهزة.\nالخامات والألوان حسب العينات المعتمدة."
+    ? "كل المقاسات تراجع بالموقع قبل بدء التصنيع.\nتثبيت الكونسول على الحائط الإنشائي بكوابيل تحمل ثقيل.\nأخشاب معالجة ضد الحريق حسب الاعتماد [REV].\nالتنسيق مع إضاءة السقف."
     : currentStepCode === "GD-WAL-01"
     ? "تأكيد مقاسات البلاط وارتفاع الكسوة من العينة والسقف المعتمدين.\nالقصّات حول المخارج تنفذ بالقرص المخصص دون تغيير مواقعها.\nزوايا معدنية للأركان الخارجية ونهايات البلاط [REV]."
     : currentStepCode === "GD-FLR-01"
