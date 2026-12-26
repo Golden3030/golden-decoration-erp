@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Eye, Megaphone } from "lucide-react";
+import CollapseTitle, { useCollapse } from "@/components/ui/CollapseTitle";
 import { loadMarketing } from "@/lib/marketingData";
 import { breakevenRoas, campaignStats, type CampaignRow } from "@/lib/campaignStats";
 
@@ -16,6 +17,7 @@ const money = (n: number) => Math.round(n).toLocaleString("en-US");
 
 export default function CampaignStatus() {
   const router = useRouter();
+  const [open, toggle] = useCollapse("dash:campaigns");
   const [rows, setRows] = useState<CampaignRow[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -29,9 +31,10 @@ export default function CampaignStatus() {
   return (
     <section dir="rtl" className="rounded-2xl border border-[#D4AF37]/45 border-t-[3px] border-t-[#D4AF37] bg-gradient-to-br from-[#0E1D40] to-[#08122B] p-5 text-right font-alexandria">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-bold text-[#D4AF37]"><Megaphone size={18} />حالة الحملات الإعلانية</h2>
+        <CollapseTitle open={open} onToggle={toggle}><Megaphone size={18} />حالة الحملات الإعلانية</CollapseTitle>
         <button type="button" onClick={() => router.push("/marketing")} className="text-xs font-bold text-[#D4AF37] underline cursor-pointer">بيانات الإعلانات</button>
       </div>
+      <div hidden={!open}>
       <p className="mt-1 text-[11px] text-gray-400">التعادل: ROAS = {breakevenRoas()} على قيمة العقود، من أول تسجيل</p>
       {failed ? <p className="py-6 text-xs text-red-400">تعذّر تحميل بيانات الحملات.</p>
         : !rows ? <p className="py-6 text-xs text-gray-400 animate-pulse">جاري حساب الحملات...</p>
@@ -59,6 +62,7 @@ export default function CampaignStatus() {
             </table>
           </div>
         </>}
+      </div>
     </section>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import CollapseTitle, { useCollapse } from "@/components/ui/CollapseTitle";
 import { supabase } from "@/lib/supabaseClient";
 import { 
   Construction, 
@@ -36,6 +37,7 @@ function formatArchiveDate(dateStr: string): string {
 }
 
 export default function ProjectsTable() {
+  const [open, toggle] = useCollapse("dash:projects");
   const router = useRouter();
   const [projectsList, setProjectsList] = useState<ProjectTableItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -188,13 +190,13 @@ export default function ProjectsTable() {
         {/* ترويسة الجدول الإمبراطورية الفاخرة تزامناً مع اتجاه RTL الصحيح */}
         <div className="p-5 border-b border-[#D4AF37]/20 flex items-center gap-2.5 bg-[#D4AF37]/30">
           <Construction className="w-5 h-5 text-[#D4AF37] shrink-0 animate-pulse" />
-          <h2 className="text-[#D4AF37] text-sm font-bold select-none">
+          <CollapseTitle open={open} onToggle={toggle}>
             المشاريع الجارية بمواقع العمل الميدانية
-          </h2>
+          </CollapseTitle>
         </div>
 
         {/* تفعيل التمرير مذهب الألوان وحماية الجدول من التقاطع بـ whitespace-nowrap و min-w-[850px] بالكامل */}
-        <div className="overflow-x-auto w-full">
+        <div className={`overflow-x-auto w-full ${open ? "" : "hidden"}`}>
           {loading ? (
             <div className="p-16 text-center text-[#F0E6D2]/50 text-xs font-bold flex items-center justify-center gap-3">
               <span className="w-2 h-2 bg-[#D4AF37] rounded-full animate-bounce" />
