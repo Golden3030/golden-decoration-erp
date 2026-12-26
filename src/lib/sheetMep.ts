@@ -30,6 +30,9 @@ export const MEP: Record<string, Record<string, MepItem>> = {
     wl_open: { label: "فتحة باب / شباك", shape: "point", code: "OP", color: "#c026d3", fields: [["width", "العرض (م)", "0.9"], ["height", "الارتفاع (م)", "2.2"], ["sill", "الجلسة من الأرض (م)", "0"]] },
     wl_custom: { label: "عنصر آخر", shape: "point", code: "X", color: "#111827", fields: [["note", "ملاحظة", ""]] }
   },
+  "GD-ELV-01": {
+    dc_unit: { label: "وحدة ديكور", shape: "run", code: "D", color: "#a16207", fields: [["height", "الارتفاع سم", "280"], ["thickness", "سمك اللوح سم", "1.8"]] }
+  },
   "GD-GYP-01": {
     gy_std: { label: "جبس بورد عادي", shape: "zone", code: "C", color: "#6b7280", fill: "#9ca3af", fields: [["level", "المنسوب النهائي", REV], ["drop", "مقدار النزول", REV]] },
     gy_mr: { label: "جبس مقاوم رطوبة MR", shape: "zone", code: "C", color: "#15803d", fill: "#22c55e", fields: [["level", "المنسوب النهائي", REV], ["drop", "مقدار النزول", REV]] },
@@ -40,13 +43,13 @@ export const MEP: Record<string, Record<string, MepItem>> = {
     gy_custom: { label: "عنصر آخر", shape: "point", code: "X", color: "#111827", fields: [["note", "ملاحظة", ""]] }
   }
 };
-export const ALL_MEP: Record<string, MepItem> = { ...MEP["GD-HVC-01"], ...MEP["GD-FLR-01"], ...MEP["GD-WAL-01"], ...MEP["GD-GYP-01"] };
+export const ALL_MEP: Record<string, MepItem> = { ...MEP["GD-HVC-01"], ...MEP["GD-FLR-01"], ...MEP["GD-WAL-01"], ...MEP["GD-ELV-01"], ...MEP["GD-GYP-01"] };
 
 export const GYP_MATERIALS: [string, string][] = [["board", "نوع وسمك اللوح"], ["frame", "الهيكل المعدني"], ["spacing", "المسافات بين القطاعات"], ["fixing", "نظام التعليق والتثبيت"]];
 
 export const SHEET_NUMBERS: Record<string, string> = {
   "GD-ARC-00": "GD-ARC-00", "GD-FUR-01": "GD-FUR-01", "GD-EQP-01": "GD-EQP-01",
-  "GD-PLM-01": "GD-PLB-03", "GD-ELC-01": "GD-ELC-04", "GD-HVC-01": "GD-AC-05", "GD-GYP-01": "GD-CLG-06", "GD-FLR-01": "GD-TL-07", "GD-WAL-01": "GD-TL-08"
+  "GD-PLM-01": "GD-PLB-03", "GD-ELC-01": "GD-ELC-04", "GD-HVC-01": "GD-AC-05", "GD-GYP-01": "GD-CLG-06", "GD-FLR-01": "GD-TL-07", "GD-WAL-01": "GD-TL-08", "GD-ELV-01": "GD-DEC-09"
 };
 
 export const nextTag = (list: CadElement[], code: string) =>
@@ -76,10 +79,10 @@ export function mepSvg(el: CadElement, pts: { x: number; y: number }[], u: numbe
       word(x + w / 2, y + h / 2 - 7 * u, el.tag || "", 11) + word(x + w / 2, y + h / 2 + 7 * u, `CH = ${el.data?.level || REV}`, 9);
   }
   if (item.shape === "run") {
-    let out = `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" ${stroke(el.kind === "gy_pocket" || el.kind === "fl_strip" ? 6 : el.kind === "wl_wall" ? 7 : 2.5)}/>`;
+    let out = `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" ${stroke(el.kind === "gy_pocket" || el.kind === "fl_strip" ? 6 : el.kind === "wl_wall" || el.kind === "dc_unit" ? 7 : 2.5)}/>`;
     if (el.kind === "gy_section") {
       out += [a, b].map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${9 * u}" fill="#fff" stroke="${c}" stroke-width="${1.5 * u}"/>` + word(p.x, p.y, (el.tag || "S").replace("S-0", "").replace("S-", ""), 10, c)).join("");
-    } else if (el.tag) out += word((a.x + b.x) / 2, (a.y + b.y) / 2 - 11 * u, el.tag, el.kind === "wl_wall" ? 13 : 8, c);
+    } else if (el.tag) out += word((a.x + b.x) / 2, (a.y + b.y) / 2 - 11 * u, el.tag, el.kind === "wl_wall" || el.kind === "dc_unit" ? 13 : 8, c);
     return out;
   }
   if (item.shape === "box") {

@@ -41,6 +41,8 @@ import AnnotationPanel from "@/components/shop-drawings/AnnotationPanel";
 import MepPanel, { type MepForm } from "@/components/shop-drawings/MepPanel";
 import { MEP, SHEET_NUMBERS, mepTables, nextTag } from "@/lib/sheetMep";
 import { buildWalls, elevationPages, wallTables, type Wall } from "@/lib/sheetWall";
+import DecorPanel from "@/components/shop-drawings/DecorPanel";
+import { cutList, decorDrawing, decorImages, decorTables, readParts } from "@/lib/sheetDecor";
 import PlumbingPanel, { type PlumbForm } from "@/components/shop-drawings/PlumbingPanel";
 import { DEFAULT_MATERIALS, PLUMB, plumbingTables } from "@/lib/sheetPlumbing";
 import ElectricalPanel, { type ElecForm } from "@/components/shop-drawings/ElectricalPanel";
@@ -119,6 +121,8 @@ export default function ShopDrawingsHubPage() {
   const [mepForm, setMepForm] = useState<MepForm>({ kind: "", room: "", name: "", data: {} });
   const [mepData, setMepData] = useState<Record<string, string>>({});
   const [numbers, setNumbers] = useState<Record<string, string>>({});
+  const [unitId, setUnitId] = useState<string | null>(null);
+  const [decorRoom, setDecorRoom] = useState("");
   const [plumb, setPlumb] = useState<PlumbForm>({ kind: "pl_wc", install: "أرضي عادي", room: "", wd: '1/2"', height: "25", dd: '4" (110mm)', slope: "2%", to: "عمود الصرف", size: "", name: "" });
   const [elec, setElec] = useState<ElecForm>({ kind: "el_spot", circuit: "C1", height: "", box: "بدون", length: "", name: "" });
   const [equipment, setEquipment] = useState<EquipmentForm>({
@@ -647,7 +651,31 @@ export default function ShopDrawingsHubPage() {
         { x: (planSize.w / 1000) * metersPerPx, y: (planSize.h / 1000) * metersPerPx }
       )
     : [];
-  const mepNotes = notesByStep[currentStepCode] ?? (currentStepCode === "GD-WAL-01"
+  const isDecor = currentStepCode === "GD-ELV-01";
+  // صفحات الديكور: واجهة ومنظور وتفريد لكل وحدة، ثم صورها
+  const decorPages = () => {
+    if (!isDecor) return [];
+    const scale = metersPerPx && planSize ? { x: (planSize.w / 1000) * metersPerPx, y: (planSize.h / 1000) * metersPerPx } : null;
+    const sockets = (state.steps["GD-ELC-01"]?.status === "approved" ? state.steps["GD-ELC-01"].elements || [] : []).filter((e) => e.type === "symbol" && e.height);
+    return mepItems.flatMap((unit) => {
+      const parts = readParts(unit);
+      if (!parts.length) return [];
+      const outlets = scale ? buildWalls([{ ...unit, kind: "wl_wall" }], sockets, [], scale)[0].outlets.map((o) => ({ at: o.at, height: Number(o.el.height), label: "S" })) : [];
+      const notes = ["تفريد مبدئي يراجعه النجار مع المقاسات الفعلية بالموقع.", "مسارات الكابلات ونقاط الكهرباء تنسق مع لوحة الكهرباء.", "الخامات غير المعتمدة [REV]."];
+      const pages = [{
+        svg: decorDrawing(unit, outlets), heading: "JOINERY SHOP DRAWING", notes,
+        tables: [
+          { title: "جدول الخامات", headers: ["رقم", "القطعة", "المقاس سم", "الخامة"], widths: [9, 26, 28, 37], rows: parts.map((x, i) => [i + 1, x.name, `\u2066${x.w}×${x.h}×${x.d}\u2069`, x.material]) },
+          { title: "تفريد القطع", headers: ["القطعة", "الجزء", "طول", "عرض", "عدد"], widths: [34, 30, 13, 13, 10], rows: cutList(parts, Number(unit.data?.thickness) || 1.8) }
+        ]
+      }];
+      const images = decorImages(unit);
+      return images ? [...pages, { svg: images, heading: "REFERENCE & 3D VIEW", notes: ["التصور للشكل العام فقط، والتنفيذ بمقاسات رسم التصنيع."], tables: [] }] : pages;
+    });
+  };
+  const mepNotes = notesByStep[currentStepCode] ?? (isDecor
+    ? "المقاسات تؤخذ من الموقع قبل التصنيع.\nخلوص تهوية خلف الشاشة والأجهزة.\nالخامات والألوان حسب العينات المعتمدة."
+    : currentStepCode === "GD-WAL-01"
     ? "تأكيد مقاسات البلاط وارتفاع الكسوة من العينة والسقف المعتمدين.\nالقصّات حول المخارج تنفذ بالقرص المخصص دون تغيير مواقعها.\nزوايا معدنية للأركان الخارجية ونهايات البلاط [REV]."
     : currentStepCode === "GD-FLR-01"
     ? "تأكيد مقاسات البلاط والفواصل من العينة المعتمدة قبل التوريد.\nمراجعة المقاسات الصافية بالموقع قبل التوقيع.\nميول الأرضيات ناحية الصفايات حسب لوحة السباكة."
@@ -880,7 +908,7 @@ export default function ShopDrawingsHubPage() {
           name: mepForm.kind.endsWith("custom") ? mepForm.name || "عنصر" : undefined,
           tag: shape === "run" && mepItem.chain && mepForm.kind !== "gy_cove" ? undefined : nextTag(list, mepItem.code)
         }]);
-        if (shape === "zone") setTool(null);
+        if (shape === "zone" || isDecor) setTool(null);
       } else if (tool === "plumb") {
         const item = PLUMB[plumb.kind];
         const data = { wd: plumb.wd, dd: plumb.dd, slope: plumb.slope, to: plumb.to };
@@ -971,6 +999,7 @@ export default function ShopDrawingsHubPage() {
       const scale = metersPerPx && planSize ? { x: (planSize.w / 1000) * metersPerPx, y: (planSize.h / 1000) * metersPerPx } : undefined;
       return plumbingTables(piping, materials, scale);
     }
+    if (isDecor) return decorTables(mepItems);
     if (currentStepCode === "GD-WAL-01") return wallTables(walls, mepItems);
     if (isMep) return mepTables(currentStepCode, mepItems, mepData);
     if (currentStepCode !== "GD-ARC-00") return currentStepState.tables || [];
@@ -1367,7 +1396,31 @@ export default function ShopDrawingsHubPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-3 space-y-4 lg:max-h-[90vh] lg:overflow-y-auto">
-          {isMep && (
+          {isDecor && (
+            <DecorPanel
+              units={mepItems}
+              room={decorRoom}
+              setRoom={setDecorRoom}
+              selected={unitId}
+              setSelected={setUnitId}
+              tool={tool}
+              setTool={setTool}
+              hasScale={metersPerWidth !== null}
+              onStartDraw={() => {
+                setMepForm({ kind: "dc_unit", room: decorRoom, name: "", data: { height: "280", thickness: "1.8" } });
+                setUnitId(null);
+                setTool(tool === "mep" ? null : "mep");
+              }}
+              onData={(id, data) => setSheet("GD-ELV-01", (list) => list.map((e) => {
+                if (e.id !== id) return e;
+                const { width, ...rest } = data;
+                return { ...e, size: width ?? e.size, data: { ...e.data, ...rest } };
+              }))}
+              onDelete={(id) => setSheet("GD-ELV-01", (list) => list.filter((e) => e.id !== id))}
+            />
+          )}
+
+          {isMep && !isDecor && (
             <MepPanel
               code={currentStepCode}
               items={mepItems}
@@ -1592,7 +1645,10 @@ export default function ShopDrawingsHubPage() {
             underlay={underlay.map((e) => (e.type === "wall" ? { ...e, thickness } : e))}
             metersPerWidth={metersPerWidth}
             sheetNumber={numbers[currentStepCode]}
-            extraPages={elevationPages(walls)}
+            extraPages={isDecor ? decorPages() : elevationPages(walls).map((svg) => ({
+              svg, heading: "WALL ELEVATIONS", tables: sheetTables().filter((t) => t.title === "جدول الارتفاعات"),
+              notes: ["الواجهات منظورة من داخل الفراغ، والمقاسات تراجع بالموقع قبل التركيب."]
+            }))}
             exportNotes={isMep ? mepNotes.split("\n").filter((l) => l.trim()) : isPlumbing ? plumbNotes.split("\n").filter((l) => l.trim()) : isElectrical ? elecNotes.split("\n").filter((l) => l.trim()) : isEquipment ? (notesByStep["GD-EQP-01"] || "").split("\n").filter((l) => l.trim()) : []}
             highlightId={highlightId}
             approved={currentStepState.status === "approved"}

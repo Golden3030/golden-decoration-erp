@@ -45,7 +45,7 @@ interface Props {
   approved?: boolean;
   metersPerWidth?: number | null;
   exportNotes?: string[];
-  extraPages?: string[]; // صفحات واجهات الحوائط
+  extraPages?: { svg: string; heading: string; tables?: TableDef[]; notes?: string[] }[]; // واجهات الحوائط والديكور
   sheetNumber?: string;
   drawing?: DrawTool | null;
   onDraw?: (points: CadElement["points"]) => void;
@@ -107,7 +107,7 @@ export default function ShopDrawingA3Frame({
 }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
 
-  const kinds = Array.from(new Set(elements.filter((e) => KIND_LABELS[e.kind] && !["GD-ELC-01", "GD-PLM-01", "GD-HVC-01", "GD-GYP-01", "GD-FLR-01", "GD-WAL-01"].includes(drawingCode)).map((e) => e.kind)));
+  const kinds = Array.from(new Set(elements.filter((e) => KIND_LABELS[e.kind] && !["GD-ELC-01", "GD-PLM-01", "GD-HVC-01", "GD-GYP-01", "GD-FLR-01", "GD-WAL-01", "GD-ELV-01"].includes(drawingCode)).map((e) => e.kind)));
   const [planSize, setPlanSize] = useState<{ w: number; h: number } | null>(null);
   const [variant, setVariant] = useState("modified");
   const [exporting, setExporting] = useState(false);
@@ -152,6 +152,7 @@ export default function ShopDrawingA3Frame({
       "GD-GYP-01": "GYPSUM BOARD & CEILING PLAN",
       "GD-FLR-01": "FLOOR TILE SETTING-OUT PLAN",
       "GD-WAL-01": "WALL TILE SETTING-OUT PLAN",
+      "GD-ELV-01": "WALL DECOR & JOINERY PLAN",
       "GD-EQP-01": "EQUIPMENT & CEILING COORDINATION PLAN"
     };
     const sheets = picked.map((v) => {
@@ -190,7 +191,7 @@ export default function ShopDrawingA3Frame({
             ? Object.keys(PLUMB)
                 .filter((k) => elements.some((e) => e.kind === k))
                 .map((k) => (PIPE_STYLE[k] ? { label: PLUMB[k].label, color: PIPE_STYLE[k].color, dashed: PIPE_STYLE[k].dash } : { label: PLUMB[k].label, glyph: plumbGlyph(k, 1.6) }))
-            : ["GD-HVC-01", "GD-GYP-01", "GD-FLR-01", "GD-WAL-01"].includes(drawingCode)
+            : ["GD-HVC-01", "GD-GYP-01", "GD-FLR-01", "GD-WAL-01", "GD-ELV-01"].includes(drawingCode)
             ? Object.keys(ALL_MEP)
                 .filter((k) => elements.some((e) => e.kind === k))
                 .map((k) => (ALL_MEP[k].shape === "point" || ALL_MEP[k].shape === "box"
@@ -233,19 +234,19 @@ export default function ShopDrawingA3Frame({
     extraPages.forEach((page, i) => sheets.push({
       suffix: `details-${i + 1}`,
       svg: buildSheetSvg({
-        planSvg: page,
+        planSvg: page.svg,
         logo,
-        heading: "WALL ELEVATIONS",
+        heading: page.heading,
         drawingNo: `${sheetNumber || SHEET_NUMBERS[drawingCode]}/E${i + 1}`,
         project: titleBlockProject || projectName,
         owner: titleBlockOwner || clientName,
         block: titleBlockBlock || "",
         model: titleBlockModel || "",
         revision,
-        tables: tables.filter((t) => t.title === "جدول الارتفاعات"),
-        notes: ["الواجهات منظورة من داخل الفراغ، والمقاسات تراجع بالموقع قبل التركيب."],
+        tables: page.tables || [],
+        notes: page.notes || [],
         legend: [],
-        planW: 274,
+        planW: page.heading === "WALL ELEVATIONS" ? 274 : 290,
         planH: 236,
         noNorth: true,
         approved
