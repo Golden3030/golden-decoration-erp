@@ -74,7 +74,7 @@ export default function Tasks() {
         
         {/* رأس ترويسة المهام اليومية مع إحلال أيقونات Lucide الفاخرة للتحكم الفوري */}
         <div className="flex justify-between items-center border-b border-[#D4AF37] pb-3 mb-4 select-none">
-          <div className="flex items-center gap-3 justify-start bg-[#0b1b3d] px-3.5 py-2 rounded-xl border border-[#D4AF37]/15">
+          <div className="flex items-center gap-3 justify-start">
             <Target className="w-5 h-5 text-[#D4AF37] shrink-0 animate-pulse" />
             <h2 className="text-[#D4AF37] text-sm font-bold">
               المهام اليومية

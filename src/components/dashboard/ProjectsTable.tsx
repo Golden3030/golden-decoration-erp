@@ -20,6 +20,8 @@ interface ProjectTableItem {
   status: string;
   contract: string;
   due: string;
+  stage: string;
+  due_on: string;
 }
 
 // FIX: تنسيق التاريخ يدويًا لحل مشكلة الـ Hydration Mismatch
@@ -47,6 +49,7 @@ export default function ProjectsTable() {
           supabase
             .from("projects")
             .select(`
+              *,
               id,
               project_name,
               status,
@@ -108,6 +111,8 @@ export default function ProjectsTable() {
             start: creationDate.toLocaleDateString("en-CA"),
             delivery: deliveryDate.toLocaleDateString("en-CA"),
             progress: progressPercent,
+            stage: item.current_stage || "—",
+            due_on: item.delivery_date ? formatArchiveDate(item.delivery_date) : "—",
             status: projectStatus,
             contract: Number(contractValue).toLocaleString('en-US') + " ج.م",
             due: Number(remainingDueValue > 0 ? remainingDueValue : 0).toLocaleString('en-US') + " ج.م"
@@ -178,7 +183,7 @@ export default function ProjectsTable() {
         }
       `}} />
 
-      <div className="mt-6 bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] overflow-hidden shadow-2xl transition-all duration-300">
+      <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] overflow-hidden shadow-2xl transition-all duration-300">
         
         {/* ترويسة الجدول الإمبراطورية الفاخرة تزامناً مع اتجاه RTL الصحيح */}
         <div className="p-5 border-b border-[#D4AF37]/20 flex items-center gap-2.5 bg-[#D4AF37]/30">
@@ -202,6 +207,8 @@ export default function ProjectsTable() {
                   <th className="font-medium">المشروع</th>
                   <th className="font-medium">اسم العميل</th>
                   <th className="font-medium">نسبة الإنجاز الفعلي بالموقع</th>
+                  <th className="font-medium">المرحلة الحالية</th>
+                  <th className="font-medium">موعد التسليم</th>
                   <th className="text-center font-medium">الحالة الإدارية للتسليم</th>
                   <th className="font-medium">المستحقات المتبقية بالخارج</th>
                   <th className="text-center font-medium">الملف الفني ومخططات الـ 3D</th>
@@ -231,6 +238,9 @@ export default function ProjectsTable() {
                         <span className="text-[10px] text-[#F0E6D2]/60 font-mono font-bold">{project.progress}%</span>
                       </div>
                     </td>
+
+                    <td className="p-4 text-[#F0E6D2]/80 font-bold">{project.stage}</td>
+                    <td className="p-4 text-[#F0E6D2]/80 font-mono">{project.due_on}</td>
 
                     <td className="p-4 text-center">
                       {project.status === "جيد" ? (

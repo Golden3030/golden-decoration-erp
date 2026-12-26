@@ -6,6 +6,7 @@ import { TrendingUp, LineChart } from "lucide-react";
 
 export default function PerformanceChart() {
   const [chartData, setChartData] = useState<any[]>([]);
+  const [range, setRange] = useState<6 | 12>(12);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -75,6 +76,10 @@ export default function PerformanceChart() {
     aggregateAnnualFinancialData();
   }, []);
 
+  const month = new Date().getMonth();
+  const shown = range === 12 || chartData.length < 12 ? chartData : Array.from({ length: 6 }, (_, i) => chartData[(month - 5 + i + 12) % 12]);
+  const points = shown.map((m, i) => `${((shown.length - i - 0.5) / shown.length) * 100},${170 - m.incomePercent}`).join(" ");
+
   return (
     <>
       <style jsx global>{`
@@ -89,18 +94,27 @@ export default function PerformanceChart() {
       <div dir="rtl" className="h-full bg-[#07132a] border border-[#1f2d4d] rounded-2xl p-5 overflow-hidden transition-all duration-300 hover:border-[#D4AF37]/35 shadow-2xl font-alexandria">
         
         {/* ترويسة الكارت الفاخرة - تم ضبط التموضع ليبدأ من اليمين RTL مع دمج أيقونة Lucide */}
-        <div className="flex items-center gap-3 mb-6 justify-start border-b border-[#D4AF37] pb-3 bg-[#0b1b3d] p-3 rounded-xl select-none">
+        <div className="flex items-center gap-3 mb-6 justify-start border-b border-[#D4AF37] pb-3 select-none">
           <TrendingUp className="w-5 h-5 text-[#D4AF37] shrink-0 animate-pulse" />
           <h2 className="text-[#D4AF37] text-sm font-bold">
-            الإيرادات والمصروفات السنوية بالخزنة
+            أداء الأعمال
           </h2>
+          <div className="mr-auto flex gap-2">
+            {([6, 12] as const).map((r) => (
+              <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)}
+                className={`px-3 py-1.5 rounded-lg border border-[#D4AF37]/50 text-xs font-bold cursor-pointer ${range === r ? "bg-[#D4AF37] text-[#020B1C]" : "text-[#D4AF37]"}`}>{r === 6 ? "6 أشهر" : "12 شهر"}</button>
+            ))}
+          </div>
         </div>
 
         {loading ? (
           <div className="text-center text-xs text-[#F0E6D2]/45 py-24 animate-pulse font-semibold">جاري معالجة وتجميع القيود المالية سحابياً...</div>
         ) : (
-          <div className="h-[210px] flex items-end justify-between gap-1.5 px-1 md:px-4">
-            {chartData.map((item) => (
+          <div className="relative h-[210px] flex items-end justify-between gap-1.5 px-1 md:px-4">
+            <svg aria-hidden="true" viewBox="0 0 100 170" preserveAspectRatio="none" className="absolute inset-x-1 md:inset-x-4 bottom-7 h-[170px] w-[calc(100%-0.5rem)] md:w-[calc(100%-2rem)] pointer-events-none">
+              <polyline points={points} fill="none" stroke="#F3D58A" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+            </svg>
+            {shown.map((item) => (
               <div
                 key={item.month}
                 className="group relative flex flex-col items-center flex-1 transition-all duration-200"
@@ -114,14 +128,14 @@ export default function PerformanceChart() {
                 {/* الأعمدة المتناسقة والمسحوبة بملء الشاشة مع التوهج الناعم */}
                 <div className="flex items-end gap-1 w-full justify-center">
                   <div
-                    className="w-1.5 sm:w-2 bg-[#F0E6D2] rounded-t transition-all duration-300 shadow-[0_0_10px_rgba(240,230,210,0.2)] group-hover:scale-y-[1.03] group-hover:brightness-110"
+                    className="w-1.5 sm:w-2 bg-[#D4AF37] rounded-t transition-all duration-300 group-hover:scale-y-[1.03] group-hover:brightness-110"
                     style={{
                       height: `${item.incomePercent}px`
                     }}
                   />
 
                   <div
-                    className="w-1.5 sm:w-2 bg-[#D4AF37] rounded-t transition-all duration-300 shadow-[0_0_10px_rgba(212,175,55,0.2)] group-hover:scale-y-[1.03] group-hover:brightness-110"
+                    className="w-1.5 sm:w-2 bg-[#3B82F6] rounded-t transition-all duration-300 group-hover:scale-y-[1.03] group-hover:brightness-110"
                     style={{
                       height: `${item.expensePercent}px`
                     }}
@@ -141,12 +155,12 @@ export default function PerformanceChart() {
         <div className="flex justify-center gap-6 mt-5 text-xs select-none">
           
           <div className="flex items-center gap-2">
-            <div className="w-2.5 h-2.5 bg-[#F0E6D2] rounded-sm shadow-[0_0_6px_rgba(240,230,210,0.3)]" />
+            <div className="w-2.5 h-2.5 bg-[#D4AF37] rounded-sm" />
             <span className="text-[#F0E6D2]/75 font-semibold">الإيرادات (الوارد)</span>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="w-2.5 h-2.5 bg-[#D4AF37] rounded-sm shadow-[0_0_6px_rgba(212,175,55,0.3)]" />
+            <div className="w-2.5 h-2.5 bg-[#3B82F6] rounded-sm" />
             <span className="text-[#F0E6D2]/75 font-semibold">المصروفات (الصادر)</span>
           </div>
 

@@ -333,7 +333,7 @@ export default function DashboardPage() {
                 <span className="w-2.5 h-2.5 rounded-full bg-[#D4AF37] animate-pulse" />
               </h1>
               {/* تعديل لون الشرح أسفل العنوان للأبيض الصافي لتعزيز التباين البصري */}
-              <p className="text-white text-xs mt-2 ">مراقبة تفاعلية للعمليات والمؤشرات المالية والمشاريع الجارية.</p>
+              <p className="text-white text-xs mt-2 ">نحو إدارة أذكى لنجاح أكبر · <LiveClock /></p>
             </div>
 
             <button
@@ -361,26 +361,22 @@ export default function DashboardPage() {
             )}
           </div>
 
-          {/* 2. المشاريع: كل مكون بطاقة مستقلة بعنوانها */}
-          {isOperationalStaff && <ProjectsTable />}
-
-          {/* 3. المهام والتدفقات النقدية */}
+          {/* 2. أداء الأعمال ومركز الإشعارات */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-            {isEngineeringStaff && <div className="h-105 [&>div]:overflow-y-auto"><Tasks /></div>}
-            {isFinancialStaff && <div className="xl:col-span-2 h-105 [&>div]:overflow-y-auto"><PerformanceChart /></div>}
+            {isFinancialStaff && <div className="h-105 [&>div]:overflow-y-auto [&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B] xl:col-span-2"><PerformanceChart /></div>}
+            {isOperationalStaff && <div className="h-105 [&>div]:overflow-y-auto [&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B]"><Notifications /></div>}
           </div>
 
-          {/* 4. المؤشرات والتنبيهات */}
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-            {isFinancialStaff && <div className="h-105 [&>div]:overflow-y-auto"><PerformanceIndicators /></div>}
-            {isOperationalStaff && <div className="xl:col-span-2 h-105 [&>div]:overflow-y-auto"><Notifications /></div>}
-          </div>
+          {/* 3. المشروعات الحالية */}
+          {isOperationalStaff && <div className="[&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B]"><ProjectsTable /></div>}
 
-          {/* 5. الأنشطة والتعاقدات والتقويم */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="h-105 [&>div]:overflow-y-auto"><RecentActivities /></div>
-            <div className="h-105 [&>div]:overflow-y-auto"><UpcomingProjects /></div>
+          {/* 4. باقي الأقسام */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+            {isEngineeringStaff && <div className="h-105 [&>div]:overflow-y-auto [&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B]"><Tasks /></div>}
+            {isFinancialStaff && <div className="h-105 [&>div]:overflow-y-auto [&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B]"><PerformanceIndicators /></div>}
             <MiniCalendar />
+            <div className="h-105 [&>div]:overflow-y-auto [&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B]"><UpcomingProjects /></div>
+            <div className="h-105 [&>div]:overflow-y-auto [&>div]:!border-[#D4AF37]/35 [&>div]:!bg-gradient-to-br [&>div]:from-[#0E1D40] [&>div]:to-[#08122B]"><RecentActivities /></div>
           </div>
 
         </div>
@@ -389,14 +385,28 @@ export default function DashboardPage() {
   );
 }
 
+// التاريخ والساعة (بيتحسبوا في المتصفح بس)
+function LiveClock() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const t = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  return <span className="text-[#D4AF37]">{now?.toLocaleString("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })}</span>;
+}
+
 // بطاقة مؤشر
 function StatCard({ icon, label, hint, value, onClick }: { icon: React.ReactNode, label: string, hint: string, value: number | string, onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
-      className="h-full text-right p-5 rounded-2xl bg-gradient-to-b from-[#0b1b3d] to-[#07132a] border border-[#D4AF37]/25 hover:border-[#D4AF37] hover:-translate-y-1 transition duration-300 shadow-lg cursor-pointer">
-      <span className="flex items-center gap-2 text-[#D4AF37]">{icon}<span className="text-sm font-bold text-white">{label}</span></span>
-      <span className="block mt-3 text-2xl font-black text-[#D4AF37]">{value}</span>
-      <span className="block mt-1 text-xs text-gray-400">{hint}</span>
+      className="h-full flex items-center gap-5 text-right p-5 rounded-2xl bg-gradient-to-br from-[#0E1D40] to-[#08122B] border border-[#D4AF37]/45 hover:border-[#D4AF37] hover:-translate-y-1 transition duration-300 shadow-lg cursor-pointer">
+      <span className="text-[#D4AF37] [&>svg]:w-11 [&>svg]:h-11 [&>svg]:stroke-[1.5]">{icon}</span>
+      <span>
+        <span className="block text-3xl font-black text-[#D4AF37]">{value}</span>
+        <span className="block mt-1 text-base font-bold text-white">{label}</span>
+        <span className="block text-xs text-gray-400">{hint}</span>
+      </span>
     </button>
   );
 }

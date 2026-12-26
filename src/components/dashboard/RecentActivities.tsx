@@ -94,7 +94,7 @@ export default function RecentActivities() {
       <div dir="rtl" className="h-full bg-[#07132a] border border-[#1f2d4d] rounded-2xl p-5 overflow-hidden transition-all duration-300 hover:border-[#D4AF37]/35 shadow-2xl font-alexandria">
         
         {/* ترويسة الجدول الإمبراطورية الفاخرة مع اتجاه RTL الصحيح ورموز النخبة */}
-        <div className="flex items-center gap-3 mb-6 justify-start border-b border-[#243556] pb-3 bg-[#0b1b3d] p-3 rounded-xl select-none">
+        <div className="flex items-center gap-3 mb-6 justify-start border-b border-[#243556] pb-3 select-none">
           <History className="w-5 h-5 text-[#D4AF37] shrink-0 animate-pulse" />
           <h2 className="text-[#D4AF37] text-sm font-bold">
             آخر الأنشطة والقيود المالية
