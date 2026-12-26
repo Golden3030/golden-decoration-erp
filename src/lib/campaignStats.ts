@@ -8,9 +8,9 @@ export type CampaignState = "win" | "watch" | "lose" | "nospend";
 export interface CampaignRow { name: string; spend: number; leads: number; visits: number; contracts: number; revenue: number; collected: number; roas: number | null; state: CampaignState }
 
 export interface CampaignInput {
-  ads: { id: string; campaign: string }[];
-  spend: { ad_id: string; day: string; spend: number | string }[];
-  leads: { ad_id: string | null; customer_id: string; visit_done_at: string | null }[];
+  ads: { id: string; campaign: string; name?: string }[];
+  spend: { ad_id: string; day: string; spend: number | string; impressions?: number; clicks?: number }[];
+  leads: { ad_id: string | null; customer_id: string; visit_done_at: string | null; visit_booked_at?: string | null; quoted_at?: string | null; qualified?: boolean }[];
   contracted: string[];
   projects: { id: string; customer_id: string; value: number }[];
   payments: { project_id: string | null; amount: number | string }[];
@@ -34,6 +34,6 @@ export function campaignStats(i: CampaignInput): CampaignRow[] {
     const first = days.filter((s) => Number(s.spend) > 0).map((s) => s.day).sort()[0];
     const age = first ? (Date.parse(i.today) - Date.parse(first)) / 86400000 : 0;
     const state: CampaignState = roas === null ? "nospend" : roas >= breakevenRoas() ? "win" : age <= WATCH_DAYS ? "watch" : "lose";
-    return { name, spend, leads: leads.length, visits: leads.filter((l) => l.visit_done_at).length, contracts: won.size, revenue, collected, roas, state };
+    return { name, spend, leads: leads.length, visits: leads.filter((l) => l.visit_done_at || l.quoted_at || won.has(l.customer_id)).length, contracts: won.size, revenue, collected, roas, state };
   }).sort((a, b) => b.spend - a.spend);
 }

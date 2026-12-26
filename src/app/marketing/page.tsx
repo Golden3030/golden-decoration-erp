@@ -7,6 +7,7 @@ import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import ToggleSwitch from "@/components/ui/ToggleSwitch";
+import AdReport from "@/components/marketing/AdReport";
 import CampaignList from "@/components/marketing/CampaignList";
 import { DateField, NumberField } from "@/components/marketing/Fields";
 import { parseSpendRows, responseMinutes, type SpendRow } from "@/lib/marketing";
@@ -34,7 +35,7 @@ async function saveSpend(rows: SpendRow[]) {
 }
 
 export default function MarketingPage() {
-  const [tab, setTab] = useState<"spend" | "leads">("spend");
+  const [tab, setTab] = useState<"spend" | "leads" | "report">("spend");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [ads, setAds] = useState<Ad[]>([]);
@@ -123,10 +124,10 @@ export default function MarketingPage() {
         <Header />
         <div className="w-full max-w-6xl mx-auto p-4 lg:p-8 space-y-4">
       <h1 className="text-lg font-black text-[#D4AF37]">بيانات الإعلانات</h1>
-      <SegmentedTabs options={[{ key: "spend", label: "الصرف" }, { key: "leads", label: "مصدر العملاء" }]} value={tab} onChange={(k) => { setTab(k); setMsg(""); }} />
+      <SegmentedTabs options={[{ key: "spend", label: "الصرف" }, { key: "leads", label: "مصدر العملاء" }, { key: "report", label: "التقييم" }]} value={tab} onChange={(k) => { setTab(k); setMsg(""); }} />
       {msg && <p className="text-xs border border-[#D4AF37]/30 rounded-xl p-3">{msg}</p>}
 
-      {tab === "spend" ? (
+      {tab === "report" ? <AdReport /> : tab === "spend" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
           <label className="block text-xs md:col-span-2">ملف Meta (CSV أو Excel) بالأيام وعلى مستوى الإعلان
             <input type="file" accept=".csv,.xlsx" disabled={busy} className={`${box} py-2`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
