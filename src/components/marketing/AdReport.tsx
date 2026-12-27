@@ -7,7 +7,6 @@ import { averageQuality, qualityLabel } from "@/lib/leadQuality";
 import { inPeriod } from "@/lib/reportStats";
 import { loadMarketing } from "@/lib/marketingData";
 import { adStats, funnel, type AdRow, type Stage } from "@/lib/adStats";
-import { breakevenRoas } from "@/lib/campaignStats";
 
 const advice = {
   win: ["زوّد الميزانية", "text-green-400 border-green-500/40"],
@@ -59,16 +58,17 @@ export default function AdReport() {
 
       <section className={card}>
         <h2 className="text-sm font-bold text-[#D4AF37]">ترتيب الإعلانات</h2>
-        <p className="text-[11px] text-gray-400 mb-2">الأعلى ROAS أولاً · التعادل {breakevenRoas()} · حسب الفترة المختارة</p>
+        <p className="text-[11px] text-gray-400 mb-2">الأعلى ROAS أولاً · كسبان لما أتعابك تغطي الصرف · حسب الفترة المختارة</p>
         {!data.rows.length ? <p className="text-xs text-gray-400">مفيش إعلانات مسجلة.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-xs text-center">
-              <thead><tr className="text-[#D4AF37]">{["الإعلان", "الصرف", "ليدز", "تكلفة الليد", "معاينات", "تكلفة المعاينة", "تعاقدات", "جودة الليد", "ROAS", "التوصية"].map((h) => <th key={h} className="py-2">{h}</th>)}</tr></thead>
+              <thead><tr className="text-[#D4AF37]">{["الإعلان", "الصرف", "ليدز", "تكلفة الليد", "معاينات", "تكلفة المعاينة", "تعاقدات", "أتعابك", "جودة الليد", "ROAS", "التوصية"].map((h) => <th key={h} className="py-2">{h}</th>)}</tr></thead>
               <tbody>
                 {data.rows.map((r) => (
                   <tr key={r.id} className="border-t border-white/10 font-bold">
                     <td className="py-3 text-right">{r.name}<span className="block text-[10px] text-gray-400">{r.campaign}</span></td>
                     <td>{money(r.spend)}</td><td>{r.leads}</td><td>{money(r.costPerLead)}</td><td>{r.visits}</td><td>{money(r.costPerVisit)}</td><td>{r.contracts}</td>
+                    <td>{money(r.profit)}</td>
                     <td>{(() => {
                       const q = averageQuality(scoped.leads.filter((l) => l.ad_id === r.id));
                       return q ? <>{q.score} · {qualityLabel(q.score)}<span className="block text-[10px] text-gray-400">من {q.rated} متقيم</span></> : <span className="text-gray-400">لسه متقيمش</span>;

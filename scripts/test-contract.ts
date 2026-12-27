@@ -24,3 +24,11 @@ assert.equal(supervisionFee(500000, 20), 100000);
 assert.equal(supervisionFee(500000, 15, 90000), 90000);
 assert.equal(supervisionFee(500000, 20, null), 100000);
 console.log("OK fee");
+
+import { companyFee } from "../src/lib/contractPath";
+// باليد: باقة 540,000×25% = 135,000 ، إشراف 20% من 600,000 = 100,000 ، ثابتة 90×1000 = 90,000 ، غير محدد 120,000 → 20,000
+assert.equal(companyFee({ value: 540000, path: "package", area: 90 }), 135000);
+assert.equal(companyFee({ value: 600000, path: "supervision", area: 90 }), 100000);
+assert.equal(companyFee({ value: 590000, path: "fixed", area: 90 }), 90000);
+assert.equal(companyFee({ value: 120000 }), 20000);
+console.log("OK company fee");

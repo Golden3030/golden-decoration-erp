@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabaseClient";
+import { companyFee } from "@/lib/contractPath";
 import { pickEstimateHeader } from "@/lib/estimateHeader";
 import { fromCrm, type CrmActivity } from "@/lib/crmDerived";
 import { requestLeads } from "@/lib/requestLeads";
@@ -31,9 +32,10 @@ export async function loadMarketing(): Promise<CampaignInput> {
   const users = await all("users", "id,name", ["id"]);
   const userName = new Map(users.map((u) => [u.id, u.name]));
   const salesOf = new Map(customers.map((c) => [c.id, userName.get(c.assigned_to) ?? null]));
-  const [logs, appointments] = await Promise.all([
+  const [logs, appointments, terms] = await Promise.all([
     all("customer_logs", "id,customer_id,created_at", ["id"]),
     all("appointments", "id,participant_id,appointment_type,status,start_time,created_at", ["id"]),
+    all("crm_contract_terms", "customer_id,path,manual_value", ["customer_id"]),
   ]);
   const activity: CrmActivity = {
     logs, appointments, areas: projects,
@@ -51,7 +53,13 @@ export async function loadMarketing(): Promise<CampaignInput> {
       };
     }), ...requestLeads(requests)],
     contracted: customers.filter((c) => c.status === "تم التعاقد").map((c) => c.id),
-    projects: projects.map((p) => ({ id: p.id, customer_id: p.customer_id, value: Number(pickEstimateHeader<any>(p.estimate_headers)?.grand_total || p.contract_value || 0) })),
+    projects: projects.map((p) => {
+      const t = terms.find((x) => x.customer_id === p.customer_id);
+      const estimate = Number(pickEstimateHeader<any>(p.estimate_headers)?.grand_total || 0);
+      // في الباقة قيمة العقد هي سعر الباقة، مش مقايسة البنود
+      const value = t?.path === "package" ? Number(p.contract_value || estimate) : Number(estimate || p.contract_value || 0);
+      return { id: p.id, customer_id: p.customer_id, value, fee: companyFee({ value, path: t?.path, area: p.area, manual: t?.manual_value }) };
+    }),
     payments: payments.filter((t) => t.type === "inflow"),
     today: new Date().toLocaleDateString("en-CA"),
   };

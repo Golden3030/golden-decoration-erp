@@ -15,7 +15,7 @@ const rows = campaignStats({
   today: "2026-12-26",
 });
 const get = (n: string) => rows.find((r) => r.name === n)!;
-assert.deepEqual(get("A"), { name: "A", spend: 50000, leads: 2, visits: 1, contracts: 1, revenue: 500000, collected: 150000, roas: 10, state: "win" });
+assert.deepEqual(get("A"), { name: "A", spend: 50000, leads: 2, visits: 1, contracts: 1, revenue: 500000, profit: 83333, collected: 150000, roas: 10, state: "win" });
 assert.equal(get("B").state, "watch"); // 25 يوم من غير تعاقد
 assert.equal(get("C").roas, 5);
 assert.equal(get("C").state, "lose");  // أقل من 6 وأقدم من 60 يوم

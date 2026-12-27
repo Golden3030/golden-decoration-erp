@@ -30,3 +30,16 @@ export function contractTotal(i: { path: PathKind | ""; area: number; packageNam
 // أتعاب الإشراف في المقايسة: مبلغ ثابت لو المسار "نسبة ثابتة"، وإلا نسبة من التكلفة
 export const supervisionFee = (direct: number, percent: number, fixed?: number | string | null) =>
   fixed !== null && fixed !== undefined && fixed !== "" ? Number(fixed) : (direct * percent) / 100;
+
+export const PACKAGE_MARGIN = 25;     // ربح الباقة % من سعر العقد
+export const DEFAULT_SUPERVISION = 20; // للعقود اللي مسارها مش متسجل
+
+// ربح الشركة من العقد حسب مساره
+export function companyFee(i: { value: number; path?: string | null; area?: number; manual?: number }): number {
+  const area = Number(i.area) || 0;
+  const rate = (kind: "supervision" | "fixed") => (area > 0 && area < MIN_AREA ? Number(i.manual) || null : autoRate(kind, area));
+  if (i.path === "package") return (i.value * PACKAGE_MARGIN) / 100;
+  if (i.path === "fixed") { const per = rate("fixed"); if (per) return area * per; }
+  const pct = (i.path === "supervision" && rate("supervision")) || DEFAULT_SUPERVISION;
+  return (i.value * pct) / (100 + pct); // الإشراف مضاف فوق التكلفة
+}
