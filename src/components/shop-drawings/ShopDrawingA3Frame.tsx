@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Printer, Download } from "lucide-react";
 import GoldButton from "@/components/ui/GoldButton";
 import CadSheet from "./CadSheet";
+import DecorViewer from "./DecorViewer";
 import CadViewer, { type DrawTool } from "./CadViewer";
 import { KIND_LABELS, type CadElement } from "@/lib/cadTypes";
 import { ELEC, glyph } from "@/lib/sheetElectrical";
@@ -45,7 +46,11 @@ interface Props {
   approved?: boolean;
   metersPerWidth?: number | null;
   exportNotes?: string[];
-  extraPages?: { svg: string; heading: string; tables?: TableDef[]; notes?: string[]; sections?: { title: string; lines: string[] }[]; scaleText?: string; number?: string; planW?: number; legend?: { label: string; code?: string; color?: string; dashed?: boolean }[] }[]; // واجهات الحوائط والديكور
+  extraPages?: { svg: string; heading: string; tables?: TableDef[]; notes?: string[]; sections?: { title: string; lines: string[] }[]; scaleText?: string; number?: string; planW?: number; legend?: { label: string; code?: string; color?: string; dashed?: boolean }[]; unitId?: string; tab?: string }[];
+  activeUnit?: CadElement;
+  onUnitData?: (id: string, data: Record<string, string>) => void;
+  dimActive?: boolean;
+  onDimTool?: () => void; // واجهات الحوائط والديكور
   sheetNumber?: string;
   drawing?: DrawTool | null;
   onDraw?: (points: CadElement["points"]) => void;
@@ -100,6 +105,10 @@ export default function ShopDrawingA3Frame({
   metersPerWidth,
   exportNotes = [],
   extraPages = [],
+  activeUnit,
+  onUnitData,
+  dimActive,
+  onDimTool,
   sheetNumber,
   drawing,
   onDraw,
@@ -126,6 +135,8 @@ export default function ShopDrawingA3Frame({
 
   const isDecor = drawingCode === "GD-ELV-01";
   const [decorLogo, setDecorLogo] = useState<string | null>(null);
+  const [allUnits, setAllUnits] = useState(false);
+  const unitPages = extraPages.filter((x) => x.unitId === activeUnit?.id);
   useEffect(() => {
     if (isDecor) toDataUrl("/logo.png").then(setDecorLogo).catch(() => setDecorLogo(null));
   }, [isDecor]);
@@ -144,7 +155,7 @@ export default function ShopDrawingA3Frame({
     if (isDecor) {
       if (!extraPages.length) throw new Error("أضف وحدة ديكور أولاً.");
       const logo = await toDataUrl("/logo.png").catch(() => null);
-      return extraPages.map((page, i) => decorSheet(page, logo, i));
+      return (allUnits ? extraPages : unitPages).map((page, i) => decorSheet(page, logo, i));
     }
     if (!imageSrc || !planSize) throw new Error("انتظر تحميل المسقط أولاً.");
     const picked = !isArc ? [VARIANTS[1]] : variant === "all" ? VARIANTS : VARIANTS.filter((v) => v.key === variant);
@@ -297,7 +308,8 @@ export default function ShopDrawingA3Frame({
   if (isDecor) {
     return (
       <div className="space-y-3">
-        <div className="flex gap-2 justify-end">
+        <div className="flex gap-2 justify-end items-center">
+          <label className="text-[11px] text-[#D4AF37] flex items-center gap-1"><input type="checkbox" checked={allUnits} onChange={(e) => setAllUnits(e.target.checked)} /> تصدير كل الوحدات</label>
           <button type="button" disabled={exporting || !extraPages.length} onClick={() => runExport("png")} className="h-9 px-3 rounded-xl border border-[#243556] text-[#D4AF37] text-xs cursor-pointer disabled:opacity-50">
             {exporting ? "جاري التجهيز..." : "صورة عالية الجودة"}
           </button>
@@ -305,12 +317,11 @@ export default function ShopDrawingA3Frame({
             <Printer size={14} /> PDF / طباعة A3
           </GoldButton>
         </div>
-        {extraPages.length === 0 && (
-          <div className="bg-white text-gray-500 rounded-xl aspect-[420/297] flex items-center justify-center text-sm">ورقة بيضاء: أضف مكتبة تلفزيون أو بانوهات من القائمة.</div>
-        )}
-        {extraPages.map((page, i) => (
-          <div key={i} className="bg-white rounded-xl overflow-hidden [&>svg]:block [&>svg]:w-full [&>svg]:h-auto" dangerouslySetInnerHTML={{ __html: decorSheet(page, decorLogo, i).svg }} />
-        ))}
+        <DecorViewer
+          pages={unitPages.map((page, i) => ({ title: page.tab || page.heading, svg: decorSheet(page, decorLogo, i).svg }))}
+          unit={activeUnit}
+          onData={(id, data) => onUnitData?.(id, data)}
+        />
       </div>
     );
   }
@@ -418,6 +429,11 @@ export default function ShopDrawingA3Frame({
         </div>
 
         <div className="flex items-center gap-2">
+          {onDimTool && (
+            <button type="button" onClick={onDimTool} className={`h-9 px-3 rounded-xl border-2 text-xs text-[#D4AF37] cursor-pointer ${dimActive ? "border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.35)]" : "border-[#243556]"}`}>
+              📏 {dimActive ? "انقر نقطتين (Esc للخروج)" : "خط أبعاد"}
+            </button>
+          )}
           {isArc && (
             <select
               value={variant}

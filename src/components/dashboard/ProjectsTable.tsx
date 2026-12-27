@@ -95,7 +95,7 @@ export default function ProjectsTable() {
           const hasOverdueTasks = projectTasks.some((t: any) => t.status !== "completed" && t.due_date < todayStr);
           const projectStatus = hasOverdueTasks ? "متأخر" : "جيد";
 
-          const contractValue = item.estimate_headers?.[0]?.grand_total || (Number(item.area || 0) * 5000);
+          const contractValue = item.estimate_headers?.[0]?.grand_total || Number(item.contract_value || 0);
 
           const totalCollectedForProject = rawTransactions
             .filter((trans: any) => trans.project_id === item.id)

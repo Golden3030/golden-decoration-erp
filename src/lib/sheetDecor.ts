@@ -1,6 +1,7 @@
 // الديكورات والنجارة: كل وحدة قطع بمقاسات (سم)، ومنها الواجهة والمنظور وتفريد القطع
 import type { CadElement } from "@/lib/cadTypes";
 import type { SheetTable } from "@/lib/sheetData";
+import { moldingScale } from "@/lib/sheetMolding";
 
 export const PART_KINDS: Record<string, string> = { panel: "لوح / تجليد", slats: "شرائح WPC", marble: "رخام / بديل", cabinet: "وحدة تخزين", shelf: "رف", tv: "تلفزيون", led: "إضاءة LED", frame: "برواز بانوه", niche: "تجويف عرض" };
 export interface Part { kind: string; name: string; x: number; y: number; w: number; h: number; d: number; material: string; doors: number; shelves: number; spec?: string }
@@ -46,6 +47,27 @@ export function cutList(parts: Part[], t: number): [string, string, number, numb
     else if (p.kind !== "tv" && p.kind !== "led") add(i, p.name, p.kind === "shelf" ? "رف" : p.kind === "frame" ? "برواز (محيط)" : "لوح", p.w, p.kind === "shelf" ? p.d : p.h);
   });
   return rows;
+}
+
+// تحويل السنتيمتر إلى موضع على الورقة، حسب نوع الوحدة
+export function decorFrame(unit: CadElement): { ox: number; oy: number; k: number } {
+  return unit.data?.type === "molding" ? { ox: 16, oy: 180, k: 10 / moldingScale(unit) } : { ox: 14, oy: 132, k: 10 / decorScales(unit).front };
+}
+export const readDims = (unit: CadElement): number[][] => {
+  try { return JSON.parse(unit.data?.dims || "[]"); } catch { return []; }
+};
+// خطوط الأبعاد اليدوية تُضاف داخل الرسم فتظهر في الصورة والـ PDF
+export function withDims(svg: string, unit: CadElement): string {
+  const { k } = decorFrame(unit);
+  const lines = readDims(unit).map(([x1, y1, x2, y2]) => {
+    const mm = Math.round((Math.hypot(x2 - x1, y2 - y1) / k) * 10);
+    let angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+    if (angle > 90 || angle <= -90) angle += 180;
+    const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+    const tick = (x: number, y: number) => `<path d="M${x - 1},${y + 1} L${x + 1},${y - 1}" stroke="#1d4ed8" stroke-width="0.4"/>`;
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1d4ed8" stroke-width="0.25"/>${tick(x1, y1)}${tick(x2, y2)}<text x="${cx}" y="${cy - 0.8}" font-size="2.6" fill="#1d4ed8" text-anchor="middle" stroke="#fff" stroke-width="0.8" paint-order="stroke" transform="rotate(${angle} ${cx} ${cy})">${mm}</text>`;
+  }).join("");
+  return svg.replace(/<\/svg>$/, `${lines}</svg>`);
 }
 
 export function decorTables(units: CadElement[]): SheetTable[] {

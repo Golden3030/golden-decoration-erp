@@ -29,6 +29,7 @@ import {
   PlusCircle
 } from "lucide-react";
 import UnassignedCustomers from "@/components/CRM/UnassignedCustomers";
+import NewLeadFields, { EMPTY_LEAD, saveNewLead, type NewLead } from "@/components/CRM/NewLeadFields";
 
 interface Customer {
   id: string;
@@ -53,6 +54,7 @@ export default function CustomersPage() {
 
   // حالة لتتبع ما إذا كان المستخدم يقوم بتسجيل عميل جديد حراً
   const [isAddingNew, setIsAddingNew] = useState(false);
+  const [newLead, setNewLead] = useState<NewLead>(EMPTY_LEAD);
 
   // 🌟 حالة تتبع وفتح شاشة استيراد شيت الإكسيل لحظياً
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -113,6 +115,7 @@ export default function CustomersPage() {
     setCMobile("");
     setCPhone("");
     setCEmail("");
+    setNewLead(EMPTY_LEAD);
     setCAddress("");
     setCStatus("جديد");
     setCAssignedTo("");
@@ -202,6 +205,8 @@ export default function CustomersPage() {
           .insert([payload]);
 
         if (error) throw error;
+        const problem = await saveNewLead(generatedCode, cName, newLead);
+        if (problem) alert("العميل اتحفظ، لكن:\n" + problem);
 
         if (assignedRepId) {
           await supabase.from("notifications").insert({
@@ -464,7 +469,7 @@ export default function CustomersPage() {
                 </div>
 
                 <div className="col-span-1 sm:col-span-2">
-                  <label className="block text-[#D4AF37] font-black mb-1.5 text-[10px]">عنوان المراسلة والإقامة بالتفصيل *</label>
+                  <label className="block text-[#D4AF37] font-black mb-1.5 text-[10px]">عنوان العميل (السكن) *</label>
                   <input
                     type="text"
                     placeholder="المحافظة، المدينة، اسم الشارع ورقم المبنى بالتفصيل..."
@@ -475,16 +480,7 @@ export default function CustomersPage() {
                 </div>
 
 
-                <div>
-                  <label className="block text-[#D4AF37] font-black mb-1.5 text-[10px]">البريد الإلكتروني للعميل</label>
-                  <input
-                    type="email"
-                    placeholder="email@example.com"
-                    value={cEmail}
-                    onChange={(e) => setCEmail(e.target.value)}
-                    className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/20 text-[#F0E6D2] px-4 outline-none font-mono focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37]/30 transition-all placeholder:text-[#F0E6D2]/20 text-xs font-medium"
-                  />
-                </div>
+                {isAddingNew && <NewLeadFields value={newLead} onChange={setNewLead} />}
 
                 <div>
                   <label className="block text-[#D4AF37] font-black mb-1.5 text-[10px]">موظف المبيعات المسؤول عن المتابعة</label>

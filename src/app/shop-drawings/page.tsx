@@ -44,7 +44,7 @@ import MepPanel, { type MepForm } from "@/components/shop-drawings/MepPanel";
 import { MEP, SHEET_NUMBERS, mepTables, nextTag } from "@/lib/sheetMep";
 import { buildWalls, elevationPages, wallTables, type Wall } from "@/lib/sheetWall";
 import DecorPanel from "@/components/shop-drawings/DecorPanel";
-import { DEFAULT_MEP_NOTES, cutList, decorDrawing, decorImages, decorScales, decorTables, dimensionNotes, partCode, readParts } from "@/lib/sheetDecor";
+import { DEFAULT_MEP_NOTES, cutList, withDims, decorDrawing, decorImages, decorScales, decorTables, dimensionNotes, partCode, readParts } from "@/lib/sheetDecor";
 import PlumbingPanel, { type PlumbForm } from "@/components/shop-drawings/PlumbingPanel";
 import { DEFAULT_MATERIALS, PLUMB, plumbingTables } from "@/lib/sheetPlumbing";
 import ElectricalPanel, { type ElecForm } from "@/components/shop-drawings/ElectricalPanel";
@@ -659,7 +659,7 @@ export default function ShopDrawingsHubPage() {
   const decorPages = () => {
     if (!isDecor) return [];
     const counters = { tv: 0, molding: 0 };
-    return mepItems.flatMap((unit): { svg: string; heading: string; number?: string; planW?: number; scaleText?: string; notes?: string[]; tables?: SheetTable[]; sections?: { title: string; lines: string[] }[]; legend?: { label: string; code?: string; color?: string; dashed?: boolean }[] }[] => {
+    return mepItems.flatMap((unit): { svg: string; heading: string; number?: string; planW?: number; scaleText?: string; notes?: string[]; tables?: SheetTable[]; sections?: { title: string; lines: string[] }[]; legend?: { label: string; code?: string; color?: string; dashed?: boolean }[]; unitId?: string; tab?: string }[] => {
       const molding = unit.data?.type === "molding";
       const n = ++counters[molding ? "molding" : "tv"];
       const base = (numbers[molding ? "molding" : "GD-ELV-01"] || (molding ? "GD-DEC-10" : "GD-DEC-09")) + (n > 1 ? `-${n}` : "");
@@ -667,7 +667,7 @@ export default function ShopDrawingsHubPage() {
       const imagePage = images ? [{ svg: images, heading: "REFERENCE & 3D VIEW", number: `${base}/3D`, planW: 290, notes: ["التصور للشكل العام فقط، والتنفيذ بمقاسات رسم التصنيع."] }] : [];
       if (molding) {
         return [{
-          svg: moldingDrawing(unit), heading: "WALL MOLDING & BOISERIE SHOP DRAWING", number: base, scaleText: `1:${moldingScale(unit)}`,
+          unitId: unit.id, tab: "الرسم التنفيذي", svg: withDims(moldingDrawing(unit), unit), heading: "WALL MOLDING & BOISERIE SHOP DRAWING", number: base, scaleText: `1:${moldingScale(unit)}`,
           tables: moldingTables(unit),
           legend: [
             { label: "إطار مزدوج", code: "▣" }, { label: "مخرج أباليك", code: "EL-01" }, { label: "بريزة كهرباء", code: "S" },
@@ -677,13 +677,12 @@ export default function ShopDrawingsHubPage() {
             { title: "خطوات التنفيذ", lines: MOLDING_STEPS },
             { title: "التنسيق", lines: ["تمركز مخارج الأباليك (+1.65 م) والبرايز حسب لوحة الكهرباء GD-ELC-03.", "خامات مقاومة للرطوبة عند اللزوم [REV].", "مطابقة أبعاد البانوهات مع الأبواب والحوائط الفعلية.", "الكرنيشة حسب منسوب GD-CLG-05 والوزر حسب AFF من GD-TL-07."] }
           ]
-        }, ...imagePage];
+        }, ...imagePage.map((x) => ({ ...x, unitId: unit.id, tab: "3D" }))];
       }
       const parts = readParts(unit);
-      if (!parts.length) return [];
       const scales = decorScales(unit);
       return [{
-        svg: decorDrawing(unit, []), heading: "TV UNIT & WALL DECOR SHOP DRAWING", number: base, scaleText: `1:${scales.front} / 1:${scales.section}`,
+        unitId: unit.id, tab: "الرسم التنفيذي", svg: withDims(decorDrawing(unit, []), unit), heading: "TV UNIT & WALL DECOR SHOP DRAWING", number: base, scaleText: `1:${scales.front} / 1:${scales.section}`,
         tables: [{
           title: "جدول المكونات والخامات", headers: ["الكود", "المكوّن", "الخامة والتشطيب", "المواصفة"], widths: [13, 23, 42, 22],
           rows: parts.map((x, i) => [partCode(parts, i), x.name, x.material, x.spec || "-"])
@@ -694,10 +693,10 @@ export default function ShopDrawingsHubPage() {
           { title: "ملاحظات التنفيذ", lines: ["كل المقاسات تراجع بالموقع قبل التصنيع.", "تثبيت الكونسول على حائط إنشائي بكوابيل تحمل ثقيل.", "معالجة الأخشاب ضد الحريق حسب الاعتماد [REV]."] }
         ]
       }, {
-        svg: `<svg viewBox="0 0 274 236"></svg>`, heading: "CUTTING LIST", number: `${base}/C`,
+        unitId: unit.id, tab: "تفريد القطع", svg: `<svg viewBox="0 0 274 236"></svg>`, heading: "CUTTING LIST", number: `${base}/C`,
         notes: ["تفريد مبدئي (سم) يراجعه النجار مع مقاسات الموقع."],
         tables: [{ title: "تفريد القطع", headers: ["القطعة", "الجزء", "طول", "عرض", "عدد"], widths: [34, 30, 13, 13, 10], rows: cutList(parts, Number(unit.data?.thickness) || 1.8) }]
-      }, ...imagePage];
+      }, ...imagePage.map((x) => ({ ...x, unitId: unit.id, tab: "3D" }))];
     });
   };
   const mepNotes = notesByStep[currentStepCode] ?? (isDecor
@@ -739,6 +738,12 @@ export default function ShopDrawingsHubPage() {
         }
       };
     });
+  const setUnitData = (id: string, data: Record<string, string>) =>
+    setSheet("GD-ELV-01", (list) => list.map((e) => {
+      if (e.id !== id) return e;
+      const { width, room, ...rest } = data;
+      return { ...e, size: width ?? e.size, room: room ?? e.room, data: { ...e.data, ...rest } };
+    }));
   const setPieces = (change: (list: CadElement[]) => CadElement[]) => setSheet("GD-FUR-01", change);
 
   const manualTool = (): DrawTool | null => {
@@ -1209,6 +1214,8 @@ export default function ShopDrawingsHubPage() {
           }
         }}
       />
+      <details key={isDecor ? "decor" : "plan"} open={!isDecor}>
+        <summary className={isDecor ? "cursor-pointer text-xs font-bold text-[#D4AF37] mb-2" : "hidden"}>بيانات الوحدة ورقم اللوحة والاعتماد</summary>
       <div className="bg-[#07132a] border border-[#D4AF37]/40 rounded-2xl p-4 shadow-xl grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
             <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-[#243556] pb-2">
@@ -1438,6 +1445,7 @@ export default function ShopDrawingsHubPage() {
           </div>
             </div>
       </div>
+      </details>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-3 space-y-4 lg:max-h-[90vh] lg:overflow-y-auto">
@@ -1473,11 +1481,7 @@ export default function ShopDrawingsHubPage() {
                 }]);
                 setUnitId(id);
               }}
-              onData={(id, data) => setSheet("GD-ELV-01", (list) => list.map((e) => {
-                if (e.id !== id) return e;
-                const { width, room, ...rest } = data;
-                return { ...e, size: width ?? e.size, room: room ?? e.room, data: { ...e.data, ...rest } };
-              }))}
+              onData={setUnitData}
               onDelete={(id) => setSheet("GD-ELV-01", (list) => list.filter((e) => e.id !== id))}
             />
           )}
@@ -1707,6 +1711,10 @@ export default function ShopDrawingsHubPage() {
             underlay={underlay.map((e) => (e.type === "wall" ? { ...e, thickness } : e))}
             metersPerWidth={metersPerWidth}
             sheetNumber={numbers[currentStepCode]}
+            activeUnit={isDecor ? mepItems.find((e) => e.id === unitId) || mepItems[mepItems.length - 1] : undefined}
+            onUnitData={setUnitData}
+            dimActive={tool === "dim"}
+            onDimTool={isDecor ? undefined : () => (metersPerWidth === null ? alert("اضبط المقياس أولاً (ركنين لغرفة).") : setTool(tool === "dim" ? null : "dim"))}
             extraPages={isDecor ? decorPages() : elevationPages(walls).map((svg) => ({
               svg, heading: "WALL ELEVATIONS", tables: sheetTables().filter((t) => t.title === "جدول الارتفاعات"),
               notes: ["الواجهات منظورة من داخل الفراغ، والمقاسات تراجع بالموقع قبل التركيب."]

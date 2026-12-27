@@ -42,7 +42,7 @@ export default function DecorPanel(p: Props) {
 
   return (
     <div className="bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-3">
-      <h3 className="text-xs font-bold text-[#D4AF37]">الديكورات (الإصدار 22)</h3>
+      <h3 className="text-xs font-bold text-[#D4AF37]">الديكورات (الإصدار 23)</h3>
       <div className="grid grid-cols-2 gap-1.5">
         <button type="button" className={button} onClick={() => p.onAdd("tv")}>+ مكتبة تلفزيون</button>
         <button type="button" className={button} onClick={() => p.onAdd("molding")}>+ بانوهات</button>
@@ -84,6 +84,7 @@ export default function DecorPanel(p: Props) {
                 تكوين مبدئي لمكتبة تلفزيون
               </button>
               <h4 className={title}>القطع (بالسنتيمتر)</h4>
+              <p className="text-[10px] text-gray-400">الأسفل في القائمة يظهر في الأمام.</p>
               <div className="space-y-2 max-h-80 overflow-y-auto">
                 {parts.map((x, i) => (
                   <div key={i} className="bg-[#020B1C] rounded-lg p-2 space-y-1">
@@ -93,6 +94,8 @@ export default function DecorPanel(p: Props) {
                         {Object.entries(PART_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                       </select>
                       <input className={field} placeholder="الاسم" value={x.name} onChange={(e) => edit(i, { name: e.target.value })} />
+                      <button type="button" title="للخلف" className="text-[#D4AF37] px-1 cursor-pointer" onClick={() => i > 0 && save(parts.map((x2, n) => (n === i ? parts[i - 1] : n === i - 1 ? x : x2)))}>▲</button>
+                      <button type="button" title="للأمام" className="text-[#D4AF37] px-1 cursor-pointer" onClick={() => i < parts.length - 1 && save(parts.map((x2, n) => (n === i ? parts[i + 1] : n === i + 1 ? x : x2)))}>▼</button>
                       <button type="button" className="text-red-400 px-1 cursor-pointer" onClick={() => save(parts.filter((_, n) => n !== i))}>×</button>
                     </div>
                     <div className="grid grid-cols-5 gap-1 text-[10px] text-gray-400">
