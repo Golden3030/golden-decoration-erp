@@ -10,6 +10,7 @@ import {
   X, 
   ClipboardCheck 
 } from "lucide-react";
+import DateInput from "@/components/ui/DateInput";
 
 export default function TasksManagerModal({ onClose }: { onClose: () => void }) {
   const [tasks, setTasks] = useState<any[]>([]); // قائمة المهام الكاملة
@@ -221,7 +222,7 @@ export default function TasksManagerModal({ onClose }: { onClose: () => void }) 
               </div>
               <div>
                 <label className="block text-[#D4AF37] text-xs mb-1.5">تاريخ التسليم المتوقع *</label>
-                <input
+                <DateInput
                   type="date"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}

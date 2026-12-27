@@ -16,6 +16,7 @@ import {
   Edit3, 
   Calendar 
 } from "lucide-react";
+import DateInput from "@/components/ui/DateInput";
 
 interface QuickNote {
   id: string;
@@ -283,7 +284,7 @@ export default function NotesPage() {
                       rows={4}
                       className="w-full bg-[#020B1C] border border-[#D4AF37]/20 text-white p-3 text-xs outline-none font-bold resize-none focus:border-[#D4AF37] leading-relaxed"
                     />
-                    <input
+                    <DateInput
                       type="date"
                       value={editDueDate}
                       onChange={(e) => setEditDueDate(e.target.value)}
@@ -333,7 +334,7 @@ export default function NotesPage() {
                       rows={4}
                       className="w-full bg-[#020B1C] border border-[#D4AF37]/20 text-white p-3 text-xs outline-none font-bold resize-none leading-relaxed"
                     />
-                    <input
+                    <DateInput
                       type="date"
                       value={newDueDate}
                       onChange={(e) => setNewDueDate(e.target.value)}

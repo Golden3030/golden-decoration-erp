@@ -6,6 +6,7 @@ import Header from "@/components/layout/Header";
 import { supabase } from "@/lib/supabaseClient";
 import { isOnline, addToOfflineQueue } from "@/lib/offline-sync";
 import { Plus, Minus, Clipboard, Info, CheckCircle2, Lock, Loader2, Package } from "lucide-react";
+import DateInput from "@/components/ui/DateInput";
 
 interface Disbursement {
   id: string;
@@ -369,7 +370,7 @@ export default function MaterialDisbursementsPage() {
 
                 <div>
                   <label className="block text-[#D4AF37] mb-1.5 font-bold px-2 text-[12px]">تاريخ صرف وتسليم المواد</label>
-                  <input
+                  <DateInput
                     type="date"
                     value={disbursedDate}
                     onChange={(e) => setDisbursedDate(e.target.value)}

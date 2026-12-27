@@ -6,6 +6,7 @@ import Header from "@/components/layout/Header";
 import { supabase } from "@/lib/supabaseClient";
 import { isOnline, addToOfflineQueue } from "@/lib/offline-sync";
 import { Plus, Minus, Calendar, Users, Clipboard, Info, CheckCircle2, Lock, Loader2 } from "lucide-react";
+import DateInput from "@/components/ui/DateInput";
 
 interface Appointment {
   id: string;
@@ -405,7 +406,7 @@ export default function AppointmentsPage() {
 
                 <div>
                   <label className="block text-[#D4AF37] mb-1.5 px-2 text-[12px]">تاريخ ووقت بدء الموعد *</label>
-                  <input
+                  <DateInput
                     type="datetime-local"
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}

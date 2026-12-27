@@ -6,6 +6,7 @@ import Header from "@/components/layout/Header";
 import { supabase } from "@/lib/supabaseClient";
 import { isOnline, addToOfflineQueue } from "@/lib/offline-sync";
 import { Wrench, Lock, Check, CheckCircle2, Layers, HardHat, Truck, FileText, Volume2, Loader2 } from "lucide-react"; 
+import DateInput from "@/components/ui/DateInput";
 
 interface MaintenanceTicket {
   id: string;
@@ -283,7 +284,7 @@ export default function MaintenancePage() {
 
                   <div>
                     <label className="block text-[#D4AF37] mb-1.5 font-bold px-2 text-[12px]">تاريخ المعاينة / الإصلاح</label>
-                    <input
+                    <DateInput
                       type="date"
                       value={executionDate}
                       onChange={(e) => setExecutionDate(e.target.value)}

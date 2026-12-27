@@ -17,6 +17,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { isOnline, addToOfflineQueue } from "@/lib/offline-sync";
 import { Plus, Minus, UserPlus, Search, Check } from "lucide-react";
 import { supervisionFee } from "@/lib/contractPath";
+import DateInput from "@/components/ui/DateInput";
 
 interface CustomerLog {
   id: string;
@@ -1728,7 +1729,7 @@ export default function CRMPage() {
 
                   <div>
                     <label className="block text-[#D4AF37] font-bold mb-1.5">موعد المكالمة / المتابعة القادمة</label>
-                    <input
+                    <DateInput
                       type="date"
                       value={followUpNextDate}
                       onChange={(e) => setFollowUpNextDate(e.target.value)}

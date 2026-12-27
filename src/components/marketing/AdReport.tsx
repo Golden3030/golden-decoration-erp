@@ -47,7 +47,7 @@ export default function AdReport() {
           <div key={s.label} className="py-1.5">
             <div className={`flex justify-between text-xs font-bold ${s.worst ? "text-red-400" : "text-white"}`}>
               <span>{s.label}{s.worst && " · أكبر خسارة هنا"}</span>
-              <span>{s.count}{s.lost !== null && <span className="text-gray-400 mr-2">فقدنا {Math.round(s.lost)}%</span>}</span>
+              <span>{s.count}{!!s.pending && <span className="text-amber-300 mr-2">{s.pending} في انتظار الميعاد</span>}{s.lost !== null && <span className="text-gray-400 mr-2">فقدنا {Math.round(s.lost)}%</span>}</span>
             </div>
             <div className="mt-1 h-2 rounded-full bg-[#020B1C]">
               <div className={`h-2 rounded-full ${s.worst ? "bg-red-500" : "bg-[#D4AF37]"}`} style={{ width: `${(s.count / total) * 100}%` }} />

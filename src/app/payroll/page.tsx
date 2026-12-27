@@ -6,6 +6,7 @@ import Header from "@/components/layout/Header";
 import { supabase } from "@/lib/supabaseClient";
 import { isOnline, addToOfflineQueue } from "@/lib/offline-sync";
 import { Coins, Banknote, Receipt, Check, Minus, Plus, Loader2, Sparkles } from "lucide-react"; 
+import DateInput from "@/components/ui/DateInput";
 
 interface PayrollSheet {
   id: string;
@@ -337,7 +338,7 @@ export default function PayrollPage() {
 
                 <div>
                   <label className="block text-[#D4AF37] mb-1.5 text-[12px] px-3 select-none">الشهر المالي للاستحقاق *</label>
-                  <input
+                  <DateInput
                     type="month"
                     value={salaryMonth}
                     onChange={(e) => setSalaryMonth(e.target.value)}

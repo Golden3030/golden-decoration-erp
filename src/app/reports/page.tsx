@@ -34,6 +34,7 @@ import {
   ChevronLeft
 } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
+import DateInput from "@/components/ui/DateInput";
 
 interface SubcontractorEV {
   id: string;
@@ -492,7 +493,7 @@ export default function ReportsDashboard() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-slate-300 px-3">
               <div>
                 <label className="block text-[#D4AF37] mb-1.5 px-3">من تاريخ *</label>
-                <input 
+                <DateInput 
                   type="date" 
                   value={startDate} 
                   onChange={(e) => setStartDate(e.target.value)}
@@ -501,7 +502,7 @@ export default function ReportsDashboard() {
               </div>
               <div>
                 <label className="block text-[#D4AF37] mb-1.5 px-3">إلى تاريخ *</label>
-                <input 
+                <DateInput 
                   type="date" 
                   value={endDate} 
                   onChange={(e) => setEndDate(e.target.value)}

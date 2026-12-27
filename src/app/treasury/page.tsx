@@ -36,6 +36,7 @@ import {
   Banknote
 } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
+import DateInput from "@/components/ui/DateInput";
 
 const categoryLabels: Record<string, string> = {
   customer_payment: "دفعة تشغيلية من العميل",
@@ -916,7 +917,7 @@ export default function TreasuryPage() {
 
                 <div>
                   <label className="block text-[#D4AF37] px-2 mb-2">تاريخ القيد والتأريخ اليومي *</label>
-                  <input
+                  <DateInput
                     type="date"
                     required
                     defaultValue={new Date().toISOString().split("T")[0]}

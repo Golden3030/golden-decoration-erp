@@ -30,6 +30,7 @@ import {
   Receipt,
   Loader2
 } from "lucide-react";
+import DateInput from "@/components/ui/DateInput";
 
 interface Customer {
   id: string;
@@ -590,7 +591,7 @@ export default function SubcontractorsPage() {
               <div className="grid grid-cols-2 gap-4 col-span-1 md:col-span-2 bg-[#020B1C] p-4 rounded-xl border border-[#1f2d4d]">
                 <div>
                   <label className="block text-[#D4AF37] text-[13px] mb-2">تاريخ بدء عمل المقاول بالبند</label>
-                  <input
+                  <DateInput
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
@@ -599,7 +600,7 @@ export default function SubcontractorsPage() {
                 </div>
                 <div>
                   <label className="block text-[#D4AF37] text-[13px] mb-2 px-3">تاريخ الانتهاء المتوقع للتسليم</label>
-                  <input
+                  <DateInput
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}

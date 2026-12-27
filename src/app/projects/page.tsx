@@ -36,6 +36,7 @@ import {
   Loader2 
 } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
+import DateInput from "@/components/ui/DateInput";
 
 interface Customer {
   id: string;
@@ -940,15 +941,15 @@ function ProjectsPageInner() {
                             <div className="grid grid-cols-3 gap-3 col-span-2">
                               <div>
                                 <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">تاريخ بدء العمل *</label>
-                                <input type="date" required value={pStartDate} disabled={!canEditTechnical} onChange={(e) => setPStartDate(e.target.value)} className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#243556] text-[#F0E6D2] px-2 outline-none font-mono font-bold text-xs focus:border-[#D4AF37]" />
+                                <DateInput type="date" required value={pStartDate} disabled={!canEditTechnical} onChange={(e) => setPStartDate(e.target.value)} className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#243556] text-[#F0E6D2] px-2 outline-none font-mono font-bold text-xs focus:border-[#D4AF37]" />
                               </div>
                               <div>
                                 <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">التسليم المبدئي </label>
-                                <input type="date" disabled value={pProvisionalDate} className="w-full h-11 rounded-xl bg-[#020B1C]/40 border border-[#243556] text-amber-400 px-2 outline-none font-mono font-bold text-xs text-center animate-pulse" />
+                                <DateInput type="date" disabled value={pProvisionalDate} className="w-full h-11 rounded-xl bg-[#020B1C]/40 border border-[#243556] text-amber-400 px-2 outline-none font-mono font-bold text-xs text-center animate-pulse" />
                               </div>
                               <div>
                                 <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">التسليم النهائي </label>
-                                <input type="date" disabled value={pFinalDate} className="w-full h-11 rounded-xl bg-[#020B1C]/40 border border-[#243556] text-emerald-400 px-2 outline-none font-mono font-bold text-xs text-center animate-pulse" />
+                                <DateInput type="date" disabled value={pFinalDate} className="w-full h-11 rounded-xl bg-[#020B1C]/40 border border-[#243556] text-emerald-400 px-2 outline-none font-mono font-bold text-xs text-center animate-pulse" />
                               </div>
                             </div>
                           </div>
@@ -1260,7 +1261,7 @@ function ProjectsPageInner() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div>
                         <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">تاريخ الاستحقاق المتوقع</label>
-                        <input 
+                        <DateInput 
                           type="date"
                           value={instDueDate}
                           onChange={(e) => setInstDueDate(e.target.value)}
