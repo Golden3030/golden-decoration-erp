@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Bell, CalendarClock, Search, LogOut, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import AddUserModal from "./AddUserModal"; 
+import LiveClock from "@/components/layout/LiveClock";
 
 interface NotificationItem {
   id: string;
@@ -483,6 +484,7 @@ export default function Header() {
             <p className="text-white text-[10px] md:text-xs mt-1 font-semibold bg-[#020B1C]/60 py-0.5 px-2 rounded border border-[#D4AF37]/10 inline-block">
               {roleLabels[userProfile.role] || "موظف بالنظام"}
             </p>
+            <LiveClock />
           </div>
         </div>
 

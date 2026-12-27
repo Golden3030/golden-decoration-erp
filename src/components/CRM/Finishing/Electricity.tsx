@@ -841,7 +841,7 @@ export default function ElectricityTab({ projectId }: ElectricityTabProps) {
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-right border-collapse text-xs text-slate-300">
+                  <table className="app-table w-full text-right border-collapse text-xs text-slate-300">
                     <thead>
                       <tr className="border-b border-[#D4AF37] pb-2 text-[#D4AF37] font-bold">
                         <th className="py-2">نوع وقطر السلك</th>

@@ -148,6 +148,7 @@ export default function TreasuryPage() {
   const [selectedEngineerId, setSelectedEngineerId] = useState(""); 
   const [linkedInstallmentId, setLinkedInstallmentId] = useState(""); 
   const [notes, setNotes] = useState("");
+  const [voucherDate, setVoucherDate] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [attachmentUrl, setAttachmentUrl] = useState(""); 
 
   const [category, setCategory] = useState("customer_payment");
@@ -159,6 +160,7 @@ export default function TreasuryPage() {
   const [vatAmount, setVatAmount] = useState<number | "">(""); 
 
   const clearForm = () => {
+    setVoucherDate(new Date().toLocaleDateString("en-CA"));
     setSelectedTransaction(null);
     setAmount("");
     setPaymentMethod("cash");
@@ -527,6 +529,12 @@ export default function TreasuryPage() {
       return;
     }
 
+    const today = new Date().toLocaleDateString("en-CA");
+    if (!voucherDate || voucherDate > today) {
+      alert("اختار تاريخ قيد صحيح (مش في المستقبل).");
+      return;
+    }
+
     setActionLoading(true);
     try {
       const amtVal = Number(amount);
@@ -535,13 +543,15 @@ export default function TreasuryPage() {
 
       // ✅ إصلاح: كان رقم السند (REC/PAY) بيتحسب للعرض بس في الشاشة ومكنش بيتحفظ في قاعدة البيانات خالص،
       // فمكنش فيه رقم رسمي ثابت للرجوع له لاحقاً أو طباعته. دلوقتي بيتحسب بدقة وقت الحفظ نفسه ويتخزن دائماً.
-      const voucherPrefix = voucherType === "receipt" ? `REC-${currentYear}` : `PAY-${currentYear}`;
+      const voucherPrefix = voucherType === "receipt" ? `REC-${voucherDate.slice(0, 4)}` : `PAY-${voucherDate.slice(0, 4)}`;
       const finalVoucherNumber = await generateSequentialCode("transactions", "voucher_number", voucherPrefix);
 
       const { data: transData, error: transErr } = await supabase
         .from("transactions")
         .insert({
           amount: amtVal,
+          // تاريخ سابق بيتسجل الساعة 12 الظهر، وتاريخ النهارده بوقته الحالي
+          created_at: voucherDate === today ? new Date().toISOString() : new Date(`${voucherDate}T12:00:00`).toISOString(),
           type: typeKey,
           category: catKey,
           payment_method: payMethod,
@@ -920,7 +930,8 @@ export default function TreasuryPage() {
                   <DateInput
                     type="date"
                     required
-                    defaultValue={new Date().toISOString().split("T")[0]}
+                    value={voucherDate}
+                    onChange={(e) => setVoucherDate(e.target.value)}
                     className="w-full h-12 rounded-xl bg-[#020B1C] border border-[#D4AF37]/20 text-[#F0E6D2] px-4 outline-none font-mono focus:border-[#D4AF37]"
                   />
                 </div>
@@ -1136,7 +1147,7 @@ export default function TreasuryPage() {
                 </div>
                 
                 <div className="overflow-x-auto max-h-[220px] overflow-y-auto">
-                  <table className="w-full text-right table-auto premium-treasury-table">
+                  <table className="app-table w-full text-right table-auto premium-treasury-table">
                     <thead>
                       <tr className="whitespace-nowrap select-none ">
                         <th className="">كود العميل</th>
@@ -1185,7 +1196,7 @@ export default function TreasuryPage() {
                 </div>
                 
                 <div className="overflow-x-auto max-h-[220px] overflow-y-auto">
-                  <table className="w-full text-right table-auto premium-treasury-table">
+                  <table className="app-table w-full text-right table-auto premium-treasury-table">
                     <thead>
                       <tr className="whitespace-nowrap select-none">
                         <th>اسم المورد / الشركة</th>
@@ -1232,7 +1243,7 @@ export default function TreasuryPage() {
                 </div>
                 
                 <div className="overflow-x-auto max-h-[220px] overflow-y-auto">
-                  <table className="w-full text-right table-auto premium-treasury-table">
+                  <table className="app-table w-full text-right table-auto premium-treasury-table">
                     <thead>
                       <tr className="whitespace-nowrap select-none">
                         <th>اسم المقاول </th>
@@ -1299,7 +1310,7 @@ export default function TreasuryPage() {
                 </h3>
 
                 <div className="overflow-x-auto max-h-[500px] overflow-y-auto">
-                  <table className="w-full text-right table-auto premium-treasury-table">
+                  <table className="app-table w-full text-right table-auto premium-treasury-table">
                     <thead>
                       <tr className="whitespace-nowrap select-none">
                         <th>اسم المشروع وموقعه</th>
@@ -1413,7 +1424,7 @@ export default function TreasuryPage() {
               <div className="border border-[#D4AF37]/20 rounded-xl overflow-hidden mt-4">
                 <div className="p-2.5 bg-black/60 border-b border-[#D4AF37]/20 text-white text-xs font-black">سجل السندات المرتبطة المأرشفة في الخزينة:</div>
                 <div className="max-h-40 overflow-y-auto">
-                  <table className="w-full text-right premium-treasury-table">
+                  <table className="app-table w-full text-right premium-treasury-table">
                     <thead>
                       <tr>
                         <th className="p-2">تاريخ القيد</th>

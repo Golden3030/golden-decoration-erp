@@ -760,7 +760,7 @@ function ProjectsPageInner() {
               {loading ? (
                 <div className="p-12 text-center text-[#D4AF37] text-base animate-pulse">جاري سحب المشاريع من قاعدة البيانات...</div>
               ) : filteredProjects.length > 0 ? (
-                <table className="w-full text-right table-auto min-w-[850px] premium-projects-table">
+                <table className="app-table w-full text-right table-auto min-w-[850px] premium-projects-table">
                   <thead>
                     <tr className="whitespace-nowrap select-none">
                       <th>كود المشروع</th>
@@ -1164,7 +1164,7 @@ function ProjectsPageInner() {
 
                 {/* كشف الدفعات المجدولة حالياً */}
                 <div className="overflow-x-auto w-full">
-                  <table className="w-full text-center text-xs">
+                  <table className="app-table w-full text-center text-xs">
                     <thead>
                       <tr className="bg-[#0b1d3d] text-[#D4AF37] select-none">
                         <th className="p-3">اسم الدفعة</th>

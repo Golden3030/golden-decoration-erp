@@ -380,7 +380,7 @@ export default function ContractsArchivePage() {
                       <span>جاري مزامنة وسحب مستندات جوجل درايف...</span>
                     </div>
                   ) : filteredContracts.length > 0 ? (
-                    <table className="w-full text-right table-auto min-w-[850px] premium-contracts-table">
+                    <table className="app-table w-full text-right table-auto min-w-[850px] premium-contracts-table">
                       <thead>
                         <tr className="whitespace-nowrap">
                           <th>كود المستند</th>

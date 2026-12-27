@@ -46,7 +46,7 @@ export default function CampaignStatus() {
             ))}
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px]">
+            <table className="app-table w-full min-w-[640px]">
               <thead><tr>{["الحملة", "الصرف", "ليدز", "معاينات", "تعاقدات", "أتعابك", "ROAS", "الحالة"].map((h) => <th key={h} className="!text-center">{h}</th>)}</tr></thead>
               <tbody>
                 {rows.map((r) => {

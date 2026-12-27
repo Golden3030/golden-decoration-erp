@@ -65,3 +65,9 @@ body {
 @utility pr-sidebar {
   padding-right: 4.5rem;
 }
+/* تصميم موحد لجداول البرنامج، مرجعه جدول المشاريع في الرئيسية. :not(#_) بيخليه يغلب تنسيق كل صفحة */
+@media screen {
+  table.app-table:not(#_) thead th { font-size: 0.8rem !important; font-weight: 500 !important; color: #D4AF37 !important; background-color: #020B1C !important; border-bottom: 2px solid rgba(212, 175, 55, 0.3) !important; padding: 14px 16px !important; letter-spacing: normal !important; }
+  table.app-table:not(#_) tbody td { font-size: 0.8rem !important; font-weight: 400 !important; color: #F0E6D2 !important; border-bottom: 1px solid rgba(212, 175, 55, 0.1) !important; padding: 14px 16px !important; letter-spacing: normal !important; }
+  table.app-table:not(#_) tbody tr:hover { background-color: rgba(7, 19, 42, 0.8) !important; }
+}

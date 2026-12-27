@@ -333,7 +333,7 @@ export default function MaintenancePage() {
                   {loading ? (
                     <div className="p-12 text-center text-[#D4AF37] animate-pulse text-xs font-bold">جاري جلب أرشيف تذاكر الضمان...</div>
                   ) : tickets.length > 0 ? (
-                    <table className="w-full text-right table-auto min-w-[850px] premium-maintenance-table">
+                    <table className="app-table w-full text-right table-auto min-w-[850px] premium-maintenance-table">
                       <thead>
                         <tr className="whitespace-nowrap select-none">
                           <th>التاريخ</th>

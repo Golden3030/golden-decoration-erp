@@ -429,7 +429,7 @@ export default function SubcontractorsPage() {
             </div>
 
             <div className="overflow-x-auto max-h-[220px] overflow-y-auto">
-              <table className="w-full text-right table-auto">
+              <table className="app-table w-full text-right table-auto">
                 <thead className="bg-[#0b1d3d] text-[#D4AF37] select-none text-[13px]">
                   <tr className="whitespace-nowrap">
                     <th className="p-3">اسم المقاول / المورد</th>

@@ -76,7 +76,7 @@ export default function InventoryBalancesPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs min-w-[850px]">
+                <table className="app-table w-full text-right text-xs min-w-[850px]">
                   <thead className="bg-[#020B1C] text-[#D4AF37] border-b border-[#D4AF37]/30">
                     <tr>
                       <th className="p-3.5">كود الصنف</th>
@@ -132,7 +132,7 @@ export default function InventoryBalancesPage() {
               </select>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs min-w-[850px]">
+              <table className="app-table w-full text-right text-xs min-w-[850px]">
                 <thead className="bg-[#020B1C] text-[#D4AF37] border-b border-[#D4AF37]/30">
                   <tr>
                     <th className="p-3.5">المخزن</th>

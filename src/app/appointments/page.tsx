@@ -457,7 +457,7 @@ export default function AppointmentsPage() {
                   {loading ? (
                     <div className="p-12 text-center text-[#D4AF37] animate-pulse text-xs font-bold">جاري جلب سجل المواعيد...</div>
                   ) : appointments.length > 0 ? (
-                    <table className="w-full text-right table-auto min-w-[850px] premium-appointments-table">
+                    <table className="app-table w-full text-right table-auto min-w-[850px] premium-appointments-table">
                       <thead>
                         <tr className="whitespace-nowrap select-none">
                           <th>تاريخ الموعد</th>

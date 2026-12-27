@@ -246,7 +246,7 @@ export default function WarehousesPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs min-w-[750px]">
+                <table className="app-table w-full text-right text-xs min-w-[750px]">
                   <thead className="bg-[#020B1C] text-[#D4AF37] border-b border-[#D4AF37]/30">
                     <tr>
                       <th className="p-3.5">الكود</th>

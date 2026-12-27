@@ -665,7 +665,7 @@ export default function ReportsDashboard() {
                       <span className="text-sm text-[#D4AF37]">سجل قيود وحركات المعاملات التفصيلية للطرف الثاني:</span>
                     </div>
                     <div className="overflow-x-auto">
-                      <table className="w-full text-right premium-reports-table">
+                      <table className="app-table w-full text-right premium-reports-table">
                         <thead>
                           <tr>
                             <th>تاريخ القيد</th>
@@ -712,7 +712,7 @@ export default function ReportsDashboard() {
                   <h3 className="text-[#D4AF37] text-lg md:text-base"> كشوف الأرباح ونسب الهامش الصافي لكل مشروع جاري </h3>
                 </div>
                 <div className="overflow-x-auto max-h-[260px] overflow-y-auto">
-                  <table className="w-full text-right premium-reports-table">
+                  <table className="app-table w-full text-right premium-reports-table">
                     <thead>
                       <tr>
                         <th>اسم المشروع </th>
@@ -749,7 +749,7 @@ export default function ReportsDashboard() {
                   <h3 className="text-[#D4AF37] text-base md:text-md">تقرير التدفقات النقدية والموازنة التراكمية شهرياً (Inflow vs Outflow)</h3>
                 </div>
                 <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
-                  <table className="w-full text-right premium-reports-table">
+                  <table className="app-table w-full text-right premium-reports-table">
                     <thead>
                       <tr>
                         <th>الشهر المخطط</th>
@@ -803,7 +803,7 @@ export default function ReportsDashboard() {
                 <div className="absolute top-0 right-0 w-1.5 h-full bg-gradient-to-b from-[#C9A45D] to-transparent opacity-40" />
                 <h3 className="text-[#D4AF37] text-md md:text-base border-b border-[#D4AF37] pb-3 mb-4">تقرير المصروفات الإجمالية لكل موقع ومشروع جاري</h3>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-right premium-reports-table">
+                  <table className="app-table w-full text-right premium-reports-table">
                     <thead>
                       <tr>
                         <th>المشروع والموقع الإنشائي</th>
@@ -832,7 +832,7 @@ export default function ReportsDashboard() {
                 <div className="absolute top-0 right-0 w-1.5 h-full bg-gradient-to-b from-[#C9A45D] to-transparent opacity-40" />
                 <h3 className="text-[#D4AF37] text-md md:text-base border-b border-[#D4AF37] pb-3 mb-4">تقرير الديون والالتزامات المالية المعلقة للموردين والمقاولين (الذمم الدائنة)</h3>
                 <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
-                  <table className="w-full text-right premium-reports-table">
+                  <table className="app-table w-full text-right premium-reports-table">
                     <thead>
                       <tr>
                         <th>اسم الشريك / الورشة</th>
@@ -859,7 +859,7 @@ export default function ReportsDashboard() {
                 <div className="absolute top-0 right-0 w-1.5 h-full bg-gradient-to-b from-[#C9A45D] to-transparent opacity-40" />
                 <h3 className="text-[#D4AF37] text-md md:text-base border-b border-[#D4AF37] pb-3 mb-4">تقرير التحصيل والأقساط المتبقية لدى العملاء المتعاقدين (الذمم المدينة)</h3>
                 <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
-                  <table className="w-full text-right premium-reports-table">
+                  <table className="app-table w-full text-right premium-reports-table">
                     <thead>
                       <tr>
                         <th>اسم العميل المتعاقد</th>

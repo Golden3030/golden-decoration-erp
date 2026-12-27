@@ -301,7 +301,7 @@ export default function CRMSearch({ onClose }: CRMSearchProps) {
           {results.length > 0 ? (
             /* تفعيل جدار التمرير المذهب وحظر التداخل بـ whitespace-nowrap و min-w-[850px] بالجدول لمنع القص والتقاطع كلياً */
             <div className="overflow-x-auto max-h-60 overflow-y-auto pr-1">
-              <table className="w-full text-right table-auto min-w-[850px] premium-crm-search-table">
+              <table className="app-table w-full text-right table-auto min-w-[850px] premium-crm-search-table">
                 <thead>
                   <tr className="whitespace-nowrap select-none">
                     <th>كود العميل</th>

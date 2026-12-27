@@ -1311,7 +1311,7 @@ export default function CRMPage() {
                 {/* تفعيل جدار التمرير المذهب وحظر التداخل بـ whitespace-nowrap و min-w-[850px] بالجدول لمنع القص والتقاطع كلياً */}
                 <div className="overflow-x-auto max-h-56 overflow-y-auto pr-1">
                   {filteredCustomers.length > 0 ? (
-                    <table className="w-full text-right table-auto min-w-212.5 premium-crm-table">
+                    <table className="app-table w-full text-right table-auto min-w-212.5 premium-crm-table">
                       <thead>
                         <tr className="whitespace-nowrap select-none">
                           <th>كود العميل</th>

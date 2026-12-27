@@ -417,7 +417,7 @@ export default function MaterialDisbursementsPage() {
                   {loading ? (
                     <div className="p-12 text-center text-[#D4AF37] animate-pulse text-xs font-bold">جاري جلب سجل حركات مخازن المواقع...</div>
                   ) : disbursements.length > 0 ? (
-                    <table className="w-full text-right table-auto min-w-[850px] premium-disbursements-table">
+                    <table className="app-table w-full text-right table-auto min-w-[850px] premium-disbursements-table">
                       <thead>
                         <tr className="whitespace-nowrap select-none bg-black">
                           {/* 🌟 تم حل ثغرة التباين الصامت هنا بحقن كلاس التلوين المذهب والـ bg الأسود مباشرة على الـ th لمنع أي تداخل */}

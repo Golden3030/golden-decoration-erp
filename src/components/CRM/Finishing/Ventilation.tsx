@@ -285,7 +285,7 @@ export default function Ventilation({ projectId }: VentilationProps) {
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-[#D4AF37]/60 bg-[#020B1C]/40">
-            <table className="w-full text-right border-collapse table-auto">
+            <table className="app-table w-full text-right border-collapse table-auto">
               <thead>
                 <tr className="bg-[#020B1C] text-[#D4AF37] text-xs font-semibold select-none border-b border-[#D4AF37]">
                   <th className="py-4 pr-6 text-right w-1/4">اسم بند التهوية والتوصيف</th>

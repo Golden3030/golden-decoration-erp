@@ -61,7 +61,7 @@ export default function AdReport() {
         <p className="text-[11px] text-gray-400 mb-2">الأعلى ROAS أولاً · كسبان لما أتعابك تغطي الصرف · حسب الفترة المختارة</p>
         {!data.rows.length ? <p className="text-xs text-gray-400">مفيش إعلانات مسجلة.</p> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-xs text-center">
+            <table className="app-table w-full min-w-[820px] text-xs text-center">
               <thead><tr className="text-[#D4AF37]">{["الإعلان", "الصرف", "ليدز", "تكلفة الليد", "معاينات", "تكلفة المعاينة", "تعاقدات", "أتعابك", "جودة الليد", "ROAS", "التوصية"].map((h) => <th key={h} className="py-2">{h}</th>)}</tr></thead>
               <tbody>
                 {data.rows.map((r) => (

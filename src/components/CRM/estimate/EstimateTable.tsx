@@ -84,7 +84,7 @@ export default function EstimateTable({ items, isEditable = false }: EstimateTab
   return (
     <div className="rounded-2xl bg-[#07132a] border border-[#D4AF37] overflow-hidden shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
       <div className="overflow-x-auto">
-        <table className="w-full text-right border-collapse min-w-[900px]">
+        <table className="app-table w-full text-right border-collapse min-w-[900px]">
           <thead>
             <tr className="bg-[#020B1C]/40 border-b border-[#D4AF37] text-[#D4AF37] text-sm font-bold select-none">
               <th className="p-4 w-[35%] text-right">بيان البند والوصف الهندسي</th>

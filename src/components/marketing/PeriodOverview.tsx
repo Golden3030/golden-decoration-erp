@@ -36,7 +36,7 @@ export default function PeriodOverview({ data }: { data: CampaignInput }) {
         return rows.length === 0 ? null : (
           <section key={key} className={`${card} overflow-x-auto`}>
             <h2 className="text-sm font-bold text-[#D4AF37] mb-2">{title}</h2>
-            <table className="w-full min-w-[520px] text-xs text-center font-bold">
+            <table className="app-table w-full min-w-[520px] text-xs text-center font-bold">
               <thead><tr className="text-[#D4AF37]">{[head, "ليدز", "معاينات", "تعاقدات", "نسبة الإغلاق", "قيمة العقود"].map((h) => <th key={h} className="py-2">{h}</th>)}</tr></thead>
               <tbody>{rows.map((r) => (
                 <tr key={r.name} className="border-t border-white/10">

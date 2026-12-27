@@ -396,7 +396,7 @@ export default function UsersPermissionsPage() {
               
               {/* تفعيل التمرير مذهب الألوان وحماية الجدول من التقاطع بـ whitespace-nowrap و min-w-[850px] بالكامل */}
               <div className="overflow-x-auto w-full max-w-full">
-                <table className="w-full text-right table-auto min-w-[850px] premium-users-table">
+                <table className="app-table w-full text-right table-auto min-w-[850px] premium-users-table">
                   <thead>
                     <tr className="whitespace-nowrap select-none">
                       <th>اسم الموظف / العميل</th>

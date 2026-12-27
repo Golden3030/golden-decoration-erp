@@ -376,7 +376,7 @@ export default function CustomersPage() {
               {isManager && <UnassignedCustomers customers={customers as any} reps={salesReps} onDone={() => void loadCustomersAndSalesStaff()} />}
 
               <div className="overflow-x-auto w-full max-w-full max-h-60 overflow-y-auto ai-chat-scroll">
-                <table className="w-full text-right table-auto min-w-212.5 premium-customers-table">
+                <table className="app-table w-full text-right table-auto min-w-212.5 premium-customers-table">
                   <thead>
                     <tr className="whitespace-nowrap select-none">
                       <th className="p-4">كود العميل</th>

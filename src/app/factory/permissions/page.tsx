@@ -213,7 +213,7 @@ export default function FactoryPermissionsPage() {
                 </select>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs min-w-[750px]">
+                <table className="app-table w-full text-right text-xs min-w-[750px]">
                   <thead className="bg-[#020B1C] text-[#D4AF37] border-b border-[#D4AF37]/30">
                     <tr>
                       <th className="p-3">الوحدة</th>
@@ -262,7 +262,7 @@ export default function FactoryPermissionsPage() {
                   <h3 className="text-[#D4AF37] font-black text-sm">تعيين أدوار الموظفين</h3>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-right text-xs min-w-[650px]">
+                  <table className="app-table w-full text-right text-xs min-w-[650px]">
                     <thead className="bg-[#020B1C] text-[#D4AF37] border-b border-[#D4AF37]/30">
                       <tr>
                         <th className="p-3.5">الاسم</th>
@@ -313,7 +313,7 @@ export default function FactoryPermissionsPage() {
                     </select>
                   </div>
                   <div className="overflow-x-auto max-h-96 overflow-y-auto">
-                    <table className="w-full text-right text-xs min-w-[750px]">
+                    <table className="app-table w-full text-right text-xs min-w-[750px]">
                       <thead className="bg-[#020B1C] text-[#D4AF37] border-b border-[#D4AF37]/30">
                         <tr>
                           <th className="p-3">الوحدة</th>
@@ -365,7 +365,7 @@ export default function FactoryPermissionsPage() {
                 <span>أحدث العمليات الحساسة المسجلة ({auditLogs.length})</span>
               </div>
               <div className="overflow-x-auto max-h-[500px] overflow-y-auto">
-                <table className="w-full text-right text-xs min-w-[850px]">
+                <table className="app-table w-full text-right text-xs min-w-[850px]">
                   <thead className="bg-[#020B1C] text-[#D4AF37] border-b border-[#D4AF37]/30">
                     <tr>
                       <th className="p-3.5">التاريخ</th>

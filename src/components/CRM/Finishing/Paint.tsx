@@ -860,7 +860,7 @@ export default function Paint({ projectId }: PaintProps) {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-[#D4AF37] bg-[#020B1C]/60">
-            <table className="w-full text-right text-xs text-white min-w-[700px] border-collapse">
+            <table className="app-table w-full text-right text-xs text-white min-w-[700px] border-collapse">
               <thead className="bg-[#0b1b3d] text-[#D4AF37] border-b border-[#D4AF37] font-bold">
                 <tr>
                   <th className="p-3">نوع الخامة </th>
@@ -1075,7 +1075,7 @@ export default function Paint({ projectId }: PaintProps) {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-[#D4AF37] bg-[#020B1C]/60">
-            <table className="w-full text-right text-xs text-white min-w-[700px] border-collapse">
+            <table className="app-table w-full text-right text-xs text-white min-w-[700px] border-collapse">
               <thead className="bg-[#0b1b3d] text-[#D4AF37] border-b border-[#D4AF37] font-bold">
                 <tr>
                   <th className="p-3">نوع الخامة</th>

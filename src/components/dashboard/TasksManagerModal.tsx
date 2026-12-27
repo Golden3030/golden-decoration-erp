@@ -275,7 +275,7 @@ export default function TasksManagerModal({ onClose }: { onClose: () => void }) 
               <div className="p-12 text-center text-[#F0E6D2]/45 text-xs animate-pulse">جاري سحب المهام والربط بالمشاريع...</div>
             ) : tasks.length > 0 ? (
               <div className="overflow-x-auto border border-[#1f2d4d] rounded-xl max-h-60 overflow-y-auto w-full">
-                <table className="w-full text-right text-xs">
+                <table className="app-table w-full text-right text-xs">
                   <thead className="bg-[#0b1d3d] text-[#F0E6D2]">
                     <tr className=" text-[8px] select-none border-b border-[#1f2d4d]">
                       <th className="p-3">المشروع</th>

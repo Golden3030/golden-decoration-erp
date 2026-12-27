@@ -510,7 +510,7 @@ export default function PayrollPage() {
                   {loading ? (
                     <div className="p-12 text-center text-[#D4AF37] text-xs md:text-sm animate-pulse">جاري سحب كشوف الرواتب ...</div>
                   ) : payrollList.length > 0 ? (
-                    <table className="w-full text-right table-auto min-w-[850px] premium-payroll-table">
+                    <table className="app-table w-full text-right table-auto min-w-[850px] premium-payroll-table">
                       <thead>
                         <tr className="whitespace-nowrap select-none">
                           <th>الشهر المالي</th>

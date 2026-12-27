@@ -181,7 +181,7 @@ export default function DashboardPage() {
                 <span className="w-2.5 h-2.5 rounded-full bg-[#D4AF37] animate-pulse" />
               </h1>
               {/* تعديل لون الشرح أسفل العنوان للأبيض الصافي لتعزيز التباين البصري */}
-              <p className="text-white text-xs mt-2 ">نحو إدارة أذكى لنجاح أكبر · <LiveClock /></p>
+              <p className="text-white text-xs mt-2 ">نحو إدارة أذكى لنجاح أكبر</p>
             </div>
 
             <button
@@ -233,17 +233,6 @@ export default function DashboardPage() {
       </section>
     </main>
   );
-}
-
-// التاريخ والساعة (بيتحسبوا في المتصفح بس)
-function LiveClock() {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    setNow(new Date());
-    const t = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(t);
-  }, []);
-  return <span className="text-[#D4AF37]">{now?.toLocaleString("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })}</span>;
 }
 
 // بطاقة مؤشر

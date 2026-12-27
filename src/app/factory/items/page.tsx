@@ -278,7 +278,7 @@ export default function InventoryItemsPage() {
               </div>
             ) : (
               <div className="overflow-x-auto max-h-96 overflow-y-auto">
-                <table className="w-full text-right text-xs min-w-[900px]">
+                <table className="app-table w-full text-right text-xs min-w-[900px]">
                   <thead className="bg-[#020B1C] text-[#D4AF37] border-b border-[#D4AF37]/30">
                     <tr>
                       <th className="p-3.5">كود الصنف</th>

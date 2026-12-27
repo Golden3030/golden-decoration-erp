@@ -736,7 +736,7 @@ export default function Flooring() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-right border-collapse min-w-[900px]">
+            <table className="app-table w-full text-right border-collapse min-w-[900px]">
               <thead>
                 <tr className="border-b border-[#D4AF37] text-[#D4AF37] text-base  select-none">
                   <th className="py-3 font-medium  text-right ">نوع الفراغ</th>

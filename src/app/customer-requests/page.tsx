@@ -464,7 +464,7 @@ export default function CustomerRequestsPage() {
                   <span>جاري جلب وقراءة الطلبات من قاعدة البيانات...</span>
                 </div>
               ) : filteredRequests.length > 0 ? (
-                <table className="w-full text-right table-auto min-w-212.5 premium-leads-table font-bold">
+                <table className="app-table w-full text-right table-auto min-w-212.5 premium-leads-table font-bold">
                   <thead>
                     <tr className="whitespace-nowrap select-none font-bold">
                       <th>اسم العميل</th>

@@ -203,7 +203,7 @@ export default function ProjectsTable() {
               جاري حصر المشاريع وحساب معدلات الإنجاز الفعلي...
             </div>
           ) : projectsList.length > 0 ? (
-            <table className="w-full text-right table-auto min-w-[850px] premium-dashboard-projects-table">
+            <table className="app-table w-full text-right table-auto min-w-[850px] premium-dashboard-projects-table">
               <thead>
                 <tr className="whitespace-nowrap select-none">
                   <th className="font-medium">المشروع</th>

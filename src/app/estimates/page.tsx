@@ -178,7 +178,7 @@ export default function EstimatesPage() {
                   <span>جاري جلب سجل المقايسات...</span>
                 </div>
               ) : estimatesList.length > 0 ? (
-                <table className="w-full text-right table-auto min-w-[850px] premium-estimates-table">
+                <table className="app-table w-full text-right table-auto min-w-[850px] premium-estimates-table">
                   <thead>
                     <tr className="whitespace-nowrap select-none">
                       <th>رقم المقايسة</th>

@@ -977,7 +977,7 @@ export default function ItemsMaterialsPage() {
                       </div>
 
                       <div className="hidden md:block overflow-x-auto max-h-[320px] overflow-y-auto">
-                        <table className="w-full text-right table-auto">
+                        <table className="app-table w-full text-right table-auto">
                           <thead className="bg-[#0b1d3d] text-[#D4AF37] sticky top-1 z-10 select-none text-[13px] font-black">
                             <tr>
                               <th className="py-2 px-8 text-right border-b border-[#1f2d4d]">الكود</th>
