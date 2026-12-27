@@ -659,7 +659,7 @@ export default function ShopDrawingsHubPage() {
   const decorPages = () => {
     if (!isDecor) return [];
     const counters = { tv: 0, molding: 0 };
-    return mepItems.flatMap((unit): { svg: string; heading: string; number?: string; planW?: number; scaleText?: string; notes?: string[]; tables?: SheetTable[]; sections?: { title: string; lines: string[] }[] }[] => {
+    return mepItems.flatMap((unit): { svg: string; heading: string; number?: string; planW?: number; scaleText?: string; notes?: string[]; tables?: SheetTable[]; sections?: { title: string; lines: string[] }[]; legend?: { label: string; code?: string; color?: string; dashed?: boolean }[] }[] => {
       const molding = unit.data?.type === "molding";
       const n = ++counters[molding ? "molding" : "tv"];
       const base = (numbers[molding ? "molding" : "GD-ELV-01"] || (molding ? "GD-DEC-10" : "GD-DEC-09")) + (n > 1 ? `-${n}` : "");
@@ -667,11 +667,15 @@ export default function ShopDrawingsHubPage() {
       const imagePage = images ? [{ svg: images, heading: "REFERENCE & 3D VIEW", number: `${base}/3D`, planW: 290, notes: ["التصور للشكل العام فقط، والتنفيذ بمقاسات رسم التصنيع."] }] : [];
       if (molding) {
         return [{
-          svg: moldingDrawing(unit), heading: "WALL MOLDING & BOISERIE SHOP DRAWING", number: base, scaleText: `1:${moldingScale(unit)} / NTS`,
+          svg: moldingDrawing(unit), heading: "WALL MOLDING & BOISERIE SHOP DRAWING", number: base, scaleText: `1:${moldingScale(unit)}`,
           tables: moldingTables(unit),
+          legend: [
+            { label: "إطار مزدوج", code: "▣" }, { label: "مخرج أباليك", code: "EL-01" }, { label: "بريزة كهرباء", code: "S" },
+            { label: "قطاع / تفصيلة", code: "DET" }, { label: "محور التماثل", color: "#b91c1c", dashed: true }
+          ],
           sections: [
             { title: "خطوات التنفيذ", lines: MOLDING_STEPS },
-            { title: "التنسيق", lines: ["مخارج الأباليك داخل الإطارات على +1.65 م بالتنسيق مع لوحة الكهرباء.", "مراجعة مقاسات الحائط وبراويز الأبواب قبل القص.", "الكرنيشة والوزر بالتنسيق مع منسوب السقف والأرضية."] }
+            { title: "التنسيق", lines: ["تمركز مخارج الأباليك (+1.65 م) والبرايز حسب لوحة الكهرباء GD-ELC-03.", "خامات مقاومة للرطوبة عند اللزوم [REV].", "مطابقة أبعاد البانوهات مع الأبواب والحوائط الفعلية.", "الكرنيشة حسب منسوب GD-CLG-05 والوزر حسب AFF من GD-TL-07."] }
           ]
         }, ...imagePage];
       }

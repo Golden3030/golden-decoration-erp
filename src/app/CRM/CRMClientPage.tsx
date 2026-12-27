@@ -9,6 +9,7 @@ import CRMSearch from "@/components/CRM/CRMSearch";
 import CustomerInfo from "@/components/CRM/CustomerInfo";
 import ProjectInfo from "@/components/CRM/ProjectInfo";
 import ContractPath from "@/components/CRM/ContractPath";
+import LeadQualityBox from "@/components/CRM/LeadQualityBox";
 import FinishingTabs from "@/components/CRM/FinishingTabs";
 import { useCRM, DEFAULT_FINISHING_SCHEMA } from "@/components/CRM/context/CRMContext";
 import { supabase } from "@/lib/supabaseClient";
@@ -1459,6 +1460,8 @@ export default function CRMPage() {
                     return { ...prev, estimate: { ...e, engineeringPercentage: p, engineeringFixed: fixed, engineeringValue: fee, ...(direct > 0 ? { total: direct + fee } : {}) } };
                   })}
                 />
+
+                <LeadQualityBox customerCode={crmData.customer.customerCode} area={Number(crmData.project?.area || 0)} />
 
                 <div>
                   <ProjectInfo 

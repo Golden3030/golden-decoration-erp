@@ -42,7 +42,7 @@ export default function DecorPanel(p: Props) {
 
   return (
     <div className="bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-3">
-      <h3 className="text-xs font-bold text-[#D4AF37]">الديكورات (الإصدار 21)</h3>
+      <h3 className="text-xs font-bold text-[#D4AF37]">الديكورات (الإصدار 22)</h3>
       <div className="grid grid-cols-2 gap-1.5">
         <button type="button" className={button} onClick={() => p.onAdd("tv")}>+ مكتبة تلفزيون</button>
         <button type="button" className={button} onClick={() => p.onAdd("molding")}>+ بانوهات</button>

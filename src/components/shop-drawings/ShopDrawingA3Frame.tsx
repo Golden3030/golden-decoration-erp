@@ -45,7 +45,7 @@ interface Props {
   approved?: boolean;
   metersPerWidth?: number | null;
   exportNotes?: string[];
-  extraPages?: { svg: string; heading: string; tables?: TableDef[]; notes?: string[]; sections?: { title: string; lines: string[] }[]; scaleText?: string; number?: string; planW?: number }[]; // واجهات الحوائط والديكور
+  extraPages?: { svg: string; heading: string; tables?: TableDef[]; notes?: string[]; sections?: { title: string; lines: string[] }[]; scaleText?: string; number?: string; planW?: number; legend?: { label: string; code?: string; color?: string; dashed?: boolean }[] }[]; // واجهات الحوائط والديكور
   sheetNumber?: string;
   drawing?: DrawTool | null;
   onDraw?: (points: CadElement["points"]) => void;
@@ -136,7 +136,7 @@ export default function ShopDrawingA3Frame({
       project: titleBlockProject || projectName, owner: titleBlockOwner || clientName,
       block: titleBlockBlock || "", model: titleBlockModel || "", revision,
       tables: page.tables || [], notes: page.notes || [], sections: page.sections, scaleText: page.scaleText,
-      legend: [], planW: page.planW || 274, planH: 236, noNorth: true, approved
+      legend: page.legend || [], planW: page.planW || 274, planH: 236, noNorth: true, approved
     })
   });
 

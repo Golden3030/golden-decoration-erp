@@ -6,15 +6,13 @@ import { supabase } from "@/lib/supabaseClient";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
-import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import AdReport from "@/components/marketing/AdReport";
 import Link from "next/link";
 import AdLinks from "@/components/marketing/AdLinks";
 import ImportLeadsModal from "@/components/CRM/ImportLeadsModal";
-import { leadQuality, qualityLabel } from "@/lib/leadQuality";
 import CampaignList from "@/components/marketing/CampaignList";
 import { DateField, NumberField } from "@/components/marketing/Fields";
-import { parseSpendRows, responseMinutes, type SpendRow } from "@/lib/marketing";
+import { parseSpendRows, type SpendRow } from "@/lib/marketing";
 
 type Ad = { id: string; name: string; mkt_campaigns: { name: string } | null };
 type Customer = { id: string; name: string; mobile: string; created_at: string };
@@ -22,8 +20,6 @@ type Form = Record<string, string | boolean>;
 
 const box = "w-full h-10 rounded-xl bg-[#020B1C] border border-[#D4AF37]/25 text-[#F0E6D2] px-3 text-xs";
 const btn = "h-10 px-4 rounded-xl border border-[#D4AF37] text-[#D4AF37] text-xs font-bold disabled:opacity-40";
-const dates: [string, string][] = [["lead_at", "دخول الليد"], ["first_response_at", "أول رد"], ["visit_booked_at", "حجز المعاينة"], ["visit_done_at", "تمت المعاينة"], ["quoted_at", "عرض السعر"]];
-const toLocal = (v: string | null) => (v ? new Date(Date.parse(v) - new Date(v).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
 
 async function saveSpend(rows: SpendRow[]) {
   for (const name of new Set(rows.map((r) => r.campaign))) {
@@ -98,29 +94,22 @@ export default function MarketingPage() {
   });
 
   const openLead = (c: Customer) => run(async () => {
-    const { data, error } = await supabase.from("mkt_lead_profiles").select("*").eq("customer_id", c.id).maybeSingle();
+    const { data, error } = await supabase.from("mkt_lead_profiles").select("ad_id").eq("customer_id", c.id).maybeSingle();
     if (error) throw error;
-    const next: Form = { qualified: !!data?.qualified, unit_received: !!data?.unit_received };
-    for (const k of ["ad_id", "area_m2", "compound", "budget", "finish_state"]) next[k] = String(data?.[k] ?? "");
-    for (const [k] of dates) next[k] = toLocal(data?.[k] ?? (k === "lead_at" ? c.created_at : null));
-    setForm(next); setLead(c);
+    setForm({ ad_id: String(data?.ad_id ?? ""), exists: !!data }); setLead(c);
     return "";
   });
 
   const saveLead = () => run(async () => {
     if (!lead) return "";
-    if (!form.lead_at) return "تاريخ دخول الليد مطلوب.";
-    if (dates.some(([k]) => form[k] && String(form[k]) < String(form.lead_at))) return "مفيش تاريخ ينفع يكون قبل دخول الليد.";
-    const row: Record<string, unknown> = { customer_id: lead.id, qualified: form.qualified, unit_received: form.unit_received };
-    for (const k of ["ad_id", "area_m2", "compound", "budget", "finish_state"]) row[k] = form[k] || null;
-    for (const [k] of dates) row[k] = form[k] ? new Date(String(form[k])).toISOString() : null;
-    const { error } = await supabase.from("mkt_lead_profiles").upsert(row, { onConflict: "customer_id" });
+    const ad_id = form.ad_id || null;
+    const { error } = form.exists
+      ? await supabase.from("mkt_lead_profiles").update({ ad_id }).eq("customer_id", lead.id)
+      : await supabase.from("mkt_lead_profiles").insert({ customer_id: lead.id, ad_id, lead_at: lead.created_at });
     if (error) throw error;
-    return "تم حفظ بيانات الليد.";
+    setForm((f) => ({ ...f, exists: true }));
+    return "تم حفظ مصدر العميل.";
   });
-
-  const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
-  const mins = form.first_response_at ? responseMinutes(String(form.lead_at), String(form.first_response_at)) : null;
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#020B1C] text-[#F0E6D2] relative font-alexandria">
@@ -162,32 +151,11 @@ export default function MarketingPage() {
           {lead && (
             <>
               <p className="text-xs font-bold text-[#D4AF37] md:col-span-2">{lead.name}</p>
-              <select aria-label="الإعلان" className={box} value={String(form.ad_id)} onChange={(e) => set("ad_id", e.target.value)}>
+              <select aria-label="الإعلان" className={box} value={String(form.ad_id)} onChange={(e) => setForm((f) => ({ ...f, ad_id: e.target.value }))}>
                 <option value="">مش من إعلان / غير معروف</option>
                 {ads.map((a) => <option key={a.id} value={a.id}>{a.mkt_campaigns?.name} ← {a.name}</option>)}
               </select>
-              {([["compound", "الكمبوند أو المنطقة"], ["area_m2", "المساحة م²"], ["budget", "الميزانية بالجنيه"], ["finish_state", "حالة التشطيب (طوب أحمر، نصف تشطيب...)"]] as const).map(([k, label]) => (
-                k === "area_m2" || k === "budget"
-                  ? <NumberField key={k} label={label} value={String(form[k])} onChange={(v) => set(k, v)} />
-                  : <input key={k} aria-label={label} placeholder={label} className={box} value={String(form[k])} onChange={(e) => set(k, e.target.value)} />
-              ))}
-              <div className="h-10 flex items-center gap-4">
-              {([["unit_received", "الشقة جاهزة للتشطيب"], ["qualified", "عميل جاد"]] as const).map(([k, label]) => (
-                <ToggleSwitch key={k} label={label} checked={!!form[k]} onChange={(v) => set(k, v)} />
-              ))}
-              </div>
-              {dates.map(([k, label]) => (
-                <div key={`${lead.id}-${k}`} className="text-xs">{label}
-                  <DateField withTime value={String(form[k])} onChange={(v) => set(k, v)} />
-                </div>
-              ))}
-              <p className="text-xs font-bold text-[#D4AF37] md:col-span-2">
-                {(() => {
-                  const q = leadQuality({ area_m2: String(form.area_m2), budget: String(form.budget), unit_received: !!form.unit_received, qualified: !!form.qualified });
-                  return q ? `جودة العميل: ${q.score} من 100 (${qualityLabel(q.score)}) · ${Math.round(q.perMeter).toLocaleString("en-US")} للمتر، ${q.tier}` : "اكتب المساحة والميزانية علشان العميل يتقيم.";
-                })()}
-              </p>
-              {mins !== null && <p className="text-xs md:col-span-2">وقت أول رد: {mins} دقيقة</p>}
+              <p className="text-xs text-gray-400">التأهيل والمتابعة والمعاينة من كارت العميل في الـ CRM.</p>
               <button className={btn} disabled={busy} onClick={saveLead}>حفظ</button>
             </>
           )}

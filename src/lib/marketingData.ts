@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabaseClient";
 import { pickEstimateHeader } from "@/lib/estimateHeader";
+import { fromCrm, type CrmActivity } from "@/lib/crmDerived";
 import { requestLeads } from "@/lib/requestLeads";
 import type { CampaignInput } from "@/lib/campaignStats";
 
@@ -23,16 +24,32 @@ export async function loadMarketing(): Promise<CampaignInput> {
     all("mkt_ad_spend", "ad_id,day,spend,impressions,clicks", ["ad_id", "day"]),
     all("mkt_lead_profiles", "ad_id,customer_id,qualified,visit_booked_at,visit_done_at,quoted_at,lead_at,first_response_at,compound,area_m2,budget,unit_received", ["customer_id"]),
     all("customers", "id,status,assigned_to", ["id"]),
-    all("projects", "id,customer_id,contract_value,estimate_headers(grand_total,status,created_at)", ["id"]),
+    all("projects", "id,customer_id,area,contract_value,estimate_headers(grand_total,status,created_at)", ["id"]),
     all("transactions", "id,project_id,amount,type", ["id"]),
     all("customer_requests", "id,ad_id,phone,status,created_at,region", ["id"]),
   ]);
   const users = await all("users", "id,name", ["id"]);
   const userName = new Map(users.map((u) => [u.id, u.name]));
   const salesOf = new Map(customers.map((c) => [c.id, userName.get(c.assigned_to) ?? null]));
+  const [logs, appointments] = await Promise.all([
+    all("customer_logs", "id,customer_id,created_at", ["id"]),
+    all("appointments", "id,participant_id,appointment_type,status,start_time,created_at", ["id"]),
+  ]);
+  const activity: CrmActivity = {
+    logs, appointments, areas: projects,
+    headers: projects.flatMap((p) => (p.estimate_headers ?? []).map((h: any) => ({ customer_id: p.customer_id, created_at: h.created_at }))),
+  };
+  const now = new Date().toISOString();
   return {
     ads: ads.map((a) => ({ id: a.id, name: a.name, campaign: a.mkt_campaigns?.name ?? "—" })),
-    spend, leads: [...leads.map((l) => ({ ...l, sales: salesOf.get(l.customer_id), area: l.compound })), ...requestLeads(requests)],
+    spend, leads: [...leads.map((l) => {
+      const crm = fromCrm(l.customer_id, activity, now);
+      return {
+        ...l, sales: salesOf.get(l.customer_id), area: l.compound,
+        first_response_at: crm.first_response_at ?? l.first_response_at, visit_booked_at: crm.visit_booked_at ?? l.visit_booked_at,
+        visit_done_at: crm.visit_done_at ?? l.visit_done_at, quoted_at: crm.quoted_at ?? l.quoted_at, area_m2: crm.area_m2 ?? l.area_m2,
+      };
+    }), ...requestLeads(requests)],
     contracted: customers.filter((c) => c.status === "تم التعاقد").map((c) => c.id),
     projects: projects.map((p) => ({ id: p.id, customer_id: p.customer_id, value: Number(pickEstimateHeader<any>(p.estimate_headers)?.grand_total || p.contract_value || 0) })),
     payments: payments.filter((t) => t.type === "inflow"),
