@@ -1455,6 +1455,7 @@ export default function CRMPage() {
                   percent={Number(crmData.estimate?.engineeringPercentage || 0)}
                   onUseValue={(v) => setCRMData((prev: any) => ({ ...prev, project: { ...(prev.project || {}), contractValue: v } }))}
                   fixedFee={crmData.estimate?.engineeringFixed ?? null}
+                  liveCost={Number(crmData.estimate?.materialsCost || 0) + Number(crmData.estimate?.laborCost || 0)}
                   onFee={(p, fixed) => setCRMData((prev: any) => {
                     const e = prev.estimate || {};
                     const direct = Number(e.materialsCost || 0) + Number(e.laborCost || 0);

@@ -91,8 +91,8 @@ export default function EstimateTotals() {
       {/* 🎯 لوحة تعديل النسبة التفاعلية المحدثة بصرياً بخلفية زجاجية فاخرة لتوضيح قابليتها للكتابة */}
       <div className="p-5 rounded-2xl bg-[#07132a] border border-[#1f2d4d] flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
         <div className="text-right select-none">
-          <span className="text-[#D4AF37] font-black text-sm block">التحكم اليدوي بنسبة الإشراف والتشغيل للشركة</span>
-          <p className="text-slate-400 text-xs mt-1">تعديل النسبة أدناه يعيد احتساب هامش الشركة والإجمالي النهائي للمشروع فوراً.</p>
+          <span className="text-[#D4AF37] font-black text-sm block">الإشراف والتشغيل من مسار التعاقد</span>
+          <p className="text-slate-400 text-xs mt-1">لتغيير النسبة غيّر مسار التعاقد من كارت العميل.</p>
         </div>
         
         <div className="flex items-center gap-2.5 bg-[#020B1C] border border-[#243556] px-4 py-2 rounded-xl h-11">
@@ -102,9 +102,10 @@ export default function EstimateTotals() {
               type="number"
               min="0"
               max="100"
+              readOnly
               value={engineeringPercentage}
               onChange={(e) => handlePercentageChange(Number(e.target.value))}
-              className="w-12 bg-transparent border-b border-dashed border-[#D4AF37]/50 focus:border-solid focus:border-[#D4AF37] text-center font-black text-base text-[#D4AF37] outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none transition-all duration-200"
+              className="w-12 bg-transparent text-center font-black text-base text-[#D4AF37] outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none transition-all duration-200"
             />
             <span className="text-[#D4AF37] font-black text-sm select-none">%</span>
           </div>

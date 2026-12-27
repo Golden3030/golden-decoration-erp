@@ -9,23 +9,25 @@ const box = "w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/25 text
 type Terms = { path: PathKind | ""; package: string; manual_value: string };
 const empty: Terms = { path: "", package: "", manual_value: "" };
 
-export default function ContractPath({ customerCode, projectId, area, locked, value, onUseValue, onComputed, percent, fixedFee, onFee }: { customerCode: string; projectId?: string; area: number; locked: boolean; value: number; onUseValue: (v: number) => void; onComputed: (isComputed: boolean) => void; percent: number; fixedFee: number | null; onFee: (percent: number, fixed: number | null) => void }) {
+export default function ContractPath({ customerCode, projectId, area, locked, value, onUseValue, onComputed, percent, fixedFee, onFee, liveCost }: { customerCode: string; projectId?: string; area: number; locked: boolean; value: number; onUseValue: (v: number) => void; onComputed: (isComputed: boolean) => void; percent: number; fixedFee: number | null; onFee: (percent: number, fixed: number | null) => void; liveCost: number }) {
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [terms, setTerms] = useState<Terms>(empty);
   const [msg, setMsg] = useState("");
   const [header, setHeader] = useState<any>(null);
-  const [cost, setCost] = useState(0); // خامات + مصنعيات المقايسة، قبل الإشراف
+  const [savedCost, setCost] = useState(0); // خامات + مصنعيات المقايسة، قبل الإشراف
   useEffect(() => {
     let alive = true;
     setCost(0);
     setHeader(null);
-    if (projectId) supabase.from("estimate_headers").select("id,materials_total,labor_total,engineering_percentage,engineering_fixed,status,created_at").eq("project_id", projectId).then(({ data }) => {
+    if (projectId) supabase.from("estimate_headers").select("id,materials_total,labor_total,engineering_percentage,engineering_fixed,status,created_at").eq("project_id", projectId).then(({ data, error }) => {
+      if (error && alive) setMsg(`تعذّر قراءة المقايسة: ${error.message}`);
       const h = pickEstimateHeader<any>(data);
       if (alive) setHeader(h);
       if (alive) setCost(Number(h?.materials_total || 0) + Number(h?.labor_total || 0));
     });
     return () => { alive = false; };
   }, [projectId]);
+  const cost = liveCost > 0 ? liveCost : savedCost; // المقايسة المفتوحة دلوقتي أحدث من المحفوظة
   const [loadedFor, setLoadedFor] = useState(""); // يمنع كتابة إجمالي عميل على عميل تاني
 
   useEffect(() => {
@@ -45,6 +47,8 @@ export default function ContractPath({ customerCode, projectId, area, locked, va
   }, [customerCode]);
 
   const save = async (next: Terms) => {
+    // إجمالي الباقة مايفضلش بعد ما المسار يتغير
+    if (terms.path === "package" && next.path !== "package") onUseValue(0);
     setTerms(next);
     const { error } = await supabase.from("crm_contract_terms").upsert(
       { customer_id: customerId, path: next.path || null, package: next.package || null, manual_value: next.manual_value ? Number(next.manual_value) : null, updated_at: new Date().toISOString() },
