@@ -18,6 +18,7 @@ import {
   Sparkles, 
   Layers
 } from "lucide-react";
+import { supervisionFee } from "@/lib/contractPath";
 
 interface VentilationProps {
   projectId: string;
@@ -1799,8 +1800,9 @@ export default function InitialEstimate() {
         status: status,
         materials_total: matTotal,
         labor_total: labTotal,
-        grand_total: total,
-        engineering_percentage: percentage
+        grand_total: total + supervisionFee(total, percentage, crmData.estimate?.engineeringFixed), // التكلفة + الإشراف
+        engineering_percentage: crmData.estimate?.engineeringFixed != null ? 0 : percentage,
+        engineering_fixed: crmData.estimate?.engineeringFixed ?? null
       };
 
       if (headerId) {
@@ -1871,7 +1873,7 @@ export default function InitialEstimate() {
         localAutoSaveToDB(detailedBOQ, calculatedTotal, "مبدئية", percentage);
       }
     }
-  }, [detailedBOQ, calculatedTotal, loading, isHydrating, autoSaveEstimateToDB, crmData.estimate?.engineeringPercentage]);
+  }, [detailedBOQ, calculatedTotal, loading, isHydrating, autoSaveEstimateToDB, crmData.estimate?.engineeringPercentage, crmData.estimate?.engineeringFixed]);
 
   if (loading || isHydrating) {
     return (
@@ -1965,7 +1967,7 @@ export function PrintReportLayout({
   const materialsTotal = printItems.reduce((sum, item) => sum + (Number(item.quantity || 0) * Number(item.unit_price ?? item.unitPrice ?? 0)), 0);
   const laborTotal = printItems.reduce((sum, item) => sum + Number(item.labor_cost ?? item.laborCost ?? 0), 0);
   const directCost = materialsTotal + laborTotal;
-  const engineeringValue = directCost * (engineeringPercentage / 100);
+  const engineeringValue = supervisionFee(directCost, engineeringPercentage, estimate.engineeringFixed);
   const grandTotal = directCost + engineeringValue;
 
   const formattedDate = new Date().toLocaleDateString("ar-EG", {
@@ -2182,7 +2184,7 @@ export function PrintReportLayout({
 
         <div className="p-3 bg-gray-50/80 border border-[#D4AF37]/35 rounded-xl text-center flex flex-col justify-center shadow-sm relative overflow-hidden">
           <div className="absolute top-0 right-0 w-1 h-full bg-[#D4AF37]" />
-          <span className="text-gray-400 block text-[10px]">نسبة الإشراف والتشغيل ({engineeringPercentage}%):</span>
+          <span className="text-gray-400 block text-[10px]">{estimate.engineeringFixed != null ? "أتعاب إدارة التنفيذ:" : `نسبة الإشراف والتشغيل (${engineeringPercentage}%):`}</span>
           <span className="text-[#C9A45D] font-mono font-black text-sm block mt-1">+{engineeringValue.toLocaleString('en-US')} ج.م</span>
         </div>
 

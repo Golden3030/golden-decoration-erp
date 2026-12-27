@@ -14,6 +14,7 @@ import { useCRM, DEFAULT_FINISHING_SCHEMA } from "@/components/CRM/context/CRMCo
 import { supabase } from "@/lib/supabaseClient";
 import { isOnline, addToOfflineQueue } from "@/lib/offline-sync";
 import { Plus, Minus, UserPlus, Search, Check } from "lucide-react";
+import { supervisionFee } from "@/lib/contractPath";
 
 interface CustomerLog {
   id: string;
@@ -1449,13 +1450,14 @@ export default function CRMPage() {
                   projectId={crmData.project?.id}
                   onComputed={setTotalFromPath}
                   percent={Number(crmData.estimate?.engineeringPercentage || 0)}
-                  onPercent={(p) => setCRMData((prev: any) => {
+                  onUseValue={(v) => setCRMData((prev: any) => ({ ...prev, project: { ...(prev.project || {}), contractValue: v } }))}
+                  fixedFee={crmData.estimate?.engineeringFixed ?? null}
+                  onFee={(p, fixed) => setCRMData((prev: any) => {
                     const e = prev.estimate || {};
                     const direct = Number(e.materialsCost || 0) + Number(e.laborCost || 0);
-                    const fee = (direct * p) / 100;
-                    return { ...prev, estimate: { ...e, engineeringPercentage: p, engineeringValue: fee, ...(direct > 0 ? { total: direct + fee } : {}) } };
+                    const fee = supervisionFee(direct, p, fixed);
+                    return { ...prev, estimate: { ...e, engineeringPercentage: p, engineeringFixed: fixed, engineeringValue: fee, ...(direct > 0 ? { total: direct + fee } : {}) } };
                   })}
-                  onUseValue={(v) => setCRMData((prev: any) => ({ ...prev, project: { ...(prev.project || {}), contractValue: v } }))}
                 />
 
                 <div>

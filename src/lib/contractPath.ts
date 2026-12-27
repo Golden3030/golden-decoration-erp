@@ -26,3 +26,7 @@ export function contractTotal(i: { path: PathKind | ""; area: number; packageNam
   if (!(i.cost > 0)) return null;
   return Math.round(i.path === "supervision" ? (i.cost * (100 + rate)) / 100 : i.cost + i.area * rate);
 }
+
+// أتعاب الإشراف في المقايسة: مبلغ ثابت لو المسار "نسبة ثابتة"، وإلا نسبة من التكلفة
+export const supervisionFee = (direct: number, percent: number, fixed?: number | string | null) =>
+  fixed !== null && fixed !== undefined && fixed !== "" ? Number(fixed) : (direct * percent) / 100;

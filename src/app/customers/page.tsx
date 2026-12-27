@@ -28,6 +28,7 @@ import {
   FolderCheck, // 👈 إضافة أيقونة استيراد الكشوف المعتمدة
   PlusCircle
 } from "lucide-react";
+import UnassignedCustomers from "@/components/CRM/UnassignedCustomers";
 
 interface Customer {
   id: string;
@@ -367,6 +368,8 @@ export default function CustomersPage() {
                 </div>
               </div>
             
+              {isManager && <UnassignedCustomers customers={customers as any} reps={salesReps} onDone={() => void loadCustomersAndSalesStaff()} />}
+
               <div className="overflow-x-auto w-full max-w-full max-h-60 overflow-y-auto ai-chat-scroll">
                 <table className="w-full text-right table-auto min-w-212.5 premium-customers-table">
                   <thead>

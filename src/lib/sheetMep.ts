@@ -34,28 +34,64 @@ export const MEP: Record<string, Record<string, MepItem>> = {
     dc_unit: { label: "وحدة ديكور", shape: "run", code: "D", color: "#a16207", fields: [["height", "الارتفاع سم", "280"], ["thickness", "سمك اللوح سم", "1.8"]] }
   },
   "GD-GYP-01": {
-    gy_std: { label: "جبس بورد عادي", shape: "zone", code: "C", color: "#6b7280", fill: "#9ca3af", fields: [["level", "المنسوب النهائي", REV], ["drop", "مقدار النزول", REV]] },
-    gy_mr: { label: "جبس مقاوم رطوبة MR", shape: "zone", code: "C", color: "#15803d", fill: "#22c55e", fields: [["level", "المنسوب النهائي", REV], ["drop", "مقدار النزول", REV]] },
+    gy_std: { label: "جبس بورد عادي", shape: "zone", code: "C", color: "#6b7280", fill: "#9ca3af", fields: [["level", "المنسوب النهائي", REV], ["drop", "مقدار النزول", REV], ["spacing", "مسافة القطاعات مم", "600"], ["main", "مسافة القطاع الرئيسي مم", "1000"]] },
+    gy_mr: { label: "جبس مقاوم رطوبة MR", shape: "zone", code: "C", color: "#15803d", fill: "#22c55e", fields: [["level", "المنسوب النهائي", REV], ["drop", "مقدار النزول", REV], ["spacing", "مسافة القطاعات مم", "600"], ["main", "مسافة القطاع الرئيسي مم", "1000"]] },
     gy_cove: { label: "بيت نور / كوف", shape: "run", code: "LC", color: "#ca8a04", dash: true, chain: true, fields: [["width", "العرض (مم)", REV], ["depth", "العمق (مم)", REV], ["light", "الإضاءة", "LED"]] },
     gy_pocket: { label: "بيت ستارة", shape: "run", code: "CP", color: "#be185d", fields: [["width", "العرض (مم)", REV], ["depth", "العمق (مم)", REV], ["light", "المجرى", "مزدوج"]] },
     gy_ap: { label: "فتحة صيانة", shape: "point", code: "AP", color: "#111827", fields: [["size", "المقاس (سم)", "40×40"], ["use", "الغرض", "لوحة DB"]] },
     gy_section: { label: "خط قطاع", shape: "run", code: "S", color: "#dc2626", fields: [["use", "يوضح", "بيت النور / اختلاف المنسوب"]] },
+    gy_joint: { label: "فاصل تمدد", shape: "run", code: "EJ", color: "#0891b2", dash: true, fields: [["use", "ملاحظة", REV]] },
     gy_custom: { label: "عنصر آخر", shape: "point", code: "X", color: "#111827", fields: [["note", "ملاحظة", ""]] }
   }
 };
 export const ALL_MEP: Record<string, MepItem> = { ...MEP["GD-HVC-01"], ...MEP["GD-FLR-01"], ...MEP["GD-WAL-01"], ...MEP["GD-ELV-01"], ...MEP["GD-GYP-01"] };
 
-export const GYP_MATERIALS: [string, string][] = [["board", "نوع وسمك اللوح"], ["frame", "الهيكل المعدني"], ["spacing", "المسافات بين القطاعات"], ["fixing", "نظام التعليق والتثبيت"]];
+export const GYP_MATERIALS: [string, string, string][] = [
+  ["g1", "لوح جبس عادي - النوع والسمك", "G-01"], ["g2", "لوح مقاوم للرطوبة MR", "G-02"], ["mf1", "زاوية / قطاع محيطي", "MF-01"],
+  ["mf2", "قطاع رئيسي", "MF-02"], ["mf3", "قطاع فرعي", "MF-03"], ["mf4", "تعليقات وفيشر", "MF-04"], ["screw", "المسامير", "MF-05"], ["joint", "مواد الفواصل", "MF-06"]
+];
 
 export const SHEET_NUMBERS: Record<string, string> = {
   "GD-ARC-00": "GD-ARC-00", "GD-FUR-01": "GD-FUR-01", "GD-EQP-01": "GD-EQP-01",
-  "GD-PLM-01": "GD-PLB-03", "GD-ELC-01": "GD-ELC-04", "GD-HVC-01": "GD-AC-05", "GD-GYP-01": "GD-CLG-06", "GD-FLR-01": "GD-TL-07", "GD-WAL-01": "GD-TL-08", "GD-ELV-01": "GD-DEC-09"
+  "GD-PLM-01": "GD-PLB-03", "GD-ELC-01": "GD-ELC-04", "GD-HVC-01": "GD-AC-05", "GD-GYP-01": "GD-CLG-05", "GD-FLR-01": "GD-TL-07", "GD-WAL-01": "GD-TL-08", "GD-ELV-01": "GD-DEC-09"
 };
 
 export const nextTag = (list: CadElement[], code: string) =>
   `${code}-${String(Math.max(0, ...list.filter((e) => e.tag?.startsWith(`${code}-`)).map((e) => Number(e.tag!.slice(code.length + 1)))) + 1).padStart(2, "0")}`;
 
 const esc = (v: string) => v.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]!);
+
+// شبكة الهيكل: الفرعي كل 600 مم، والرئيسي متعامد عليه، ونقاط التعليق
+function ceilingGrid(el: CadElement, x: number, y: number, w: number, h: number, u: number): string {
+  const wm = Number(el.data?.wm) || 0;
+  if (!wm) return "";
+  const k = w / wm, step = ((Number(el.data?.spacing) || 600) / 1000) * k, main = ((Number(el.data?.main) || 1000) / 1000) * k;
+  if (step < 4 * u || main < 4 * u) return "";
+  const vertical = w >= h; // القطاعات الفرعية على الاتجاه القصير
+  const along = vertical ? w : h, across = vertical ? h : w;
+  const at = (a: number, c: number) => (vertical ? [x + a, y + c] : [x + c, y + a]);
+  const seg = (a0: number, c0: number, a1: number, c1: number, extra: string) => {
+    const [x1, y1] = at(a0, c0), [x2, y2] = at(a1, c1);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${extra}/>`;
+  };
+  let out = "";
+  for (let a = step; a < along - 1; a += step) out += seg(a, 0, a, across, `stroke="#64748b" stroke-width="${0.6 * u}" stroke-dasharray="${5 * u} ${3 * u}"`);
+  for (let c = main / 2; c < across; c += main) {
+    out += seg(0, c, along, c, `stroke="#334155" stroke-width="${1.1 * u}" stroke-dasharray="${10 * u} ${4 * u}"`);
+    for (let a = main / 2; a < along; a += main) {
+      const [px, py] = at(a, c);
+      out += `<path d="M${px - 4 * u},${py} h${8 * u} M${px},${py - 4 * u} v${8 * u}" stroke="#111827" stroke-width="${u}"/>`;
+    }
+  }
+  // خط أبعاد لأول ثلاث مسافات
+  for (let i = 0; i < 3 && (i + 1) * step < along; i++) {
+    const c = across * 0.12;
+    out += seg(i * step, c, (i + 1) * step, c, `stroke="#111" stroke-width="${0.8 * u}"`) + seg((i + 1) * step, c - 5 * u, (i + 1) * step, c + 5 * u, `stroke="#111" stroke-width="${0.8 * u}"`);
+    const [tx, ty] = at((i + 0.5) * step, c);
+    out += `<text x="${tx}" y="${ty - 5 * u}" font-size="${8 * u}" text-anchor="middle">${el.data?.spacing || 600}</text>`;
+  }
+  return out;
+}
 
 // رسم العنصر كنص SVG (نقاطه بالبكسل، u وحدة الرسم)
 export function mepSvg(el: CadElement, pts: { x: number; y: number }[], u: number, patternId: string): string {
@@ -76,7 +112,7 @@ export function mepSvg(el: CadElement, pts: { x: number; y: number }[], u: numbe
     const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
     const hatch = el.kind === "gy_std" ? `url(#${patternId})` : item.fill;
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${hatch}" fill-opacity="${el.kind === "gy_std" ? 0.6 : 0.18}" ${stroke(1.5)}/>` +
-      word(x + w / 2, y + h / 2 - 7 * u, el.tag || "", 11) + word(x + w / 2, y + h / 2 + 7 * u, `CH = ${el.data?.level || REV}`, 9);
+      ceilingGrid(el, x, y, w, h, u) + word(x + w / 2, y + h / 2 - 7 * u, el.tag || "", 11) + word(x + w / 2, y + h / 2 + 7 * u, `CH = ${el.data?.level || REV}`, 9);
   }
   if (item.shape === "run") {
     let out = `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" ${stroke(el.kind === "gy_pocket" || el.kind === "fl_strip" ? 6 : el.kind === "wl_wall" || el.kind === "dc_unit" ? 7 : 2.5)}/>`;
@@ -144,7 +180,7 @@ export function mepTables(code: string, elements: CadElement[], materials: Recor
           (e) => [e.tag!, e.room || "-", d(e, "width"), d(e, "depth"), d(e, "light"), e.size || "-"]),
         rows("فتحات الصيانة والقطاعات", ["الرمز", "الموقع", "المقاس", "الغرض"], [13, 27, 18, 42], of("gy_ap", "gy_section"),
           (e) => [e.tag!, e.room || "-", e.data?.size || "-", d(e, "use")]),
-        { title: "جدول الخامات", headers: ["البند", "المواصفة"], widths: [38, 62], rows: GYP_MATERIALS.map(([k, label]) => [label, materials[k] || REV]), ids: GYP_MATERIALS.map(() => []) }
+        { title: "جدول الخامات", headers: ["الكود", "البند", "المواصفة"], widths: [13, 45, 42], rows: GYP_MATERIALS.map(([k, label, code]) => [code, label, materials[k] || REV]), ids: GYP_MATERIALS.map(() => []) }
       ];
   return [...tables, custom].filter((t) => t.rows.length);
 }

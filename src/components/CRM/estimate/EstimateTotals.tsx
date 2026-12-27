@@ -11,8 +11,9 @@ export default function EstimateTotals() {
   const laborCost = Number(estimate.laborCost || 0);
   const engineeringPercentage = Number(estimate.engineeringPercentage || 15);
 
-  const engineeringValue = estimate.engineeringValue 
-    ? Number(estimate.engineeringValue) 
+  const fixed = estimate.engineeringFixed;
+  const engineeringValue = fixed != null ? Number(fixed) : estimate.engineeringValue
+    ? Number(estimate.engineeringValue)
     : (materialsCost + laborCost) * (engineeringPercentage / 100);
 
   const total = estimate.total 
@@ -55,7 +56,7 @@ export default function EstimateTotals() {
       text: "text-[#F0E6D2] font-mono font-bold"
     },
     {
-      title: `الإشراف الهندسي المالي (${engineeringPercentage}%)`,
+      title: fixed != null ? "أتعاب إدارة التنفيذ" : `الإشراف الهندسي المالي (${engineeringPercentage}%)`,
       value: `${Math.round(engineeringValue).toLocaleString('ar-EG')} ج.م`, 
       bg: "bg-[#020B1C]",
       border: "border-[#243556]",

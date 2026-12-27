@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Printer, Download } from "lucide-react";
 import GoldButton from "@/components/ui/GoldButton";
 import CadSheet from "./CadSheet";
@@ -9,7 +9,7 @@ import { KIND_LABELS, type CadElement } from "@/lib/cadTypes";
 import { ELEC, glyph } from "@/lib/sheetElectrical";
 import { PIPE_STYLE, PLUMB, plumbGlyph } from "@/lib/sheetPlumbing";
 import { ALL_MEP, SHEET_NUMBERS } from "@/lib/sheetMep";
-import { ceilingDetailsSvg } from "@/lib/sheetDetails";
+import { CEILING_DETAILS, ceilingDetailsSvg } from "@/lib/sheetDetails";
 import { buildSheetSvg, downloadPng, printSheets, toDataUrl } from "@/lib/sheetExport";
 
 interface TableDef {
@@ -45,7 +45,7 @@ interface Props {
   approved?: boolean;
   metersPerWidth?: number | null;
   exportNotes?: string[];
-  extraPages?: { svg: string; heading: string; tables?: TableDef[]; notes?: string[]; sections?: { title: string; lines: string[] }[]; scaleText?: string }[]; // واجهات الحوائط والديكور
+  extraPages?: { svg: string; heading: string; tables?: TableDef[]; notes?: string[]; sections?: { title: string; lines: string[] }[]; scaleText?: string; number?: string; planW?: number }[]; // واجهات الحوائط والديكور
   sheetNumber?: string;
   drawing?: DrawTool | null;
   onDraw?: (points: CadElement["points"]) => void;
@@ -124,7 +124,28 @@ export default function ShopDrawingA3Frame({
     { key: "final", title: "المسقط المعماري النهائي بعد التعديل", suffix: "03-النهائي" }
   ];
 
+  const isDecor = drawingCode === "GD-ELV-01";
+  const [decorLogo, setDecorLogo] = useState<string | null>(null);
+  useEffect(() => {
+    if (isDecor) toDataUrl("/logo.png").then(setDecorLogo).catch(() => setDecorLogo(null));
+  }, [isDecor]);
+  const decorSheet = (page: NonNullable<typeof extraPages>[number], logo: string | null, i: number) => ({
+    suffix: `details-${i + 1}`,
+    svg: buildSheetSvg({
+      planSvg: page.svg, logo, heading: page.heading, drawingNo: page.number || drawingCode,
+      project: titleBlockProject || projectName, owner: titleBlockOwner || clientName,
+      block: titleBlockBlock || "", model: titleBlockModel || "", revision,
+      tables: page.tables || [], notes: page.notes || [], sections: page.sections, scaleText: page.scaleText,
+      legend: [], planW: page.planW || 274, planH: 236, noNorth: true, approved
+    })
+  });
+
   const buildSheets = async () => {
+    if (isDecor) {
+      if (!extraPages.length) throw new Error("أضف وحدة ديكور أولاً.");
+      const logo = await toDataUrl("/logo.png").catch(() => null);
+      return extraPages.map((page, i) => decorSheet(page, logo, i));
+    }
     if (!imageSrc || !planSize) throw new Error("انتظر تحميل المسقط أولاً.");
     const picked = !isArc ? [VARIANTS[1]] : variant === "all" ? VARIANTS : VARIANTS.filter((v) => v.key === variant);
     const plan = await toDataUrl(imageSrc);
@@ -149,7 +170,7 @@ export default function ShopDrawingA3Frame({
       "GD-ELC-01": "ELECTRICAL & LIGHTING PLAN",
       "GD-PLM-01": "PLUMBING PLAN",
       "GD-HVC-01": "AIR CONDITIONING & REFRIGERANT PIPING PLAN",
-      "GD-GYP-01": "GYPSUM BOARD & CEILING PLAN",
+      "GD-GYP-01": "GYPSUM BOARD CEILING EXECUTION DRAWING",
       "GD-FLR-01": "FLOOR TILE SETTING-OUT PLAN",
       "GD-WAL-01": "WALL TILE SETTING-OUT PLAN",
       "GD-ELV-01": "WALL DECOR & JOINERY PLAN",
@@ -191,12 +212,12 @@ export default function ShopDrawingA3Frame({
             ? Object.keys(PLUMB)
                 .filter((k) => elements.some((e) => e.kind === k))
                 .map((k) => (PIPE_STYLE[k] ? { label: PLUMB[k].label, color: PIPE_STYLE[k].color, dashed: PIPE_STYLE[k].dash } : { label: PLUMB[k].label, glyph: plumbGlyph(k, 1.6) }))
-            : ["GD-HVC-01", "GD-GYP-01", "GD-FLR-01", "GD-WAL-01", "GD-ELV-01"].includes(drawingCode)
-            ? Object.keys(ALL_MEP)
+            : ["GD-HVC-01", "GD-GYP-01", "GD-FLR-01", "GD-WAL-01"].includes(drawingCode)
+            ? [...(drawingCode === "GD-GYP-01" ? [{ label: "هيكل معدني فرعي ورئيسي", color: "#64748b", dashed: true }, { label: "نقطة تعليق", code: "+" }] : []), ...Object.keys(ALL_MEP)
                 .filter((k) => elements.some((e) => e.kind === k))
                 .map((k) => (ALL_MEP[k].shape === "point" || ALL_MEP[k].shape === "box"
                   ? { label: ALL_MEP[k].label, code: ALL_MEP[k].code }
-                  : { label: ALL_MEP[k].label, color: ALL_MEP[k].color, dashed: ALL_MEP[k].dash }))
+                  : { label: ALL_MEP[k].label, color: ALL_MEP[k].color, dashed: ALL_MEP[k].dash }))]
             : [],
           metersPerWidth: metersPerWidth || undefined,
           planW: planSize.w,
@@ -208,7 +229,7 @@ export default function ShopDrawingA3Frame({
     // صفحة مستقلة لقطاعات وتفاصيل الجبس بورد (بدون ضغطها داخل المسقط)
     if (drawingCode === "GD-GYP-01") {
       const materialRows = tables.find((t) => t.title === "جدول الخامات");
-      const materials = Object.fromEntries((materialRows?.rows || []).map((r, i) => [["board", "frame", "spacing", "fixing"][i], r[1] === "[REV]" ? "" : String(r[1])]));
+      const materials = Object.fromEntries((materialRows?.rows || []).map((r, i) => [["g1", "g2", "mf1", "mf2", "mf3", "mf4", "screw", "joint"][i], r[2] === "[REV]" ? "" : String(r[2])]));
       sheets.push({
         suffix: "details",
         svg: buildSheetSvg({
@@ -221,12 +242,12 @@ export default function ShopDrawingA3Frame({
           block: titleBlockBlock || "",
           model: titleBlockModel || "",
           revision,
-          tables: materialRows ? [materialRows] : [],
+          tables: [...(materialRows ? [materialRows] : []), { title: "جدول التفاصيل", headers: ["رقم", "التفصيلة", "الموقع", "المقياس"], widths: [13, 44, 31, 12], rows: CEILING_DETAILS.map((d) => [...d, "NTS"]) }],
           notes: ["القطاعات كروكي توضيحي بدون مقياس، ويعتمدها المهندس قبل التنفيذ.", "التثبيت والمسافات طبقاً لنظام الشركة المصنعة."],
           legend: [],
-          planW: 440,
+          planW: 274,
           noNorth: true,
-          planH: 200,
+          planH: 236,
           approved
         })
       });
@@ -248,7 +269,7 @@ export default function ShopDrawingA3Frame({
         sections: page.sections,
         scaleText: page.scaleText,
         legend: [],
-        planW: page.heading === "REFERENCE & 3D VIEW" || page.heading === "CUTTING LIST" ? 290 : 274,
+        planW: page.planW || 274,
         planH: 236,
         noNorth: true,
         approved
@@ -271,6 +292,28 @@ export default function ShopDrawingA3Frame({
       setExporting(false);
     }
   };
+
+  // لوحات الديكور لا تعتمد على المسقط: معاينة على ورق أبيض
+  if (isDecor) {
+    return (
+      <div className="space-y-3">
+        <div className="flex gap-2 justify-end">
+          <button type="button" disabled={exporting || !extraPages.length} onClick={() => runExport("png")} className="h-9 px-3 rounded-xl border border-[#243556] text-[#D4AF37] text-xs cursor-pointer disabled:opacity-50">
+            {exporting ? "جاري التجهيز..." : "صورة عالية الجودة"}
+          </button>
+          <GoldButton onClick={() => runExport("pdf")} size="md">
+            <Printer size={14} /> PDF / طباعة A3
+          </GoldButton>
+        </div>
+        {extraPages.length === 0 && (
+          <div className="bg-white text-gray-500 rounded-xl aspect-[420/297] flex items-center justify-center text-sm">ورقة بيضاء: أضف مكتبة تلفزيون أو بانوهات من القائمة.</div>
+        )}
+        {extraPages.map((page, i) => (
+          <div key={i} className="bg-white rounded-xl overflow-hidden [&>svg]:block [&>svg]:w-full [&>svg]:h-auto" dangerouslySetInnerHTML={{ __html: decorSheet(page, decorLogo, i).svg }} />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -389,7 +432,7 @@ export default function ShopDrawingA3Frame({
           )}
           <button
             type="button"
-            disabled={!imageSrc || exporting}
+            disabled={(!imageSrc && !isDecor) || exporting}
             onClick={() => runExport("png")}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#243556] text-gray-200 hover:text-[#D4AF37] text-xs font-bold cursor-pointer disabled:opacity-50"
           >
@@ -406,7 +449,7 @@ export default function ShopDrawingA3Frame({
         <div ref={sheetsRef} className="hidden">
           <div data-variant="original"><CadSheet imageSrc={imageSrc} width={planSize.w} height={planSize.h} elements={[]} /></div>
           <div data-variant="modified"><CadSheet imageSrc={imageSrc} width={planSize.w} height={planSize.h} elements={elements} underlay={underlay} /></div>
-          <div data-variant="final"><CadSheet imageSrc={imageSrc} width={planSize.w} height={planSize.h} elements={[]} underlay={finalPlan} /></div>
+          <div data-variant="final"><CadSheet imageSrc={imageSrc} width={planSize.w} height={planSize.h} elements={elements.filter((e) => e.type === "dimension")} underlay={finalPlan} /></div>
         </div>
       )}
 

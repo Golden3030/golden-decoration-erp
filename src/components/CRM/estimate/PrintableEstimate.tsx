@@ -2,6 +2,7 @@
 
 import React from "react";
 import { categoryNames, categoryIconsEmoji as categoryIcons } from "@/lib/categoryMeta";
+import { supervisionFee } from "@/lib/contractPath";
 
 
 const DONUT_COLORS = [
@@ -40,9 +41,10 @@ export default function PrintableEstimate({ customer = {}, project = {}, estimat
   const laborCost = Number(estimate.laborCost ?? estimate.labor_cost ?? categoryTotals.reduce((s, c) => s + c.execution, 0));
   const engineeringPercentage = Number(estimate.engineeringPercentage ?? estimate.engineering_percentage ?? 10);
   const preSupervisionTotal = materialsCost + laborCost;
+  const engineeringFixed = estimate.engineeringFixed ?? estimate.engineering_fixed;
   const engineeringValue = (estimate.engineeringValue ?? estimate.engineering_value)
     ? Number(estimate.engineeringValue ?? estimate.engineering_value)
-    : preSupervisionTotal * (engineeringPercentage / 100);
+    : supervisionFee(preSupervisionTotal, engineeringPercentage, engineeringFixed);
   const grandTotal = estimate.total ? Number(estimate.total) : preSupervisionTotal + engineeringValue;
 
   const formattedDate = (estimate.date ?? estimate.created_at)
@@ -155,7 +157,7 @@ export default function PrintableEstimate({ customer = {}, project = {}, estimat
           <SummaryRow label="إجمالي الخامات" value={`${fmt(materialsCost)} ج.م`} />
           <SummaryRow label="إجمالي التنفيذ" value={`${fmt(laborCost)} ج.م`} />
           <SummaryRow label="الإجمالي قبل الإشراف" value={`${fmt(preSupervisionTotal)} ج.م`} />
-          <SummaryRow label={`نسبة الإشراف الهندسي (${engineeringPercentage}%)`} value={`${fmt(engineeringValue)} ج.م`} />
+          <SummaryRow label={engineeringFixed != null ? "أتعاب إدارة التنفيذ" : `نسبة الإشراف الهندسي (${engineeringPercentage}%)`} value={`${fmt(engineeringValue)} ج.م`} />
           <SummaryRow label="الاجمالي التعاقدي" value={`${fmt(grandTotal)} ج.م`} highlight />
         </div>
 

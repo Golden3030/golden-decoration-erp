@@ -198,6 +198,10 @@ export function decorImages(unit: CadElement): string | null {
 }
 
 export function renderPrompt(unit: CadElement): string {
+  if (unit.data?.type === "molding") {
+    const d = unit.data;
+    return `Photorealistic interior 3D render of a wall with classic molding panels (boiserie). Match the attached reference image. Wall ${Math.round(num(unit.size) * 100)} cm wide x ${d.height || 285} cm high. Baseboard ${d.base || 150} mm, chair rail at ${d.rail || 900} mm, crown molding ${d.crown || 100} mm, ${d.gap || 100} mm spacing between symmetrical upper and lower frames${d.panels ? `, frame widths ${d.panels} mm` : ", five frames"}. Straight front view, soft warm lighting, realistic shadows.`;
+  }
   const W = Math.round(num(unit.size) * 100), H = num(unit.data?.height) || 280;
   const lines = readParts(unit).map((p, i) => `${i + 1}. ${p.name} (${p.kind}): ${p.w}x${p.h}x${p.d} cm, ${p.x} cm from left, ${p.y} cm from floor, material: ${p.material}`);
   return `Photorealistic interior 3D render of a wall unit. Match the attached reference image style, materials and colors exactly. Do not add or remove elements.\nWall: ${W} cm wide x ${H} cm high.\nComponents:\n${lines.join("\n")}\nStraight front view, soft warm lighting, realistic shadows.`;

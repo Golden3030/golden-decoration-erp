@@ -7,6 +7,7 @@ import PrintableEstimate from "@/components/CRM/estimate/PrintableEstimate";
 import { Printer, Sparkles, ShieldCheck, Check, Cpu, Layers, Search, Loader2 } from "lucide-react";
 import { categoryNames, getCategoryIconSvg } from "@/lib/categoryMeta";
 import PageLoader from "@/components/ui/PageLoader";
+import { supervisionFee } from "@/lib/contractPath";
 
 const initialStages = [
   { id: 1, label: "أعمال الهدم والتعديل المعماري", cumulative: 5 },
@@ -92,7 +93,8 @@ function PublicEstimateContent() {
   const laborTotal = printItems.reduce((sum: number, item: any) => sum + Number(item.labor_cost || 0), 0);
   const directCost = materialsTotal + laborTotal;
   const engineeringPercentage = header.engineering_percentage ?? 15;
-  const engineeringValue = directCost * (engineeringPercentage / 100);
+  const engineeringFixed = header.engineering_fixed ?? null;
+  const engineeringValue = supervisionFee(directCost, engineeringPercentage, engineeringFixed);
   // ✅ إصلاح جوهري وحرج: كانت الصفحة دي بتضيف "ضريبة 5%" وهمية (مش موجودة في أي مكان بالنظام
   // الداخلي أو قاعدة البيانات) وتخصم "16,800 ج.م" ثابتة على كل مقايسة نهائية بغض النظر عن حجم
   // المشروع (شكلها رقم تجريبي اتنسي في الكود). النتيجة كانت إن العميل بيشوف على البوابة العامة
@@ -544,7 +546,7 @@ function PublicEstimateContent() {
                     <span className="text-[#0B1B38] font-mono">{directCost.toLocaleString('en-US')} ج.م</span>
                   </div>
                   <div className="p-3.5 bg-gray-50/80 flex justify-between text-xs font-bold">
-                    <span className="text-gray-500">إشراف وتشغيل هندسي ({engineeringPercentage}%):</span>
+                    <span className="text-gray-500">{engineeringFixed != null ? "أتعاب إدارة التنفيذ:" : `إشراف وتشغيل هندسي (${engineeringPercentage}%):`}</span>
                     <span className="text-[#0B1B38] font-mono font-black">+{engineeringValue.toLocaleString('en-US')} ج.م</span>
                   </div>
                 </div>

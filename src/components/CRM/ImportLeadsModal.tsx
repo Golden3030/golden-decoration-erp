@@ -117,15 +117,6 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
     setLoading(true);
 
     try {
-      const { data: salesAgents, error: agentsError } = await supabase
-        .from("users")
-        .select("id")
-        .eq("role", "sales");
-
-      if (agentsError) throw agentsError;
-
-      const agentsCount = salesAgents ? salesAgents.length : 0;
-
       const validRows = rawData.filter(row => {
         const nameVal = String(row[mapping.name] || "").trim();
         const mobileVal = String(row[mapping.mobile] || "").trim();
@@ -186,10 +177,6 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
           const ad = adOfRow(row);
           if (ad) adByMobile.set(mobile, ad);
 
-          let assignedTo = null;
-          if (agentsCount > 0) {
-            assignedTo = salesAgents[idx % agentsCount].id;
-          }
 
           finalToInsert.push({
             name: name,
@@ -198,7 +185,7 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
             address: address,
             status: "جديد",
             customer_code: `CUST-${Date.now().toString().slice(-6)}-${idx}`,
-            assigned_to: assignedTo, 
+            assigned_to: null, // مدير المبيعات هو اللي بيوزع من شاشة العملاء 
             created_at: new Date().toISOString(),
             // 🌟 ربط عمود date وتلقيمه بتاريخ اليوم الحالي تلقائياً لحسم مشكلة "تاريخ غير متوفر" في شاشات المبيعات
             date: new Date().toISOString().split("T")[0]
@@ -226,8 +213,8 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
         }
 
         await supabase.from("notifications").insert({
-          title: "استيراد وتوزيع مبيعات تلقائي",
-          message: `📊 تم استيراد عدد (${finalToInsert.length}) عملاء جدد وتوزيعهم بالتساوي والتحكم الدائري على موظفي المبيعات الحاليين.`,
+          title: "عملاء جدد في انتظار التوزيع",
+          message: `📊 تم استيراد عدد (${finalToInsert.length}) عملاء جدد في انتظار توزيعهم من مدير المبيعات.`,
           type: "sales",
           link: "/customers"
         });
@@ -267,7 +254,7 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
         <div className="border-b border-[#D4AF37]/15 p-5 flex justify-between items-center bg-[#050914]/90 select-none">
           <h3 className="text-[#D4AF37] text-md md:text-base font-black flex items-center gap-1.5">
             <Sparkles className="w-5 h-5 text-[#D4AF37] animate-pulse" />
-            <span>استيراد وتوزيع عملاء المبيعات التلقائي (Excel)</span>
+            <span>استيراد عملاء المبيعات (Excel)</span>
           </h3>
           <button 
             type="button"
@@ -297,15 +284,15 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
                   className="hidden" 
                 />
               </div>
-              {loading && <p className="text-[#D4AF37] text-xs font-bold animate-pulse">جاري جلب قائمة المبيعات وإعداد التوزيع التناوبي...</p>}
+              {loading && <p className="text-[#D4AF37] text-xs font-bold animate-pulse">جاري استيراد العملاء...</p>}
             </div>
           )}
 
           {step === 2 && (
             <div className="space-y-4 text-right">
               <div className="bg-[#020B1C]/80 p-4 rounded-xl border border-[#D4AF37]/20 shadow-inner">
-                <p className="text-[#D4AF37] text-xs font-bold mb-1">💡 نظام التوزيع الدائري والربط (Round-Robin):</p>
-                <p className="text-gray-400 text-[10px] leading-relaxed">سيقوم النظام تلقائياً بربط وتوزيع العملاء الجدد بالتساوي على كافة موظفي المبيعات النشطين المسجلين بقاعدة البيانات لضمان العدالة وتكافؤ فرص المتابعة.</p>
+                <p className="text-[#D4AF37] text-xs font-bold mb-1">💡 توزيع العملاء:</p>
+                <p className="text-gray-400 text-[10px] leading-relaxed">العملاء الجدد بينزلوا في "في انتظار التوزيع" بشاشة العملاء، ومدير المبيعات يوزعهم.</p>
               </div>
 
               <div className="space-y-3 font-semibold text-xs md:text-sm">
@@ -373,7 +360,7 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
                   disabled={loading}
                   className="px-6 h-11 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs font-black flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
                 >
-                  {loading ? "جاري التوزيع والحفظ..." : "💾 حفظ وتوزيع الدفعة "}
+                  {loading ? "جاري الحفظ..." : "💾 حفظ الدفعة "}
                   <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
                 </button>
               </div>
@@ -384,8 +371,8 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
             <div className="space-y-6">
               <div className="text-center">
                 <div className="text-4xl mb-2 animate-bounce">🎉</div>
-                <h4 className="text-white font-black text-base">تم استيراد وتوزيع العملاء بنجاح!</h4>
-                <p className="text-gray-400 text-xs mt-1">توضح الأرقام التالية نتائج عملية التصفية والتوزيع الحصري على حسابات الموظفين بالتساوي:</p>
+                <h4 className="text-white font-black text-base">تم استيراد العملاء بنجاح!</h4>
+                <p className="text-gray-400 text-xs mt-1">نتائج الاستيراد. العملاء الجدد في انتظار توزيع المدير:</p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -394,7 +381,7 @@ export default function ImportLeadsModal({ isOpen, onClose, onImportSuccess }: I
                   <p className="text-white text-base font-black mt-1 font-mono">{report.total}</p>
                 </div>
                 <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 text-center shadow-inner">
-                  <p className="text-emerald-500 text-[10px] font-bold">تم استيرادهم وتوزيعهم بالتساوي</p>
+                  <p className="text-emerald-500 text-[10px] font-bold">تم استيرادهم</p>
                   <p className="text-emerald-400 text-base font-black mt-1 font-mono">+{report.imported}</p>
                 </div>
                 <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-center shadow-inner">

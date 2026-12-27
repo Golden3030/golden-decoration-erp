@@ -17,3 +17,10 @@ assert.equal(t("fixed", { cost: 0 }), null);
 assert.equal(t("supervision", { area: 70 }), null);
 assert.equal(t("supervision", { area: 70, manual: 22 }), 610000);
 console.log("OK totals");
+
+import { supervisionFee } from "../src/lib/contractPath";
+// باليد: 500 ألف × 20% = 100,000 ، والثابتة 90 م² × 1000 = 90,000 مهما كانت النسبة
+assert.equal(supervisionFee(500000, 20), 100000);
+assert.equal(supervisionFee(500000, 15, 90000), 90000);
+assert.equal(supervisionFee(500000, 20, null), 100000);
+console.log("OK fee");

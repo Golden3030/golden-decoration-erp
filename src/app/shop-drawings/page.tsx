@@ -25,6 +25,8 @@ import {
 import GoldButton from "@/components/ui/GoldButton";
 import PipelineStepNavigator from "@/components/shop-drawings/PipelineStepNavigator";
 import type { DrawTool } from "@/components/shop-drawings/CadViewer";
+import Sidebar from "@/components/layout/Sidebar";
+import { MOLDING_STEPS, moldingDrawing, moldingScale, moldingTables } from "@/lib/sheetMolding";
 import ShopDrawingA3Frame from "@/components/shop-drawings/ShopDrawingA3Frame";
 import {
   SHOP_DRAWINGS_PROMPTS,
@@ -51,11 +53,11 @@ import EquipmentPanel, { type EquipmentForm } from "@/components/shop-drawings/E
 import type { ShopDrawingsState, ShopDrawingStepState } from "@/lib/shopDrawingsTypes";
 
 // إحداثيات الرسم مرتبطة بصورة المسقط، فتغييرها يلغي نتائج كل اللوحات
-function resetResults(steps: Record<string, ShopDrawingStepState>) {
+function resetResults(steps: Record<string, ShopDrawingStepState>, keepDecor = true) {
   return Object.fromEntries(
     Object.entries(steps).map(([code, step]) => [
       code,
-      { ...step, status: "not_started" as const, elements: [], warnings: [], tables: [], notes: "", resultImage: null, generatedAt: null, approvedAt: null }
+      keepDecor && code === "GD-ELV-01" ? step : { ...step, status: "not_started" as const, elements: [], warnings: [], tables: [], notes: "", resultImage: null, generatedAt: null, approvedAt: null }
     ])
   );
 }
@@ -211,7 +213,7 @@ export default function ShopDrawingsHubPage() {
     loadSaved(p.id);
     setState((prev) => ({
       ...prev,
-      steps: resetResults(prev.steps),
+      steps: resetResults(prev.steps, false),
       project: {
         ...prev.project,
         projectName,
@@ -652,19 +654,32 @@ export default function ShopDrawingsHubPage() {
       )
     : [];
   const isDecor = currentStepCode === "GD-ELV-01";
-  // صفحات الديكور: واجهة ومنظور وتفريد لكل وحدة، ثم صورها
+  // صفحات الديكور على ورق أبيض: لا تعتمد على المسقط
+  const lines = (value: string) => value.split("\n").filter((l) => l.trim());
   const decorPages = () => {
     if (!isDecor) return [];
-    const scale = metersPerPx && planSize ? { x: (planSize.w / 1000) * metersPerPx, y: (planSize.h / 1000) * metersPerPx } : null;
-    const sockets = (state.steps["GD-ELC-01"]?.status === "approved" ? state.steps["GD-ELC-01"].elements || [] : []).filter((e) => e.type === "symbol" && e.height);
-    return mepItems.flatMap((unit) => {
+    const counters = { tv: 0, molding: 0 };
+    return mepItems.flatMap((unit): { svg: string; heading: string; number?: string; planW?: number; scaleText?: string; notes?: string[]; tables?: SheetTable[]; sections?: { title: string; lines: string[] }[] }[] => {
+      const molding = unit.data?.type === "molding";
+      const n = ++counters[molding ? "molding" : "tv"];
+      const base = (numbers[molding ? "molding" : "GD-ELV-01"] || (molding ? "GD-DEC-10" : "GD-DEC-09")) + (n > 1 ? `-${n}` : "");
+      const images = decorImages(unit);
+      const imagePage = images ? [{ svg: images, heading: "REFERENCE & 3D VIEW", number: `${base}/3D`, planW: 290, notes: ["التصور للشكل العام فقط، والتنفيذ بمقاسات رسم التصنيع."] }] : [];
+      if (molding) {
+        return [{
+          svg: moldingDrawing(unit), heading: "WALL MOLDING & BOISERIE SHOP DRAWING", number: base, scaleText: `1:${moldingScale(unit)} / NTS`,
+          tables: moldingTables(unit),
+          sections: [
+            { title: "خطوات التنفيذ", lines: MOLDING_STEPS },
+            { title: "التنسيق", lines: ["مخارج الأباليك داخل الإطارات على +1.65 م بالتنسيق مع لوحة الكهرباء.", "مراجعة مقاسات الحائط وبراويز الأبواب قبل القص.", "الكرنيشة والوزر بالتنسيق مع منسوب السقف والأرضية."] }
+          ]
+        }, ...imagePage];
+      }
       const parts = readParts(unit);
       if (!parts.length) return [];
-      const outlets = scale ? buildWalls([{ ...unit, kind: "wl_wall" }], sockets, [], scale)[0].outlets.map((o) => ({ at: o.at, height: Number(o.el.height), label: "S" })) : [];
-      const lines = (value: string) => value.split("\n").filter((l) => l.trim());
       const scales = decorScales(unit);
-      const shop = {
-        svg: decorDrawing(unit, outlets), heading: "TV UNIT & WALL DECOR SHOP DRAWING", scaleText: `1:${scales.front} / 1:${scales.section}`,
+      return [{
+        svg: decorDrawing(unit, []), heading: "TV UNIT & WALL DECOR SHOP DRAWING", number: base, scaleText: `1:${scales.front} / 1:${scales.section}`,
         tables: [{
           title: "جدول المكونات والخامات", headers: ["الكود", "المكوّن", "الخامة والتشطيب", "المواصفة"], widths: [13, 23, 42, 22],
           rows: parts.map((x, i) => [partCode(parts, i), x.name, x.material, x.spec || "-"])
@@ -672,15 +687,13 @@ export default function ShopDrawingsHubPage() {
         sections: [
           { title: "ملاحظات الأبعاد والسماكات", lines: dimensionNotes(unit) },
           { title: "تنسيق الكهرباء / HDMI / LED", lines: lines(unit.data?.mep ?? DEFAULT_MEP_NOTES) },
-          { title: "ملاحظات التنفيذ", lines: lines(mepNotes) }
+          { title: "ملاحظات التنفيذ", lines: ["كل المقاسات تراجع بالموقع قبل التصنيع.", "تثبيت الكونسول على حائط إنشائي بكوابيل تحمل ثقيل.", "معالجة الأخشاب ضد الحريق حسب الاعتماد [REV]."] }
         ]
-      };
-      const carpenter = {
-        svg: decorImages(unit) || `<svg viewBox="0 0 290 236"></svg>`, heading: decorImages(unit) ? "REFERENCE & 3D VIEW" : "CUTTING LIST",
+      }, {
+        svg: `<svg viewBox="0 0 274 236"></svg>`, heading: "CUTTING LIST", number: `${base}/C`,
         notes: ["تفريد مبدئي (سم) يراجعه النجار مع مقاسات الموقع."],
         tables: [{ title: "تفريد القطع", headers: ["القطعة", "الجزء", "طول", "عرض", "عدد"], widths: [34, 30, 13, 13, 10], rows: cutList(parts, Number(unit.data?.thickness) || 1.8) }]
-      };
-      return [shop, carpenter];
+      }, ...imagePage];
     });
   };
   const mepNotes = notesByStep[currentStepCode] ?? (isDecor
@@ -691,7 +704,7 @@ export default function ShopDrawingsHubPage() {
     ? "تأكيد مقاسات البلاط والفواصل من العينة المعتمدة قبل التوريد.\nمراجعة المقاسات الصافية بالموقع قبل التوقيع.\nميول الأرضيات ناحية الصفايات حسب لوحة السباكة."
     : currentStepCode === "GD-HVC-01"
     ? "التركيب طبقاً لتعليمات الشركة المصنعة.\nاختبار ضغط لمواسير النحاس قبل العزل [REV].\nميل مستمر لصرف التكثيف لا يقل عن 1%."
-    : "كل المناسيب منسوبة لمنسوب الأرضية النهائي (AFF).\nجبس مقاوم للرطوبة في المطبخ والحمام.\nالتنسيق مع لوحتي الكهرباء والتكييف قبل التنفيذ.");
+    : "معاينة الموقع وتحديد منسوب AFF.\nتوقيع منسوب السقف على الحوائط.\nتثبيت الزوايا المحيطية.\nتثبيت التعليقات في السقف الخرساني.\nتركيب القطاعات الرئيسية.\nتركيب القطاعات الفرعية كل 600 مم.\nمراجعة المنسوب والاستواء وتمديدات MEP.\nتدعيم الفتحات ومستقل للأحمال الثقيلة.\nتركيب الألواح بفواصل متخالفة (MR بالمطبخ والحمام).\nشريط الفواصل والمعجون.\nمعاينة نهائية قبل الإغلاق.");
   const isManual = isMep || isFurniture || isEquipment || isElectrical || isPlumbing || currentStepCode === "GD-ARC-00";
   const wiring = state.steps["GD-ELC-01"]?.elements || [];
   const elecNotes = notesByStep["GD-ELC-01"] ?? "كل الإنارة 4000K.\nالمفاتيح على ارتفاع 120 سم والبرايز 30 سم ما لم يذكر غير ذلك.\nدوائر الحمام والخارجية على قاطع تسريب أرضي 30mA.";
@@ -817,6 +830,15 @@ export default function ShopDrawingsHubPage() {
       }
       // فراغات البلاط والأسقف: تحديث المقاس والمساحة بالمقياس الجديد
       const mpp = newMetersPerWidth / plan.w;
+      for (const code of Object.keys(steps)) {
+        steps[code] = {
+          ...steps[code],
+          elements: (steps[code].elements || []).map((e) => e.type !== "dimension" ? e : {
+            ...e,
+            text: `${(Math.hypot(((e.points[1].x - e.points[0].x) / 1000) * plan.w, ((e.points[1].y - e.points[0].y) / 1000) * plan.h) * mpp).toFixed(2)}m`
+          })
+        };
+      }
       if (steps["GD-WAL-01"]) {
         steps["GD-WAL-01"] = {
           ...steps["GD-WAL-01"],
@@ -842,6 +864,12 @@ export default function ShopDrawingsHubPage() {
     });
 
   const handleDraw = (points: CadElement["points"]) => {
+    if (tool === "dim") {
+      if (!metersPerPx || pixelLength(points) === 0) return;
+      const text = `${(pixelLength(points) * metersPerPx).toFixed(2)}m`;
+      setSheet(currentStepCode, (list) => [...list, { id: `dim-${Date.now()}`, type: "dimension", kind: "dimension", points, text }]);
+      return;
+    }
     if (tool === "measure") {
       if (metersPerPx && pixelLength(points) > 0) {
         alert(`الطول حسب المقياس الحالي: ${(pixelLength(points) * metersPerPx).toFixed(2)} م\nلو مختلف عن مقاس المسقط أعد ضبط المقياس.`);
@@ -1122,7 +1150,10 @@ export default function ShopDrawingsHubPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#020B1C] text-gray-100 p-4 md:p-8 space-y-6 font-alexandria">
+    <main className="min-h-screen bg-[#020B1C] text-gray-100 font-alexandria" dir="rtl">
+      <Sidebar />
+      <section className="lg:pr-sidebar">
+      <div className="p-4 md:p-8 space-y-6">
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-[#07132a] border border-[#D4AF37]/40 rounded-2xl p-5 shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-[#D4AF37]/5 rounded-full blur-3xl pointer-events-none" />
         <div className="space-y-1">
@@ -1406,25 +1437,42 @@ export default function ShopDrawingsHubPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-3 space-y-4 lg:max-h-[90vh] lg:overflow-y-auto">
+          {!isDecor && !isFurniture && state.project.floorPlanImage && (
+            <div className="bg-[#07132a] border border-[#243556] rounded-2xl p-4 space-y-2">
+              <button
+                type="button"
+                disabled={metersPerWidth === null}
+                onClick={() => setTool(tool === "dim" ? null : "dim")}
+                className={`w-full rounded-xl border-2 px-3 py-2 text-xs text-[#D4AF37] cursor-pointer disabled:opacity-40 ${tool === "dim" ? "border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.35)]" : "border-[#243556]"}`}
+              >
+                {tool === "dim" ? "انقر بداية ونهاية البعد (Esc للخروج)" : metersPerWidth === null ? "خط أبعاد (اضبط المقياس أولاً)" : "+ خط أبعاد"}
+              </button>
+              {(currentStepState.elements || []).filter((e) => e.type === "dimension").map((e) => (
+                <div key={e.id} onMouseEnter={() => setHighlightId(e.id)} onMouseLeave={() => setHighlightId(null)} className="flex items-center justify-between text-[11px] text-[#D4AF37] bg-[#020B1C] rounded-lg px-2 py-1">
+                  <span dir="ltr">{e.text}</span>
+                  <button type="button" title="حذف البعد" className="text-red-400 text-sm cursor-pointer" onClick={() => { setHighlightId(null); setSheet(currentStepCode, (list) => list.filter((x) => x.id !== e.id)); }}>×</button>
+                </div>
+              ))}
+            </div>
+          )}
+
           {isDecor && (
             <DecorPanel
               units={mepItems}
-              room={decorRoom}
-              setRoom={setDecorRoom}
               selected={unitId}
               setSelected={setUnitId}
-              tool={tool}
-              setTool={setTool}
-              hasScale={metersPerWidth !== null}
-              onStartDraw={() => {
-                setMepForm({ kind: "dc_unit", room: decorRoom, name: "", data: { height: "280", thickness: "1.8" } });
-                setUnitId(null);
-                setTool(tool === "mep" ? null : "mep");
+              onAdd={(type) => {
+                const id = `dc-${Date.now()}`;
+                setSheet("GD-ELV-01", (list) => [...list, {
+                  id, type: "label", kind: "dc_unit", points: [{ x: 0, y: 0 }, { x: 0, y: 0 }], size: "4.00", room: "",
+                  tag: nextTag(list, "D"), data: { type, height: type === "tv" ? "280" : "285", thickness: "1.8" }
+                }]);
+                setUnitId(id);
               }}
               onData={(id, data) => setSheet("GD-ELV-01", (list) => list.map((e) => {
                 if (e.id !== id) return e;
-                const { width, ...rest } = data;
-                return { ...e, size: width ?? e.size, data: { ...e.data, ...rest } };
+                const { width, room, ...rest } = data;
+                return { ...e, size: width ?? e.size, room: room ?? e.room, data: { ...e.data, ...rest } };
               }))}
               onDelete={(id) => setSheet("GD-ELV-01", (list) => list.filter((e) => e.id !== id))}
             />
@@ -1433,7 +1481,7 @@ export default function ShopDrawingsHubPage() {
           {isMep && !isDecor && (
             <MepPanel
               code={currentStepCode}
-              items={mepItems}
+              items={mepItems.filter((e) => e.type !== "dimension")}
               form={mepForm}
               setForm={setMepForm}
               materials={mepData}
@@ -1464,7 +1512,7 @@ export default function ShopDrawingsHubPage() {
 
           {isPlumbing && (
             <PlumbingPanel
-              items={piping}
+              items={piping.filter((e) => e.type !== "dimension")}
               form={plumb}
               setForm={setPlumb}
               materials={materials}
@@ -1487,7 +1535,7 @@ export default function ShopDrawingsHubPage() {
 
           {isElectrical && (
             <ElectricalPanel
-              items={wiring}
+              items={wiring.filter((e) => e.type !== "dimension")}
               form={elec}
               setForm={setElec}
               circuits={circuits}
@@ -1511,7 +1559,7 @@ export default function ShopDrawingsHubPage() {
 
           {isEquipment && (
             <EquipmentPanel
-              items={devices}
+              items={devices.filter((e) => e.type !== "dimension")}
               form={equipment}
               setForm={setEquipment}
               rooms={furSheet.filter((e) => e.kind === "room").map((e) => e.name || "")}
@@ -1648,7 +1696,7 @@ export default function ShopDrawingsHubPage() {
             notes={currentStepDef?.description}
             tables={sheetTables()}
             onDeleteRow={deleteRow}
-            drawing={drawTool}
+            drawing={tool === "dim" ? { type: "dimension", kind: "dimension" } : drawTool}
             onDraw={handleDraw}
             onSize={setPlanSize}
             elements={(currentStepState.elements || []).map((e) => (e.type === "wall" ? { ...e, thickness } : e))}
@@ -1666,5 +1714,7 @@ export default function ShopDrawingsHubPage() {
         </div>
       </div>
     </div>
+      </section>
+    </main>
   );
 }

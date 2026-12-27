@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import { pickEstimateHeader } from "@/lib/estimateHeader";
 import { autoRate, contractTotal, MIN_AREA, PACKAGES, type PathKind } from "@/lib/contractPath";
 
@@ -10,7 +9,7 @@ const box = "w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/25 text
 type Terms = { path: PathKind | ""; package: string; manual_value: string };
 const empty: Terms = { path: "", package: "", manual_value: "" };
 
-export default function ContractPath({ customerCode, projectId, area, locked, value, onUseValue, onComputed, percent, onPercent }: { customerCode: string; projectId?: string; area: number; locked: boolean; value: number; onUseValue: (v: number) => void; onComputed: (isComputed: boolean) => void; percent: number; onPercent: (p: number) => void }) {
+export default function ContractPath({ customerCode, projectId, area, locked, value, onUseValue, onComputed, percent, fixedFee, onFee }: { customerCode: string; projectId?: string; area: number; locked: boolean; value: number; onUseValue: (v: number) => void; onComputed: (isComputed: boolean) => void; percent: number; fixedFee: number | null; onFee: (percent: number, fixed: number | null) => void }) {
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [terms, setTerms] = useState<Terms>(empty);
   const [msg, setMsg] = useState("");
@@ -20,7 +19,7 @@ export default function ContractPath({ customerCode, projectId, area, locked, va
     let alive = true;
     setCost(0);
     setHeader(null);
-    if (projectId) supabase.from("estimate_headers").select("id,materials_total,labor_total,engineering_percentage,status,created_at").eq("project_id", projectId).then(({ data }) => {
+    if (projectId) supabase.from("estimate_headers").select("id,materials_total,labor_total,engineering_percentage,engineering_fixed,status,created_at").eq("project_id", projectId).then(({ data }) => {
       const h = pickEstimateHeader<any>(data);
       if (alive) setHeader(h);
       if (alive) setCost(Number(h?.materials_total || 0) + Number(h?.labor_total || 0));
@@ -58,15 +57,25 @@ export default function ContractPath({ customerCode, projectId, area, locked, va
   const total = contractTotal({ path: terms.path, area, packageName: terms.package, manual: Number(terms.manual_value), cost });
   const disabled = locked || !customerId;
 
-  // نسبة الإشراف في المقايسة بتيجي من مسار التعاقد. المقايسة النهائية مابتتغيرش
-  const pct = terms.path === "supervision" && !locked && loadedFor === customerCode
-    ? (area < MIN_AREA ? Number(terms.manual_value) : autoRate("supervision", area)) || null : null;
-  useEffect(() => { if (pct !== null && percent !== pct) onPercent(pct); }, [pct, percent]);
+  // أتعاب المقايسة بتيجي من مسار التعاقد (نسبة أو مبلغ ثابت). المقايسة النهائية مابتتغيرش
+  const active = !locked && loadedFor === customerCode && area > 0;
+  const chosen = (kind: "supervision" | "fixed") => (area < MIN_AREA ? Number(terms.manual_value) : autoRate(kind, area)) || null;
+  const pct = active && terms.path === "supervision" ? chosen("supervision") : null;
+  const perMeter = active && terms.path === "fixed" ? chosen("fixed") : null;
+  const fixed = perMeter ? Math.round(area * perMeter) : null;
+  const feeKey = pct !== null ? `p${pct}` : fixed !== null ? `f${fixed}` : "";
   useEffect(() => {
-    if (pct === null || !header?.id || header.status === "نهائية" || Number(header.engineering_percentage) === pct || !(cost > 0)) return;
-    supabase.from("estimate_headers").update({ engineering_percentage: pct, grand_total: (cost * (100 + pct)) / 100 }).eq("id", header.id)
-      .then(({ error }) => { if (error) setMsg(`نسبة المقايسة ما اتحدثتش: ${error.message}`); else setHeader({ ...header, engineering_percentage: pct }); });
-  }, [pct, header, cost]);
+    if (pct !== null && (percent !== pct || fixedFee !== null)) onFee(pct, null);
+    if (fixed !== null && fixedFee !== fixed) onFee(0, fixed);
+    if (active && terms.path === "package" && fixedFee !== null) onFee(percent || 15, null);
+  }, [feeKey, percent, fixedFee, terms.path, active]);
+  useEffect(() => {
+    if (!feeKey || !header?.id || header.status === "نهائية" || !(cost > 0)) return;
+    const row = { engineering_percentage: pct ?? 0, engineering_fixed: fixed, grand_total: cost + (fixed ?? (cost * pct!) / 100) };
+    if (Number(header.engineering_percentage) === row.engineering_percentage && (header.engineering_fixed ?? null) === fixed) return;
+    supabase.from("estimate_headers").update(row).eq("id", header.id)
+      .then(({ error }) => { if (error) setMsg(`أتعاب المقايسة ما اتحدثتش: ${error.message}`); else setHeader({ ...header, ...row }); });
+  }, [feeKey, header, cost]);
 
   // الإجمالي المحسوب بيتكتب في خانة الإجمالي لوحده
   const ready = loadedFor === customerCode;
@@ -78,10 +87,12 @@ export default function ContractPath({ customerCode, projectId, area, locked, va
   return (
     <div className="space-y-3 border-t border-[#D4AF37]/25 pt-4">
       <p className="text-[12px] font-bold text-[#D4AF37]">مسار التعاقد</p>
-      <fieldset disabled={disabled} className="disabled:opacity-40">
-        <SegmentedTabs<PathKind | ""> ariaLabel="مسار التعاقد" value={terms.path} onChange={(key) => save({ path: key, package: "", manual_value: "" })}
-          options={[{ key: "package", label: "باقة" }, { key: "supervision", label: "نسبة إشراف" }, { key: "fixed", label: "نسبة ثابتة" }]} />
-      </fieldset>
+      <div className="grid grid-cols-3 gap-2">
+        {([["package", "باقة"], ["supervision", "نسبة إشراف"], ["fixed", "نسبة ثابتة"]] as const).map(([key, label]) => (
+          <button key={key} type="button" disabled={disabled} aria-pressed={terms.path === key} onClick={() => save({ path: key, package: "", manual_value: "" })}
+            className={`h-11 rounded-xl border text-xs font-bold text-[#D4AF37] cursor-pointer disabled:opacity-40 ${terms.path === key ? "border-2 border-[#D4AF37] shadow-[0_0_14px_rgba(212,175,55,0.6)] animate-pulse" : "border-[#D4AF37]/50"}`}>{label}</button>
+        ))}
+      </div>
 
       {terms.path === "package" && (
         <select aria-label="الباقة" className={box} disabled={disabled} value={terms.package} onChange={(e) => save({ ...terms, package: e.target.value })}>

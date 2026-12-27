@@ -38,7 +38,7 @@ export default function MepPanel(p: Props) {
 
   return (
     <div className="bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-3">
-      <h3 className="text-xs font-bold text-[#D4AF37]">{p.code === "GD-HVC-01" ? "التكييف والفريون" : p.code === "GD-FLR-01" ? "الأرضيات" : p.code === "GD-WAL-01" ? "سيراميك الحوائط" : "الأسقف والجبس بورد"} (الإصدار 18)</h3>
+      <h3 className="text-xs font-bold text-[#D4AF37]">{p.code === "GD-HVC-01" ? "التكييف والفريون" : p.code === "GD-FLR-01" ? "الأرضيات" : p.code === "GD-WAL-01" ? "سيراميك الحوائط" : "الأسقف والجبس بورد"} (الإصدار 21)</h3>
       <button type="button" className={`${p.tool === "scale" ? active : button} w-full`} onClick={() => p.setTool(p.tool === "scale" ? null : "scale")}>
         {p.hasScale ? "إعادة ضبط المقياس ✓" : "اضبط المقياس (ركنين لغرفة)"}
       </button>
