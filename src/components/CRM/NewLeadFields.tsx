@@ -18,11 +18,11 @@ export default function NewLeadFields({ value, onChange }: { value: NewLead; onC
       <div><span className={label}>مساحة الوحدة (م²)</span><NumberField label="المساحة" value={value.area} onChange={(area) => onChange({ ...value, area })} /></div>
       <label className="sm:col-span-2"><span className={label}>عنوان الوحدة / المشروع</span>
         <input className={box} value={value.unitAddress} onChange={(e) => onChange({ ...value, unitAddress: e.target.value })} /></label>
-      <label><span className={label}>مصدر العميل (الإعلان)</span>
+      {ads.length > 0 && <label><span className={label}>مصدر العميل (الإعلان)</span>
         <select className={box} value={value.adId} onChange={(e) => onChange({ ...value, adId: e.target.value })}>
           <option value="">مش من إعلان / غير معروف</option>
           {ads.map((a) => <option key={a.id} value={a.id}>{a.mkt_campaigns?.name} ← {a.name}</option>)}
-        </select></label>
+        </select></label>}
     </>
   );
 }

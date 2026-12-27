@@ -9,6 +9,7 @@ import CRMSearch from "@/components/CRM/CRMSearch";
 import CustomerInfo from "@/components/CRM/CustomerInfo";
 import ProjectInfo from "@/components/CRM/ProjectInfo";
 import ContractPath from "@/components/CRM/ContractPath";
+import NewLeadFields, { EMPTY_LEAD, saveNewLead, type NewLead } from "@/components/CRM/NewLeadFields";
 import LeadQualityBox from "@/components/CRM/LeadQualityBox";
 import FinishingTabs from "@/components/CRM/FinishingTabs";
 import { useCRM, DEFAULT_FINISHING_SCHEMA } from "@/components/CRM/context/CRMContext";
@@ -300,7 +301,10 @@ export default function CRMPage() {
   }
 
   // إغلاق نموذج إضافة العميل (وإلغاء مسودة التقدير حتى لا تُنسب لعميل آخر بالغلط)
+  const [newLead, setNewLead] = useState<NewLead>(EMPTY_LEAD);
+
   function closeAddCustomer() {
+    setNewLead(EMPTY_LEAD);
     setIsAddCustomerOpen(false);
     setLeadDraft(null);
     try { sessionStorage.removeItem("salesLeadDraft"); } catch { /* تجاهل */ }
@@ -369,8 +373,14 @@ export default function CRMPage() {
           setCustomersList(prev => [newCustomer, ...prev]);
         }
 
-        if (newCustomer && leadDraft) {
-          await applyLeadDraft(newCustomer, leadDraft);
+        if (newCustomer) {
+          // لو جاي من مساعد المبيعات، المشروع بيتملي من التقدير المبدئي فمانعملش مشروع تاني
+          const extra = leadDraft ? { ...newLead, area: "", unitAddress: "" } : newLead;
+          const problem = await saveNewLead(generatedCustomerCode, addName, extra);
+          if (problem) alert("العميل اتحفظ، لكن:\n" + problem);
+          if (leadDraft) await applyLeadDraft(newCustomer, leadDraft);
+          else if (extra.area || extra.unitAddress) await handleSelectCustomerFromGrid(newCustomer);
+          setNewLead(EMPTY_LEAD);
         }
 
         if (assignedRepId && assignedRepId !== currentUserId) {
@@ -1081,7 +1091,7 @@ export default function CRMPage() {
 
           {isAddCustomerOpen && (
             <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-fade-in select-none">
-              <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl p-6 md:p-8 w-full max-w-lg shadow-2xl relative space-y-4 text-right text-white">
+              <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl p-6 md:p-8 w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl relative space-y-4 text-right text-white">
                 <div className="flex justify-between items-center border-b border-[#243556] pb-3 mb-4">
                   <h3 className="text-[#D4AF37] font-bold text-lg flex items-center gap-1.5">
                     ➕ نموذج إضافة عميل جديد للـ CRM
@@ -1156,16 +1166,7 @@ export default function CRMPage() {
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-[#D4AF37] font-bold px-3 text-[12px]  mb-1.5">البريد الإلكتروني للعميل</label>
-                    <input
-                      type="email"
-                      placeholder="email@example.com"
-                      value={addEmail}
-                      onChange={(e) => setAddEmail(e.target.value)}
-                      className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/20 text-[#F0E6D2] px-3.5 outline-none font-mono focus:border-[#D4AF37] text-xs font-medium"
-                    />
-                  </div>
+                  <NewLeadFields value={newLead} onChange={setNewLead} />
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
