@@ -9,5 +9,5 @@ const out = fromCrm("c", {
   areas: [{ customer_id: "c", area: 90 }],
 }, "2026-12-27T00:00:00Z");
 // باليد: أول متابعة 1/12 ، المعاينة محجوزة ولسه ماجتش، الملغية والمقابلة مش محسوبين
-assert.deepEqual(out, { first_response_at: "2026-12-01T00:00:00Z", visit_booked_at: "2026-12-02T00:00:00Z", visit_done_at: null, quoted_at: null, area_m2: 90 });
+assert.deepEqual(out, { visit_pending: true, first_response_at: "2026-12-01T00:00:00Z", visit_booked_at: "2026-12-02T00:00:00Z", visit_done_at: null, quoted_at: null, area_m2: 90 });
 console.log("OK");

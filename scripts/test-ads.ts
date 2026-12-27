@@ -16,4 +16,7 @@ const [a, b] = adStats(input);
 assert.deepEqual([a.name, a.leads, a.visits, a.costPerLead, a.costPerVisit, a.roas, a.state], ["فيديو", 5, 2, 200, 500, 8, "win"]);
 assert.deepEqual([b.state, b.costPerLead, b.roas], ["nospend", null, null]);
 assert.equal(funnel({ ...input, leads: [] }).some((s) => s.worst), false);
+// معاينة محجوزة لسه ماجتش: مفيش خسارة
+const waiting = funnel({ ...input, contracted: [], leads: [lead("9", { visit_booked_at: "x", visit_pending: true })] });
+assert.deepEqual([waiting[3].count, waiting[3].lost, waiting[3].pending, waiting.some((s) => s.worst)], [0, null, 1, false]);
 console.log("OK");
