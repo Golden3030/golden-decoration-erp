@@ -50,6 +50,7 @@ export async function loadMarketing(): Promise<CampaignInput> {
         ...l, sales: salesOf.get(l.customer_id), area: l.compound,
         first_response_at: crm.first_response_at ?? l.first_response_at, visit_booked_at: crm.visit_booked_at ?? l.visit_booked_at,
         visit_done_at: crm.visit_done_at ?? l.visit_done_at, quoted_at: crm.quoted_at ?? l.quoted_at, area_m2: crm.area_m2 ?? l.area_m2,
+        budget: projects.find((p) => p.customer_id === l.customer_id && Number(p.contract_value) > 0)?.contract_value ?? l.budget, // من الإجمالي حسب مسار التعاقد
       };
     }), ...requestLeads(requests)],
     contracted: customers.filter((c) => c.status === "تم التعاقد").map((c) => c.id),

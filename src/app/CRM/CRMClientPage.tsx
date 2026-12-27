@@ -1461,7 +1461,7 @@ export default function CRMPage() {
                   })}
                 />
 
-                <LeadQualityBox customerCode={crmData.customer.customerCode} area={Number(crmData.project?.area || 0)} />
+                <LeadQualityBox customerCode={crmData.customer.customerCode} area={Number(crmData.project?.area || 0)} budget={Number(crmData.project?.contractValue || 0)} />
 
                 <div>
                   <ProjectInfo 
