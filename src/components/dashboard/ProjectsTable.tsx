@@ -185,7 +185,7 @@ export default function ProjectsTable() {
         }
       `}} />
 
-      <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] overflow-hidden shadow-2xl transition-all duration-300">
+      <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl overflow-hidden shadow-2xl transition-all duration-300">
         
         {/* ترويسة الجدول الإمبراطورية الفاخرة تزامناً مع اتجاه RTL الصحيح */}
         <div className="p-5 border-b border-[#D4AF37]/20 flex items-center gap-2.5 bg-[#D4AF37]/30">
@@ -203,7 +203,7 @@ export default function ProjectsTable() {
               جاري حصر المشاريع وحساب معدلات الإنجاز الفعلي...
             </div>
           ) : projectsList.length > 0 ? (
-            <table className="app-table w-full text-right table-auto min-w-[850px] premium-dashboard-projects-table">
+            <table className="app-table w-full text-right table-auto min-w-212.5 premium-dashboard-projects-table">
               <thead>
                 <tr className="whitespace-nowrap select-none">
                   <th className="font-medium">المشروع</th>
@@ -268,11 +268,11 @@ export default function ProjectsTable() {
                           e.stopPropagation(); // منع تعارض الضغط مع انتقال السطر لـ /projects
                           router.push(`/dashboard/preview/${project.id}`);
                         }}
-                        className="px-4 py-2 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border border-[#D4AF37] shadow-[0_0_12px_rgba(212,175,55,0.15)] hover:shadow-[0_0_20px_rgba(212,175,55,0.35)] hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer text-xs font-black relative overflow-hidden whitespace-nowrap inline-flex items-center justify-center gap-1.5"
+                        className="px-4 py-2 rounded-xl bg-linear-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border border-[#D4AF37] shadow-[0_0_12px_rgba(212,175,55,0.15)] hover:shadow-[0_0_20px_rgba(212,175,55,0.35)] hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer text-xs font-black relative overflow-hidden whitespace-nowrap inline-flex items-center justify-center gap-1.5"
                       >
                         <Eye size={12} className="shrink-0" />
                         <span>معاينة الفني</span>
-                        <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_4px_rgba(212,175,55,0.8)]" />
+                        <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-linear-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_4px_rgba(212,175,55,0.8)]" />
                       </button>
                     </td>
                   </tr>

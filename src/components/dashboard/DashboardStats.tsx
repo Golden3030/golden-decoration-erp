@@ -171,7 +171,7 @@ export default function DashboardStats() {
             <div
               key={index}
               onClick={() => card.path && router.push(card.path)}
-              className={`p-4.5 rounded-2xl bg-[#07132a] border transition-all duration-300 transform hover:translate-y-[-4px] flex flex-col justify-between cursor-pointer select-none ${card.color}`}
+              className={`p-4.5 rounded-2xl bg-[#07132a] border transition-all duration-300 transform hover:translate-y-1 flex flex-col justify-between cursor-pointer select-none ${card.color}`}
               title={`اضغط لمشاهدة تفاصيل ${card.title}`}
             >
               <div className="flex justify-between items-start w-full">

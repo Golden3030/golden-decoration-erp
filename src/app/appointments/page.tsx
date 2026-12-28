@@ -342,8 +342,8 @@ export default function AppointmentsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             
             {/* كارت حجز الموعد الجديد المطور بالمقياس الإمبراطوري المتين بكسلياً */}
-            <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] p-6 space-y-5 h-fit shadow-xl relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-1.5 h-full bg-gradient-to-b from-[#C9A45D] to-transparent opacity-40" />
+            <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl p-6 space-y-5 h-fit shadow-xl relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-1.5 h-full bg-linear-to-b from-[#C9A45D] to-transparent opacity-40" />
 
               <h3 className="text-[#D4AF37] font-bold text-xs md:text-sm border-b border-[#D4AF37] pb-3 flex items-center gap-2 select-none">
                 <span>➕</span> حجز موعد / معاينة جديدة
@@ -435,29 +435,29 @@ export default function AppointmentsPage() {
                   type="button" 
                   onClick={(e) => { e.preventDefault(); handleCreateAppointment(); }}
                   disabled={saving || !!conflictWarning}
-                  className="w-full px-6 py-3.5 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.01] active:scale-95 transition-all duration-300 text-xs font-bold flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-40 cursor-pointer"
+                  className="w-full px-6 py-3.5 rounded-xl bg-linear-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.01] active:scale-95 transition-all duration-300 text-xs font-bold flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-40 cursor-pointer"
                 >
                   {saving ? <Loader2 className="animate-spin w-4 h-4 text-[#D4AF37]" /> : <CheckCircle2 className="w-4 h-4 text-[#D4AF37]" />}
                   <span>{saving ? "جاري حجز الموعد..." : "💾 جدولة وحفظ الموعد المعتمد"}</span>
-                  <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-linear-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
                 </button>
               </div>
             </div>
 
             {/* سجل المواعيد واللقاءات القائمة */}
             <div className="lg:col-span-2 space-y-4">
-              <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] overflow-hidden shadow-2xl flex flex-col relative w-full">
-                <div className="absolute top-0 right-0 w-1.5 h-full bg-gradient-to-b from-[#D4AF37] to-transparent opacity-40" />
+              <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl overflow-hidden shadow-2xl flex flex-col relative w-full">
+                <div className="absolute top-0 right-0 w-1.5 h-full bg-linear-to-b from-[#D4AF37] to-transparent opacity-40" />
                 <div className="p-4 border-b border-[#D4AF37]/20 bg-[#0b1b3d]/60 select-none">
                   <h3 className="text-[#D4AF37] font-black text-xs md:text-sm">سجل المواعيد واللقاءات القائمة والمجدولة ({appointments.length})</h3>
                 </div>
                 
                 {/* تفعيل التمرير مذهب الألوان وحماية الجدول من التقاطع بـ whitespace-nowrap و min-w-[850px] بالكامل */}
-                <div className="overflow-x-auto max-h-[550px] overflow-y-auto ai-chat-scroll">
+                <div className="overflow-x-auto max-h-137.5 overflow-y-auto ai-chat-scroll">
                   {loading ? (
                     <div className="p-12 text-center text-[#D4AF37] animate-pulse text-xs font-bold">جاري جلب سجل المواعيد...</div>
                   ) : appointments.length > 0 ? (
-                    <table className="app-table w-full text-right table-auto min-w-[850px] premium-appointments-table">
+                    <table className="app-table w-full text-right table-auto min-w-212.5 premium-appointments-table">
                       <thead>
                         <tr className="whitespace-nowrap select-none">
                           <th>تاريخ الموعد</th>

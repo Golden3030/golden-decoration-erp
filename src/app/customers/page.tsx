@@ -323,7 +323,7 @@ export default function CustomersPage() {
 
           {/* 1. جدول تتبع وتدفق العملاء مع إطار زجاجي رفيع وشبه شفاف وموحد */}
           {isOperationalStaff && (
-            <div className="w-full bg-gradient-to-br from-[#0E1D40] to-[#08122B] border border-[#D4AF37]/45 border-t-[3px] border-t-[#D4AF37] rounded-2xl shadow-lg overflow-hidden flex flex-col relative">
+            <div className="w-full bg-linear-to-br from-[#0E1D40] to-[#08122B] border border-[#D4AF37]/45 border-t-[3px] border-t-[#D4AF37] rounded-2xl shadow-lg overflow-hidden flex flex-col relative">
               <div className="p-5 border-b border-[#D4AF37] flex items-center justify-between gap-2 select-none">
                 <div className="flex items-center gap-2">
                   <Users className="w-6 h-6 text-[#D4AF37]" />

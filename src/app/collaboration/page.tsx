@@ -420,8 +420,8 @@ export default function CollaborationPage() {
 
           {chatType === "group" ? (
             /* وضع مجموعة عمل الفريق مدمج بإطار شفاف رقيق وموحد */
-            <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] flex flex-col h-[600px] overflow-hidden shadow-2xl animate-fade-in relative">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-[#D4AF37]/5 to-transparent rounded-full blur-2xl pointer-events-none" />
+            <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl flex flex-col h-150 overflow-hidden shadow-2xl animate-fade-in relative">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-linear-to-br from-[#D4AF37]/5 to-transparent rounded-full blur-2xl pointer-events-none" />
               
               <div className="p-4 bg-[#D4AF37]/20 border-b border-[#D4AF37] select-none flex justify-between items-center z-10">
                 <span className="text-[#D4AF37] font-bold text-xs md:text-sm">📢 قناة الدردشة العامة لشركة جولدن ديكوريشن</span>
@@ -446,7 +446,7 @@ export default function CollaborationPage() {
                       <div key={msg.id} className={`flex ${isMe ? "justify-start" : "justify-end"} animate-fade-in`}>
                         <div className={`p-4 rounded-2xl max-w-md space-y-1.5 shadow-md relative group ${
                           isMe 
-                            ? "bg-gradient-to-r from-[#C9A45D] to-[#F0E6D2] text-[#020B1C] font-semibold rounded-tr-none border border-[#D4AF37]/20" 
+                            ? "bg-linear-to-r from-[#C9A45D] to-[#F0E6D2] text-[#020B1C] font-semibold rounded-tr-none border border-[#D4AF37]/20" 
                             : "bg-[#0b1b3d] border border-[#1f2d4d] text-[#F0E6D2] rounded-tl-none"
                         }`}>
                           
@@ -511,10 +511,10 @@ export default function CollaborationPage() {
                   type="button"
                   onClick={handleSendMessage}
                   disabled={sending}
-                  className="px-6 h-11 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs font-bold flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
+                  className="px-6 h-11 rounded-xl bg-linear-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs font-bold flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
                 >
                   {sending ? "جاري الإرسال..." : editingMessageId ? "تعديل الرسالة ✏️" : "إرسال 🚀"}
-                  <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-linear-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
                 </button>
 
                 {editingMessageId && (
@@ -537,11 +537,11 @@ export default function CollaborationPage() {
             </div>
           ) : (
             /* وضع الرسائل الخاصة مدمج بالإطارات الشفافة الرقيقة */
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-1 h-[600px] animate-fade-in relative">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-1 h-150 animate-fade-in relative">
               
               {/* القائمة اليمنى للموظفين */}
-              <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] p-4 overflow-y-auto space-y-2 select-none ai-chat-scroll shadow-2xl relative">
-                <div className="absolute top-0 right-0 w-16 h-16 bg-gradient-to-br from-[#D4AF37]/5 to-transparent rounded-full blur-xl pointer-events-none" />
+              <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl p-4 overflow-y-auto space-y-2 select-none ai-chat-scroll shadow-2xl relative">
+                <div className="absolute top-0 right-0 w-16 h-16 bg-linear-to-br from-[#D4AF37]/5 to-transparent rounded-full blur-xl pointer-events-none" />
                 <h3 className="text-[#D4AF37] font-bold text-xs md:text-sm border-b border-[#D4AF37] pb-2 mb-3">👥  موظفين الشركة</h3>
                 {loading ? (
                   <div className="text-center text-gray-500 text-xs py-10 animate-pulse">جاري جلب الموظفين...</div>
@@ -554,7 +554,7 @@ export default function CollaborationPage() {
                         onClick={() => setSelectedUserId(user.id)}
                         className={`p-3 rounded-xl cursor-pointer transition text-xs flex justify-between items-center border ${
                           selectedUserId === user.id 
-                            ? "bg-gradient-to-r from-[#C9A45D] via-[#F0E6D2] to-[#D4AF37] text-black font-black shadow-lg shadow-[#D4AF37]/15 border-[#D4AF37]" 
+                            ? "bg-linear-to-r from-[#C9A45D] via-[#F0E6D2] to-[#D4AF37] text-black font-black shadow-lg shadow-[#D4AF37]/15 border-[#D4AF37]" 
                             : "bg-[#020B1C] text-white hover:bg-[#0B1B38] border-transparent"
                         }`}
                       >
@@ -576,8 +576,8 @@ export default function CollaborationPage() {
               </div>
 
               {/* صندوق عرض الرسائل الخاصة مدمج بالإطارات الشفافة */}
-              <div className="lg:col-span-3 bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] flex flex-col overflow-hidden shadow-2xl relative">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-[#D4AF37]/5 to-transparent rounded-full blur-2xl pointer-events-none" />
+              <div className="lg:col-span-3 bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl flex flex-col overflow-hidden shadow-2xl relative">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-linear-to-br from-[#D4AF37]/5 to-transparent rounded-full blur-2xl pointer-events-none" />
                 {selectedUserId ? (
                   <>
                     <div className="p-4 bg-[#D4AF37]/20 border-b border-[#D4AF37]/20 select-none flex justify-between items-center z-10">
@@ -600,7 +600,7 @@ export default function CollaborationPage() {
                           <div key={log.id} className={`flex ${isMe ? "justify-start" : "justify-end"} animate-fade-in`}>
                             <div className={`p-4 rounded-2xl max-w-md space-y-1.5 relative group ${
                               isMe 
-                                ? "bg-gradient-to-r from-[#C9A45D] to-[#F0E6D2] text-black font-semibold rounded-tr-none border border-[#D4AF37]/20 shadow-md" 
+                                ? "bg-linear-to-r from-[#C9A45D] to-[#F0E6D2] text-black font-semibold rounded-tr-none border border-[#D4AF37]/20 shadow-md" 
                                 : "bg-[#0b1b3d] border border-[#1f2d4d] text-[#F0E6D2] rounded-tl-none shadow-md"
                             }`}>
                               
@@ -657,10 +657,10 @@ export default function CollaborationPage() {
                         type="button"
                         onClick={handleSendMessage}
                         disabled={sending}
-                        className="px-6 h-11 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs font-black flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
+                        className="px-6 h-11 rounded-xl bg-linear-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs font-black flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
                       >
                         {sending ? "جاري الإرسال..." : editingMessageId ? "تعديل الرسالة ✏️" : "إرسال 🚀"}
-                        <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
+                        <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-linear-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
                       </button>
 
                       {editingMessageId && (
@@ -697,7 +697,7 @@ export default function CollaborationPage() {
       {lightboxImage && (
         <div 
           onClick={() => setLightboxImage(null)}
-          className="fixed inset-0 bg-black/95 backdrop-blur-md z-[100] flex items-center justify-center p-4 cursor-pointer animate-fade-in"
+          className="fixed inset-0 bg-black/95 backdrop-blur-md z-100 flex items-center justify-center p-4 cursor-pointer animate-fade-in"
         >
           <button 
             type="button"

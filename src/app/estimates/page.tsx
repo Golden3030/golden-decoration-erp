@@ -164,8 +164,8 @@ export default function EstimatesPage() {
           </div>
 
           {/* 1. جدول المقايسات المالي المعتمد مدمج بالمقياس الإمبراطوري المتين بالمنصة */}
-          <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] overflow-hidden shadow-2xl flex flex-col relative w-full">
-            <div className="absolute top-0 right-0 w-1.5 h-full bg-gradient-to-b from-[#C9A45D] to-transparent opacity-40" />
+          <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl overflow-hidden shadow-2xl flex flex-col relative w-full">
+            <div className="absolute top-0 right-0 w-1.5 h-full bg-linear-to-b from-[#C9A45D] to-transparent opacity-40" />
             <div className="p-4 border-b border-[#D4AF37] bg-[#0b1b3d]/60 select-none">
               <h3 className="text-[#D4AF37] font-bold text-sm md:text-md  flex items-center gap-2.5">سجل المقايسات وعروض الأسعار الصادرة ({estimatesList.length})</h3>
             </div>
@@ -178,7 +178,7 @@ export default function EstimatesPage() {
                   <span>جاري جلب سجل المقايسات...</span>
                 </div>
               ) : estimatesList.length > 0 ? (
-                <table className="app-table w-full text-right table-auto min-w-[850px] premium-estimates-table">
+                <table className="app-table w-full text-right table-auto min-w-212.5 premium-estimates-table">
                   <thead>
                     <tr className="whitespace-nowrap select-none">
                       <th>رقم المقايسة</th>
@@ -224,8 +224,8 @@ export default function EstimatesPage() {
 
           {/* 2. شاشة التبويبات المالية للمقايسة المدمجة بالمقياس الإمبراطوري المتين بالمنصة */}
           {selectedEstimate ? (
-            <div className="bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-[2rem] p-6 space-y-6 shadow-2xl relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-1.5 h-full bg-gradient-to-b from-[#C9A45D] to-transparent opacity-10" />
+            <div className="bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-4xl p-6 space-y-6 shadow-2xl relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-1.5 h-full bg-linear-to-b from-[#C9A45D] to-transparent opacity-10" />
               
               {/* تفعيل التبويبات المنسدلة الهرمية (The Standard Gilded Swapper Deck) المتطابقة مع الهيكل الملكي */}
               <div className="bg-[#020B1C] border border-[#D4AF37]/30 p-1.5 rounded-2xl flex gap-2 select-none w-full lg:w-auto max-w-md shadow-2xl z-10 relative">
@@ -260,7 +260,7 @@ export default function EstimatesPage() {
 
             </div>
           ) : (
-            <div className="p-12 border-2 border-dashed border-[#d4af37]/25 rounded-[2rem] text-center bg-[#07132a] select-none">
+            <div className="p-12 border-2 border-dashed border-[#d4af37]/25 rounded-4xl text-center bg-[#07132a] select-none">
               <p className="text-[#F0E6D2] text-lg font-bold mb-2">مرحباً بك في إدارة المقايسات المالية والـ BOQ</p>
               <p className="text-gray-400 text-sm">يرجى تحديد مقايسة تعاقدية من الـ Grid بالأعلى لتعديل بنودها أو تحويلها من مبدئية لنهائية.</p>
             </div>
