@@ -45,7 +45,8 @@ export default function PrintableEstimate({ customer = {}, project = {}, estimat
   const engineeringValue = (estimate.engineeringValue ?? estimate.engineering_value)
     ? Number(estimate.engineeringValue ?? estimate.engineering_value)
     : supervisionFee(preSupervisionTotal, engineeringPercentage, engineeringFixed);
-  const grandTotal = estimate.total ? Number(estimate.total) : preSupervisionTotal + engineeringValue;
+  const pkg = estimate.packageTotal ?? estimate.package_total ?? null; // مسار الباقة: سعر شامل من غير أسعار البنود
+  const grandTotal = pkg !== null ? Number(pkg) : estimate.total ? Number(estimate.total) : preSupervisionTotal + engineeringValue;
 
   const formattedDate = (estimate.date ?? estimate.created_at)
     ? new Date(estimate.date ?? estimate.created_at).toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" })
@@ -102,9 +103,9 @@ export default function PrintableEstimate({ customer = {}, project = {}, estimat
               <th className="p-3 text-right">البند</th>
               <th className="p-3 text-center">الوحدة</th>
               <th className="p-3 text-center">الكمية</th>
-              <th className="p-3 text-center">تكلفة الخامات (ج.م)</th>
-              <th className="p-3 text-center">تكلفة التنفيذ (ج.م)</th>
-              <th className="p-3 text-center">إجمالي البند (ج.م)</th>
+              {pkg === null && <th className="p-3 text-center">تكلفة الخامات (ج.م)</th>}
+              {pkg === null && <th className="p-3 text-center">تكلفة التنفيذ (ج.م)</th>}
+              {pkg === null && <th className="p-3 text-center">إجمالي البند (ج.م)</th>}
             </tr>
           </thead>
           <tbody>
@@ -113,7 +114,7 @@ export default function PrintableEstimate({ customer = {}, project = {}, estimat
               return (
               <React.Fragment key={`frag-${catKey}`}>
                 <tr key={`cat-${catKey}`} className="bg-[#D4AF37]/10" style={{ breakInside: "avoid", breakAfter: "avoid" }}>
-                  <td colSpan={7} className="p-2 font-black text-[#8b6f1f]">
+                  <td colSpan={pkg === null ? 7 : 4} className="p-2 font-black text-[#8b6f1f]">
                     <span className="inline-flex items-center gap-2 whitespace-nowrap">
                       <span>{categoryIcons[catKey] || "•"}</span> {catIdx + 1}. {categoryNames[catKey]}
                     </span>
@@ -128,22 +129,22 @@ export default function PrintableEstimate({ customer = {}, project = {}, estimat
                     </td>
                     <td className="p-2 text-center">{item.unit}</td>
                     <td className="p-2 text-center">{item.quantity}</td>
-                    <td className="p-2 text-center font-mono">{fmt(Number(item.quantity || 0) * Number(item.unitPrice ?? item.unit_price ?? 0))}</td>
+                    {pkg === null && <><td className="p-2 text-center font-mono">{fmt(Number(item.quantity || 0) * Number(item.unitPrice ?? item.unit_price ?? 0))}</td>
                     <td className="p-2 text-center font-mono">{fmt(Number(item.laborCost ?? item.labor_cost ?? 0))}</td>
                     <td className="p-2 text-center font-mono font-black text-[#8b6f1f]">
                       {fmt(Number(item.quantity || 0) * Number(item.unitPrice ?? item.unit_price ?? 0) + Number(item.laborCost ?? item.labor_cost ?? 0))}
-                    </td>
-                  </tr>
+                    </td></>}
+</tr>
                 ))}
                 {/* ✅ صف إجمالي كل بند/مرحلة على حدة، بنفس فكرة الشاشة الداخلية للمقايسة */}
-                <tr style={{ breakInside: "avoid" }} className="bg-[#1a1a1a]/5 border-b-2 border-[#8b6f1f]">
+                {pkg === null && <tr style={{ breakInside: "avoid" }} className="bg-[#1a1a1a]/5 border-b-2 border-[#8b6f1f]">
                   <td colSpan={6} className="p-2 text-left font-black text-[#1a1a1a] text-xs">
                     إجمالي {categoryNames[catKey]}:
                   </td>
                   <td className="p-2 text-center font-mono font-black text-[#8b6f1f]">
                     {fmt(catTotal?.total || 0)}
                   </td>
-                </tr>
+                </tr>}
               </React.Fragment>
               );
             })}
@@ -154,10 +155,10 @@ export default function PrintableEstimate({ customer = {}, project = {}, estimat
       {/* الملخص المالي + الرسم الدائري */}
       <div className="grid grid-cols-2 gap-6 p-6 mt-4">
         <div className="rounded-xl overflow-hidden border-2 border-[#1a1a1a]">
-          <SummaryRow label="إجمالي الخامات" value={`${fmt(materialsCost)} ج.م`} />
-          <SummaryRow label="إجمالي التنفيذ" value={`${fmt(laborCost)} ج.م`} />
-          <SummaryRow label="الإجمالي قبل الإشراف" value={`${fmt(preSupervisionTotal)} ج.م`} />
-          <SummaryRow label={engineeringFixed != null ? "أتعاب إدارة التنفيذ" : `نسبة الإشراف الهندسي (${engineeringPercentage}%)`} value={`${fmt(engineeringValue)} ج.م`} />
+          {pkg === null && <SummaryRow label="إجمالي الخامات" value={`${fmt(materialsCost)} ج.م`} />}
+          {pkg === null && <SummaryRow label="إجمالي التنفيذ" value={`${fmt(laborCost)} ج.م`} />}
+          {pkg === null && <SummaryRow label="الإجمالي قبل الإشراف" value={`${fmt(preSupervisionTotal)} ج.م`} />}
+          {pkg === null && <SummaryRow label={engineeringFixed != null ? "أتعاب إدارة التنفيذ" : `نسبة الإشراف الهندسي (${engineeringPercentage}%)`} value={`${fmt(engineeringValue)} ج.م`} />}
           <SummaryRow label="الاجمالي التعاقدي" value={`${fmt(grandTotal)} ج.م`} highlight />
         </div>
 

@@ -1456,11 +1456,12 @@ export default function CRMPage() {
                   onUseValue={(v) => setCRMData((prev: any) => ({ ...prev, project: { ...(prev.project || {}), contractValue: v } }))}
                   fixedFee={crmData.estimate?.engineeringFixed ?? null}
                   liveCost={Number(crmData.estimate?.materialsCost || 0) + Number(crmData.estimate?.laborCost || 0)}
-                  onFee={(p, fixed) => setCRMData((prev: any) => {
+                  packageFee={crmData.estimate?.packageTotal ?? null}
+                  onFee={(p, fixed, pkg, pkgName) => setCRMData((prev: any) => {
                     const e = prev.estimate || {};
                     const direct = Number(e.materialsCost || 0) + Number(e.laborCost || 0);
-                    const fee = supervisionFee(direct, p, fixed);
-                    return { ...prev, estimate: { ...e, engineeringPercentage: p, engineeringFixed: fixed, engineeringValue: fee, ...(direct > 0 ? { total: direct + fee } : {}) } };
+                    const fee = pkg !== null ? 0 : supervisionFee(direct, p, fixed);
+                    return { ...prev, estimate: { ...e, engineeringPercentage: p, engineeringFixed: fixed, packageTotal: pkg, packageName: pkgName, engineeringValue: fee, ...(pkg !== null ? { total: pkg } : direct > 0 ? { total: direct + fee } : {}) } };
                   })}
                 />
 

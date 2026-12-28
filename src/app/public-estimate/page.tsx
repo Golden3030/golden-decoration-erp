@@ -94,13 +94,14 @@ function PublicEstimateContent() {
   const directCost = materialsTotal + laborTotal;
   const engineeringPercentage = header.engineering_percentage ?? 15;
   const engineeringFixed = header.engineering_fixed ?? null;
-  const engineeringValue = supervisionFee(directCost, engineeringPercentage, engineeringFixed);
+  const pkg = header.package_total ?? null; // مسار الباقة: سعر شامل من غير أسعار البنود
+  const engineeringValue = pkg !== null ? 0 : supervisionFee(directCost, engineeringPercentage, engineeringFixed);
   // ✅ إصلاح جوهري وحرج: كانت الصفحة دي بتضيف "ضريبة 5%" وهمية (مش موجودة في أي مكان بالنظام
   // الداخلي أو قاعدة البيانات) وتخصم "16,800 ج.م" ثابتة على كل مقايسة نهائية بغض النظر عن حجم
   // المشروع (شكلها رقم تجريبي اتنسي في الكود). النتيجة كانت إن العميل بيشوف على البوابة العامة
   // رقم مختلف تمامًا عن الإجمالي الحقيقي المتفق عليه داخليًا فى InitialEstimate.tsx. دلوقتي
   // المعادلة موحّدة 100% مع المصدر الوحيد للحقيقة: تكلفة مباشرة + هامش الإشراف الهندسي بس.
-  const grandTotal = directCost + engineeringValue;
+  const grandTotal = pkg !== null ? Number(pkg) : directCost + engineeringValue;
 
   const formattedDate = new Date(header.created_at || new Date()).toLocaleDateString("ar-EG", {
     year: "numeric",
@@ -454,8 +455,8 @@ function PublicEstimateContent() {
                     <th className="p-3.5 font-black">تفصيل ووصف التوريد والتركيب الفني المعتمد للمشروع</th>
                     <th className="p-3.5 text-center w-16 font-black">الوحدة</th>
                     <th className="p-3.5 text-center w-16 font-black">الكمية</th>
-                    <th className="p-3.5 text-center w-24 font-black">سعر الوحدة</th>
-                    <th className="p-3.5 text-center w-28 font-black">الإجمالي (ج.م)</th>
+                    {pkg === null && <th className="p-3.5 text-center w-24 font-black">سعر الوحدة</th>}
+                    {pkg === null && <th className="p-3.5 text-center w-28 font-black">الإجمالي (ج.م)</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 text-[#0B1B38] font-semibold whitespace-nowrap">
@@ -476,8 +477,8 @@ function PublicEstimateContent() {
                         <td className="p-3.5 text-gray-600 font-bold leading-relaxed whitespace-pre-wrap">{item.description || item.name}</td>
                         <td className="p-3.5 text-center">{item.unit || "م²"}</td>
                         <td className="p-3.5 text-center font-mono font-black">{qty.toLocaleString('en-US')}</td>
-                        <td className="p-3.5 text-center font-mono font-bold text-gray-500">{unitPrice.toLocaleString('en-US')}</td>
-                        <td className="p-3.5 text-center font-mono font-black">{rowTotal.toLocaleString('en-US')}</td>
+                        {pkg === null && <td className="p-3.5 text-center font-mono font-bold text-gray-500">{unitPrice.toLocaleString('en-US')}</td>}
+                        {pkg === null && <td className="p-3.5 text-center font-mono font-black">{rowTotal.toLocaleString('en-US')}</td>}
                       </tr>
                     );
                   })}
@@ -541,14 +542,14 @@ function PublicEstimateContent() {
                     <span className="text-gray-500">إجمالي عمالة التنفيذ والمصنعية:</span>
                     <span className="text-[#0B1B38] font-mono font-black">{laborTotal.toLocaleString('en-US')} ج.م</span>
                   </div>
-                  <div className="p-3.5 bg-gray-100 flex justify-between text-xs font-black">
+                  {pkg === null && <div className="p-3.5 bg-gray-100 flex justify-between text-xs font-black">
                     <span className="text-[#0B1B38]">الإجمالي المباشر قبل الإشراف:</span>
                     <span className="text-[#0B1B38] font-mono">{directCost.toLocaleString('en-US')} ج.م</span>
-                  </div>
-                  <div className="p-3.5 bg-gray-50/80 flex justify-between text-xs font-bold">
+                  </div>}
+                  {pkg === null && <div className="p-3.5 bg-gray-50/80 flex justify-between text-xs font-bold">
                     <span className="text-gray-500">{engineeringFixed != null ? "أتعاب إدارة التنفيذ:" : `إشراف وتشغيل هندسي (${engineeringPercentage}%):`}</span>
                     <span className="text-[#0B1B38] font-mono font-black">+{engineeringValue.toLocaleString('en-US')} ج.م</span>
-                  </div>
+                  </div>}
                 </div>
 
                 <div className="p-4 bg-[#C9A45D] text-[#0B1B38] flex justify-between items-center select-none">

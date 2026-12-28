@@ -9,7 +9,7 @@ const box = "w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/25 text
 type Terms = { path: PathKind | ""; package: string; manual_value: string };
 const empty: Terms = { path: "", package: "", manual_value: "" };
 
-export default function ContractPath({ customerCode, projectId, area, locked, value, onUseValue, onComputed, percent, fixedFee, onFee, liveCost }: { customerCode: string; projectId?: string; area: number; locked: boolean; value: number; onUseValue: (v: number) => void; onComputed: (isComputed: boolean) => void; percent: number; fixedFee: number | null; onFee: (percent: number, fixed: number | null) => void; liveCost: number }) {
+export default function ContractPath({ customerCode, projectId, area, locked, value, onUseValue, onComputed, percent, fixedFee, onFee, liveCost, packageFee }: { customerCode: string; projectId?: string; area: number; locked: boolean; value: number; onUseValue: (v: number) => void; onComputed: (isComputed: boolean) => void; percent: number; fixedFee: number | null; onFee: (percent: number, fixed: number | null, pkg: number | null, pkgName: string) => void; liveCost: number; packageFee: number | null }) {
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [terms, setTerms] = useState<Terms>(empty);
   const [msg, setMsg] = useState("");
@@ -19,7 +19,7 @@ export default function ContractPath({ customerCode, projectId, area, locked, va
     let alive = true;
     setCost(0);
     setHeader(null);
-    if (projectId) supabase.from("estimate_headers").select("id,materials_total,labor_total,engineering_percentage,engineering_fixed,status,created_at").eq("project_id", projectId).then(({ data, error }) => {
+    if (projectId) supabase.from("estimate_headers").select("id,materials_total,labor_total,engineering_percentage,engineering_fixed,package_total,status,created_at").eq("project_id", projectId).then(({ data, error }) => {
       if (error && alive) setMsg(`تعذّر قراءة المقايسة: ${error.message}`);
       const h = pickEstimateHeader<any>(data);
       if (alive) setHeader(h);
@@ -61,25 +61,29 @@ export default function ContractPath({ customerCode, projectId, area, locked, va
   const total = contractTotal({ path: terms.path, area, packageName: terms.package, manual: Number(terms.manual_value), cost });
   const disabled = locked || !customerId;
 
-  // أتعاب المقايسة بتيجي من مسار التعاقد (نسبة أو مبلغ ثابت). المقايسة النهائية مابتتغيرش
-  const active = !locked && loadedFor === customerCode && area > 0;
+  // المقايسة بتتبع مسار التعاقد: نسبة إشراف، أو مبلغ ثابت، أو سعر باقة شامل
+  const active = loadedFor === customerCode && area > 0;
   const chosen = (kind: "supervision" | "fixed") => (area < MIN_AREA ? Number(terms.manual_value) : autoRate(kind, area)) || null;
   const pct = active && terms.path === "supervision" ? chosen("supervision") : null;
   const perMeter = active && terms.path === "fixed" ? chosen("fixed") : null;
   const fixed = perMeter ? Math.round(area * perMeter) : null;
-  const feeKey = pct !== null ? `p${pct}` : fixed !== null ? `f${fixed}` : "";
+  const pkg = active && terms.path === "package" ? total : null;
+  const feeKey = pct !== null ? `p${pct}` : fixed !== null ? `f${fixed}` : pkg !== null ? `k${pkg}` : "";
   useEffect(() => {
-    if (pct !== null && (percent !== pct || fixedFee !== null)) onFee(pct, null);
-    if (fixed !== null && fixedFee !== fixed) onFee(0, fixed);
-    if (active && terms.path === "package" && fixedFee !== null) onFee(percent || 15, null);
-  }, [feeKey, percent, fixedFee, terms.path, active]);
+    if (!active) return;
+    if (pct !== null) { if (percent !== pct || fixedFee !== null || packageFee !== null) onFee(pct, null, null, ""); }
+    else if (fixed !== null) { if (fixedFee !== fixed || packageFee !== null) onFee(0, fixed, null, ""); }
+    else if (pkg !== null) { if (packageFee !== pkg || fixedFee !== null) onFee(0, null, pkg, terms.package); }
+    else if (fixedFee !== null || packageFee !== null) onFee(percent || 15, null, null, "");
+  }, [active, feeKey, percent, fixedFee, packageFee]);
   useEffect(() => {
-    if (!feeKey || !header?.id || header.status === "نهائية" || !(cost > 0)) return;
-    const row = { engineering_percentage: pct ?? 0, engineering_fixed: fixed, grand_total: cost + (fixed ?? (cost * pct!) / 100) };
-    if (Number(header.engineering_percentage) === row.engineering_percentage && (header.engineering_fixed ?? null) === fixed) return;
+    if (locked || !feeKey || !header?.id || header.status === "نهائية") return;
+    if (pkg === null && !(cost > 0)) return;
+    const row = { engineering_percentage: pct ?? 0, engineering_fixed: fixed, package_total: pkg, package_name: pkg !== null ? terms.package : null, grand_total: pkg ?? cost + (fixed ?? (cost * pct!) / 100) };
+    if (Number(header.engineering_percentage) === row.engineering_percentage && (header.engineering_fixed ?? null) === fixed && (header.package_total ?? null) === pkg) return;
     supabase.from("estimate_headers").update(row).eq("id", header.id)
-      .then(({ error }) => { if (error) setMsg(`أتعاب المقايسة ما اتحدثتش: ${error.message}`); else setHeader({ ...header, ...row }); });
-  }, [feeKey, header, cost]);
+      .then(({ error }) => { if (error) setMsg(`المقايسة ما اتحدثتش: ${error.message}`); else setHeader({ ...header, ...row }); });
+  }, [locked, feeKey, header, cost]);
 
   // الإجمالي المحسوب بيتكتب في خانة الإجمالي لوحده
   const ready = loadedFor === customerCode;

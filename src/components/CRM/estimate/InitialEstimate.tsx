@@ -1800,8 +1800,10 @@ export default function InitialEstimate() {
         status: status,
         materials_total: matTotal,
         labor_total: labTotal,
-        grand_total: total + supervisionFee(total, percentage, crmData.estimate?.engineeringFixed), // التكلفة + الإشراف
-        engineering_percentage: crmData.estimate?.engineeringFixed != null ? 0 : percentage,
+        grand_total: crmData.estimate?.packageTotal ?? total + supervisionFee(total, percentage, crmData.estimate?.engineeringFixed), // سعر الباقة، أو التكلفة + الإشراف
+        engineering_percentage: crmData.estimate?.engineeringFixed != null || crmData.estimate?.packageTotal != null ? 0 : percentage,
+        package_total: crmData.estimate?.packageTotal ?? null,
+        package_name: crmData.estimate?.packageName || null,
         engineering_fixed: crmData.estimate?.engineeringFixed ?? null
       };
 
@@ -1873,7 +1875,7 @@ export default function InitialEstimate() {
         localAutoSaveToDB(detailedBOQ, calculatedTotal, "مبدئية", percentage);
       }
     }
-  }, [detailedBOQ, calculatedTotal, loading, isHydrating, autoSaveEstimateToDB, crmData.estimate?.engineeringPercentage, crmData.estimate?.engineeringFixed]);
+  }, [detailedBOQ, calculatedTotal, loading, isHydrating, autoSaveEstimateToDB, crmData.estimate?.engineeringPercentage, crmData.estimate?.engineeringFixed, crmData.estimate?.packageTotal]);
 
   if (loading || isHydrating) {
     return (
@@ -1967,8 +1969,9 @@ export function PrintReportLayout({
   const materialsTotal = printItems.reduce((sum, item) => sum + (Number(item.quantity || 0) * Number(item.unit_price ?? item.unitPrice ?? 0)), 0);
   const laborTotal = printItems.reduce((sum, item) => sum + Number(item.labor_cost ?? item.laborCost ?? 0), 0);
   const directCost = materialsTotal + laborTotal;
-  const engineeringValue = supervisionFee(directCost, engineeringPercentage, estimate.engineeringFixed);
-  const grandTotal = directCost + engineeringValue;
+  const pkg = estimate.packageTotal ?? null; // مسار الباقة: سعر شامل من غير تفصيل أسعار
+  const engineeringValue = pkg !== null ? 0 : supervisionFee(directCost, engineeringPercentage, estimate.engineeringFixed);
+  const grandTotal = pkg ?? directCost + engineeringValue;
 
   const formattedDate = new Date().toLocaleDateString("ar-EG", {
     year: "numeric",
@@ -2136,9 +2139,9 @@ export function PrintReportLayout({
               <th className="p-3.5 font-black">تفصيل ووصف التوريد والتركيب الفني المعتمد للمشروع</th>
               <th className="p-3.5 text-center w-12 font-black">الكمية</th>
               <th className="p-3.5 text-center w-12 font-black">الوحدة</th>
-              <th className="p-3.5 text-center w-18 font-black">خامات</th>
-              <th className="p-3.5 text-center w-18 font-black">مصنعيات</th>
-              <th className="p-3.5 text-center w-24 font-black">الإجمالي (ج.م)</th>
+              {pkg === null && <th className="p-3.5 text-center w-18 font-black">خامات</th>}
+              {pkg === null && <th className="p-3.5 text-center w-18 font-black">مصنعيات</th>}
+              {pkg === null && <th className="p-3.5 text-center w-24 font-black">الإجمالي (ج.م)</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 text-[#0B1B38] font-semibold whitespace-nowrap">
@@ -2159,9 +2162,9 @@ export function PrintReportLayout({
                   <td className="p-3 text-gray-600 font-bold leading-relaxed whitespace-pre-wrap">{item.description || item.name}</td>
                   <td className="p-3 text-center font-mono font-black">{qty.toLocaleString('en-US')}</td>
                   <td className="p-3 text-center">{item.unit || "م²"}</td>
-                  <td className="p-3 text-center font-mono text-gray-500">{(uPrice).toLocaleString('en-US')}</td>
-                  <td className="p-3 text-center font-mono text-gray-500">{(labor).toLocaleString('en-US')}</td>
-                  <td className="p-3 text-center font-mono font-black text-[#0B1B38]">{(rowTotal).toLocaleString('en-US')}</td>
+                  {pkg === null && <td className="p-3 text-center font-mono text-gray-500">{(uPrice).toLocaleString('en-US')}</td>}
+                  {pkg === null && <td className="p-3 text-center font-mono text-gray-500">{(labor).toLocaleString('en-US')}</td>}
+                  {pkg === null && <td className="p-3 text-center font-mono font-black text-[#0B1B38]">{(rowTotal).toLocaleString('en-US')}</td>}
                 </tr>
               );
             })}
@@ -2172,21 +2175,21 @@ export function PrintReportLayout({
       {/* كارت وحاوية الأرصدة والمجاميع */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6 text-xs font-bold items-stretch">
         
-        <div className="p-3 bg-gray-50/80 border border-gray-200 rounded-xl text-center flex flex-col justify-center shadow-sm">
+        {pkg === null && <div className="p-3 bg-gray-50/80 border border-gray-200 rounded-xl text-center flex flex-col justify-center shadow-sm">
           <span className="text-gray-400 block text-[10px]">إجمالي الخامات والمواد الأساسية:</span>
           <span className="text-[#0B1B38] font-mono font-black text-sm block mt-1">{materialsTotal.toLocaleString('en-US')} ج.م</span>
-        </div>
+        </div>}
 
-        <div className="p-3 bg-gray-50/80 border border-gray-200 rounded-xl text-center flex flex-col justify-center shadow-sm">
+        {pkg === null && <div className="p-3 bg-gray-50/80 border border-gray-200 rounded-xl text-center flex flex-col justify-center shadow-sm">
           <span className="text-gray-400 block text-[10px]">إجمالي المصنعيات والتركيبات الميدانية:</span>
           <span className="text-[#0B1B38] font-mono font-black text-sm block mt-1">{laborTotal.toLocaleString('en-US')} ج.م</span>
-        </div>
+        </div>}
 
-        <div className="p-3 bg-gray-50/80 border border-[#D4AF37]/35 rounded-xl text-center flex flex-col justify-center shadow-sm relative overflow-hidden">
+        {pkg === null && <div className="p-3 bg-gray-50/80 border border-[#D4AF37]/35 rounded-xl text-center flex flex-col justify-center shadow-sm relative overflow-hidden">
           <div className="absolute top-0 right-0 w-1 h-full bg-[#D4AF37]" />
           <span className="text-gray-400 block text-[10px]">{estimate.engineeringFixed != null ? "أتعاب إدارة التنفيذ:" : `نسبة الإشراف والتشغيل (${engineeringPercentage}%):`}</span>
           <span className="text-[#C9A45D] font-mono font-black text-sm block mt-1">+{engineeringValue.toLocaleString('en-US')} ج.م</span>
-        </div>
+        </div>}
 
         <div className="p-4 bg-[#0B1B38] text-white rounded-xl text-center flex flex-col justify-center shadow-md">
           <span className="text-[10px] text-[#C9A45D] font-black block mb-0.5">الإجمالي النهائي الكلي للتعاقد:</span>

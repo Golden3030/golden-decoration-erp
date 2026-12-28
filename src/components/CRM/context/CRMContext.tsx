@@ -329,8 +329,8 @@ export function CRMProvider({
           0
         );
         const engineeringPercentage = Number(merged.engineeringPercentage || 15);
-        const recalculatedEngineeringValue = supervisionFee(recalculatedMaterials + recalculatedLabor, engineeringPercentage, merged.engineeringFixed);
-        const recalculatedTotal = recalculatedMaterials + recalculatedLabor + recalculatedEngineeringValue;
+        const recalculatedEngineeringValue = merged.packageTotal != null ? 0 : supervisionFee(recalculatedMaterials + recalculatedLabor, engineeringPercentage, merged.engineeringFixed);
+        const recalculatedTotal = merged.packageTotal ?? recalculatedMaterials + recalculatedLabor + recalculatedEngineeringValue;
 
         merged.materialsCost = Number(recalculatedMaterials.toFixed(2));
         merged.laborCost = Number(recalculatedLabor.toFixed(2));
