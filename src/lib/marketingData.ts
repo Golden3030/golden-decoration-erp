@@ -25,7 +25,7 @@ export async function loadMarketing(): Promise<CampaignInput> {
     all("mkt_ad_spend", "ad_id,day,spend,impressions,clicks", ["ad_id", "day"]),
     all("mkt_lead_profiles", "ad_id,customer_id,qualified,visit_booked_at,visit_done_at,quoted_at,lead_at,first_response_at,compound,area_m2,budget,unit_received", ["customer_id"]),
     all("customers", "id,status,assigned_to", ["id"]),
-    all("projects", "id,customer_id,area,contract_value,estimate_headers(grand_total,status,created_at)", ["id"]),
+    all("projects", "id,customer_id,area,unit_address,contract_value,estimate_headers(grand_total,status,created_at)", ["id"]),
     all("transactions", "id,project_id,amount,type", ["id"]),
     all("customer_requests", "id,ad_id,phone,status,created_at,region", ["id"]),
   ]);
@@ -47,7 +47,7 @@ export async function loadMarketing(): Promise<CampaignInput> {
     spend, leads: [...leads.map((l) => {
       const crm = fromCrm(l.customer_id, activity, now);
       return {
-        ...l, sales: salesOf.get(l.customer_id), area: l.compound,
+        ...l, sales: salesOf.get(l.customer_id), area: l.compound || projects.find((p) => p.customer_id === l.customer_id && p.unit_address)?.unit_address,
         visit_pending: crm.visit_pending,
         first_response_at: crm.first_response_at ?? l.first_response_at, visit_booked_at: crm.visit_booked_at ?? l.visit_booked_at,
         visit_done_at: crm.visit_done_at ?? l.visit_done_at, quoted_at: crm.quoted_at ?? l.quoted_at, area_m2: crm.area_m2 ?? l.area_m2,

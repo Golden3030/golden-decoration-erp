@@ -1,4 +1,5 @@
 import React from "react";
+import RegionMap from "@/components/marketing/RegionMap";
 import type { CampaignInput } from "@/lib/campaignStats";
 import { daily, groupLeads, insights } from "@/lib/reportStats";
 
@@ -31,7 +32,7 @@ export default function PeriodOverview({ data }: { data: CampaignInput }) {
           </div>
         )}
       </section>
-      {([["sales", "أداء السيلز على ليدز الإعلانات", "السيلز"], ["area", "المناطق", "المنطقة"]] as const).map(([key, title, head]) => {
+      {([["sales", "أداء السيلز على ليدز الإعلانات", "السيلز"]] as const).map(([key, title, head]) => {
         const rows = groupLeads(data, key);
         return rows.length === 0 ? null : (
           <section key={key} className={`${card} overflow-x-auto`}>
@@ -47,6 +48,7 @@ export default function PeriodOverview({ data }: { data: CampaignInput }) {
           </section>
         );
       })}
+      <RegionMap data={data} />
     </>
   );
 }
