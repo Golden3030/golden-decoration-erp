@@ -23,3 +23,9 @@ assert.deepEqual(groupLeads(month, "area"), [{ name: "التجمع", leads: 1, v
 assert.ok(insights(month).some((t) => t.includes("ROAS 9.0")));
 assert.ok(insights(month).some((t) => t.includes("30 دقيقة")));
 console.log("OK");
+
+import { sourceRows } from "../src/lib/reportStats";
+// باليد: عقد 9000 على إشراف 20% افتراضي = 1500 أتعاب للإعلان ، وعميل ترشيح من غير تعاقد
+const rows = sourceRows({ ...input, leads: [...input.leads.slice(0, 1), lead("3", "2026-12-20", { ad_id: null, source: "ترشيح" })] });
+assert.deepEqual(rows.map((r) => [r.name, r.leads, r.contracts, r.fees]), [["إعلان ممول", 1, 1, 1500], ["ترشيح", 1, 0, 0]]);
+console.log("OK sources");

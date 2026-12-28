@@ -10,6 +10,7 @@ import AdReport from "@/components/marketing/AdReport";
 import Link from "next/link";
 import AdLinks from "@/components/marketing/AdLinks";
 import ImportLeadsModal from "@/components/CRM/ImportLeadsModal";
+import SourceSelect from "@/components/marketing/SourceSelect";
 import CampaignList from "@/components/marketing/CampaignList";
 import { DateField, NumberField } from "@/components/marketing/Fields";
 import { parseSpendRows, type SpendRow } from "@/lib/marketing";
@@ -94,9 +95,9 @@ export default function MarketingPage() {
   });
 
   const openLead = (c: Customer) => run(async () => {
-    const { data, error } = await supabase.from("mkt_lead_profiles").select("ad_id").eq("customer_id", c.id).maybeSingle();
+    const { data, error } = await supabase.from("mkt_lead_profiles").select("ad_id,source").eq("customer_id", c.id).maybeSingle();
     if (error) throw error;
-    setForm({ ad_id: String(data?.ad_id ?? ""), exists: !!data }); setLead(c);
+    setForm({ ad_id: String(data?.ad_id ?? ""), source: String(data?.source ?? ""), exists: !!data }); setLead(c);
     return "";
   });
 
@@ -104,8 +105,8 @@ export default function MarketingPage() {
     if (!lead) return "";
     const ad_id = form.ad_id || null;
     const { error } = form.exists
-      ? await supabase.from("mkt_lead_profiles").update({ ad_id }).eq("customer_id", lead.id)
-      : await supabase.from("mkt_lead_profiles").insert({ customer_id: lead.id, ad_id, lead_at: lead.created_at });
+      ? await supabase.from("mkt_lead_profiles").update({ ad_id, source: form.source || null }).eq("customer_id", lead.id)
+      : await supabase.from("mkt_lead_profiles").insert({ customer_id: lead.id, ad_id, source: form.source || null, lead_at: lead.created_at });
     if (error) throw error;
     setForm((f) => ({ ...f, exists: true }));
     return "تم حفظ مصدر العميل.";
@@ -151,10 +152,9 @@ export default function MarketingPage() {
           {lead && (
             <>
               <p className="text-xs font-bold text-[#D4AF37] md:col-span-2">{lead.name}</p>
-              <select aria-label="الإعلان" className={box} value={String(form.ad_id)} onChange={(e) => setForm((f) => ({ ...f, ad_id: e.target.value }))}>
-                <option value="">مش من إعلان / غير معروف</option>
-                {ads.map((a) => <option key={a.id} value={a.id}>{a.mkt_campaigns?.name} ← {a.name}</option>)}
-              </select>
+              <div className="md:col-span-2">
+                <SourceSelect key={lead.id} adId={String(form.ad_id)} source={String(form.source)} onChange={(ad_id, source) => setForm((f) => ({ ...f, ad_id, source }))} />
+              </div>
               <p className="text-xs text-gray-400">التأهيل والمتابعة والمعاينة من كارت العميل في الـ CRM.</p>
               <button className={btn} disabled={busy} onClick={saveLead}>حفظ</button>
             </>

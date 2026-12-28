@@ -1,4 +1,5 @@
 import type { CampaignInput } from "./campaignStats";
+import { companyFee } from "./contractPath";
 import { adStats, funnel } from "./adStats";
 
 // الفترة على تاريخ دخول الليد ويوم الصرف (العقد بيتنسب لتاريخ الليد)
@@ -49,4 +50,23 @@ export function insights(i: CampaignInput): string[] {
   const mins = adLeads(i).filter((l) => l.first_response_at && l.lead_at).map((l) => (Date.parse(l.first_response_at!) - Date.parse(l.lead_at!)) / 60000).filter((m) => m >= 0);
   if (mins.length) out.push(`متوسط أول رد على الليد ${fmt(mins.reduce((a, b) => a + b, 0) / mins.length)} دقيقة (${mins.length} ليد مسجل لهم رد).`);
   return out;
+}
+
+export interface SourceRow extends GroupRow { fees: number }
+
+// كل العملاء المسجل لهم مصدر أو متابعة، مش عملاء الإعلانات بس
+export function sourceRows(i: CampaignInput): SourceRow[] {
+  const won = new Set(i.contracted);
+  const rows = new Map<string, SourceRow>();
+  for (const l of i.leads) {
+    const name = l.ad_id ? "إعلان ممول" : l.source?.trim() || "غير محدد";
+    const r = rows.get(name) ?? rows.set(name, { name, leads: 0, visits: 0, contracts: 0, revenue: 0, fees: 0 }).get(name)!;
+    r.leads++;
+    if (l.visit_done_at || l.quoted_at || won.has(l.customer_id)) r.visits++;
+    if (won.has(l.customer_id)) {
+      r.contracts++;
+      i.projects.filter((p) => p.customer_id === l.customer_id).forEach((p) => { r.revenue += p.value; r.fees += p.fee ?? companyFee({ value: p.value }); });
+    }
+  }
+  return [...rows.values()].sort((a, b) => b.fees - a.fees || b.leads - a.leads);
 }

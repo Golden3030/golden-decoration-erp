@@ -1,7 +1,7 @@
 import React from "react";
 import RegionMap from "@/components/marketing/RegionMap";
 import type { CampaignInput } from "@/lib/campaignStats";
-import { daily, groupLeads, insights } from "@/lib/reportStats";
+import { daily, groupLeads, insights, sourceRows } from "@/lib/reportStats";
 
 const card = "rounded-2xl border border-[#D4AF37]/35 bg-gradient-to-br from-[#0E1D40] to-[#08122B] p-4";
 const money = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -48,6 +48,15 @@ export default function PeriodOverview({ data }: { data: CampaignInput }) {
           </section>
         );
       })}
+      {sourceRows(data).length > 0 && (
+        <section className={`${card} overflow-x-auto`}>
+          <h2 className="text-sm font-bold text-[#D4AF37] mb-2">مصادر العملاء</h2>
+          <table className="app-table w-full min-w-[480px] text-center">
+            <thead><tr>{["المصدر", "العملاء", "معاينات", "تعاقدات", "أتعابك"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <tbody>{sourceRows(data).map((r) => <tr key={r.name}><td>{r.name}</td><td>{r.leads}</td><td>{r.visits}</td><td>{r.contracts}</td><td>{money(r.fees)}</td></tr>)}</tbody>
+          </table>
+        </section>
+      )}
       <RegionMap data={data} />
     </>
   );
