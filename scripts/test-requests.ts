@@ -9,3 +9,7 @@ assert.equal(adFromUrl("?ad=12345678-1234-1234-1234-1234567890ab"), "12345678-12
 assert.equal(adFromUrl("?ad=abc"), null);
 assert.equal(adFromUrl(""), null);
 console.log("OK");
+
+// طلب من مصدر غير إعلاني بيتحسب ليد بمصدره
+assert.deepEqual(requestLeads([{ ...r(9, null, "015"), source: "ترشيح" }]).map((x) => [x.ad_id, x.source]), [[null, "ترشيح"]]);
+console.log("OK request source");

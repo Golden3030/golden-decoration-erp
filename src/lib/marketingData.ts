@@ -27,7 +27,7 @@ export async function loadMarketing(): Promise<CampaignInput> {
     all("customers", "id,status,assigned_to", ["id"]),
     all("projects", "id,customer_id,area,unit_address,contract_value,estimate_headers(grand_total,status,created_at)", ["id"]),
     all("transactions", "id,project_id,amount,type", ["id"]),
-    all("customer_requests", "id,ad_id,phone,status,created_at,region", ["id"]),
+    all("customer_requests", "id,ad_id,source,phone,status,created_at,region", ["id"]),
   ]);
   const users = await all("users", "id,name", ["id"]);
   const userName = new Map(users.map((u) => [u.id, u.name]));

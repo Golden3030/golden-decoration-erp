@@ -249,6 +249,7 @@ export default function CustomerRequestsPage() {
         ? await supabase.from("mkt_lead_profiles").upsert({
             customer_id: converted.id,
             ad_id: selectedRequest.ad_id || null,
+            source: selectedRequest.source || null,
             lead_at: selectedRequest.created_at,
             area_m2: Number(selectedRequest.area) > 0 ? Number(selectedRequest.area) : null,
             compound: selectedRequest.region || null,
@@ -579,9 +580,9 @@ export default function CustomerRequestsPage() {
                 <RequestAdPicker
                   request={selectedRequest}
                   locked={String(selectedRequest.status || "").includes("تم تحويل") || selectedRequest.status === "تم التحويل لعميل"}
-                  onSaved={(ad_id) => {
-                    setSelectedRequest({ ...selectedRequest, ad_id });
-                    setRequests((list) => list.map((r) => (r.id === selectedRequest.id ? { ...r, ad_id } : r)));
+                  onSaved={(ad_id, source) => {
+                    setSelectedRequest({ ...selectedRequest, ad_id, source });
+                    setRequests((list) => list.map((r) => (r.id === selectedRequest.id ? { ...r, ad_id, source } : r)));
                   }}
                 />
 

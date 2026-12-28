@@ -1,36 +1,25 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import SourceSelect from "@/components/marketing/SourceSelect";
 import { supabase } from "@/lib/supabaseClient";
 
-type Ad = { id: string; name: string; mkt_campaigns: { name: string } | null };
-
-// مصدر الطلب: بيتملي لوحده من رابط الإعلان، أو تختاره بإيدك لو العميل كلمك
-export default function RequestAdPicker({ request, locked, onSaved }: { request: { id: string | number; ad_id?: string | null }; locked: boolean; onSaved: (adId: string | null) => void }) {
-  const [ads, setAds] = useState<Ad[]>([]);
+// مصدر الطلب: الإعلان بيتملي لوحده من رابطه، أو تختار المصدر بإيدك لو العميل كلمك
+export default function RequestAdPicker({ request, locked, onSaved }: { request: { id: string | number; ad_id?: string | null; source?: string | null }; locked: boolean; onSaved: (adId: string | null, source: string | null) => void }) {
   const [error, setError] = useState("");
-  useEffect(() => {
-    supabase.from("mkt_ads").select("id,name,mkt_campaigns(name)").order("created_at", { ascending: false })
-      .then(({ data, error }) => (error ? setError(error.message) : setAds(data as unknown as Ad[])));
-  }, []);
 
-  const save = async (value: string) => {
+  const save = async (adId: string, source: string) => {
     setError("");
-    const { error } = await supabase.from("customer_requests").update({ ad_id: value || null }).eq("id", request.id);
+    const { error } = await supabase.from("customer_requests").update({ ad_id: adId || null, source: source || null }).eq("id", request.id);
     if (error) setError(error.message);
-    else onSaved(value || null);
+    else onSaved(adId || null, source || null);
   };
 
   return (
-    <div>
-      <label className="block text-[#D4AF37] mb-1.5 font-bold px-2 text-[13px]">الإعلان اللي جاب العميل
-        <select disabled={locked} value={request.ad_id ?? ""} onChange={(e) => save(e.target.value)}
-          className="mt-1.5 w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/35 text-[#D4AF37] font-black px-3 text-xs cursor-pointer disabled:opacity-60">
-          <option value="">مش من إعلان / غير معروف</option>
-          {ads.map((a) => <option key={a.id} value={a.id}>{a.mkt_campaigns?.name} ← {a.name}</option>)}
-        </select>
-      </label>
+    <fieldset disabled={locked} className="disabled:opacity-60">
+      <p className="text-[#D4AF37] mb-1.5 font-bold px-2 text-[13px]">مصدر العميل</p>
+      <SourceSelect key={String(request.id)} adId={request.ad_id ?? ""} source={request.source ?? ""} onChange={save} />
       {error && <p className="text-xs text-red-400 px-2">تعذّر: {error}</p>}
-    </div>
+    </fieldset>
   );
 }

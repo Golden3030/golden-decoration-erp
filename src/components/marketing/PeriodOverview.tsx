@@ -1,4 +1,5 @@
 import React from "react";
+import GeminiTips from "@/components/marketing/GeminiTips";
 import RegionMap from "@/components/marketing/RegionMap";
 import type { CampaignInput } from "@/lib/campaignStats";
 import { daily, groupLeads, insights, sourceRows } from "@/lib/reportStats";
@@ -58,6 +59,7 @@ export default function PeriodOverview({ data }: { data: CampaignInput }) {
         </section>
       )}
       <RegionMap data={data} />
+      <GeminiTips data={data} />
     </>
   );
 }
