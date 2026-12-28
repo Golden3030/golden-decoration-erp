@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Alexandria } from "next/font/google";
 import "./globals.css";
 import { CRMProvider } from "@/components/CRM/context/CRMContext";
 import Script from "next/script";
+import TableFit from "@/components/ui/TableFit";
 
 // =============================================
 // تهيئة الخطوط (محسّنة للعربية والأداء)
@@ -80,6 +81,7 @@ export default function RootLayout({
 
         <CRMProvider>
           {children}
+          <TableFit />
         </CRMProvider>
       </body>
     </html>

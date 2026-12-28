@@ -71,3 +71,14 @@ body {
   table.app-table:not(#_) tbody td { font-size: 0.8rem !important; font-weight: 400 !important; color: #F0E6D2 !important; border-bottom: 1px solid rgba(212, 175, 55, 0.1) !important; padding: 14px 16px !important; letter-spacing: normal !important; }
   table.app-table:not(#_) tbody tr:hover { background-color: rgba(7, 19, 42, 0.8) !important; }
 }
+
+/* خط واحد لكل خلايا الجداول، وإطار وعنوان زي جدول المشاريع */
+table.app-table:not(#_), table.app-table:not(#_) *:not(svg):not(path) { font-family: inherit !important; }
+@media screen {
+  main :has(table.app-table) { min-width: 0; }
+  .app-table-box:not(#_) { overflow: auto !important; max-width: 100%; }
+  .app-table-box:not(#_) thead th { position: sticky; top: 0; z-index: 5; white-space: nowrap; }
+  .app-table-card:not(#_) { background-color: #07132a !important; background-image: none !important; border: 2px solid #D4AF37 !important; border-radius: 2rem !important; overflow: hidden !important; max-width: 100%; }
+  .app-table-head:not(#_) { background-color: rgba(212, 175, 55, 0.3) !important; border-bottom: 1px solid rgba(212, 175, 55, 0.2) !important; }
+}
+@media print { .app-table-box:not(#_) { max-height: none !important; overflow: visible !important; } }
