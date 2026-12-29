@@ -12,10 +12,7 @@ const withPWA = withPWAInit({
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   
-  // الإبقاء على تخطي أخطاء لغة البرمجة الصارمة فقط لتسهيل الإطلاق الفوري
-  typescript: {
-    ignoreBuildErrors: true,
-  }
+  // فحص الأنواع شغال: أي خطأ بيوقف الرفع والنسخة القديمة تفضل على الموقع
 };
 
 export default withPWA(nextConfig);
