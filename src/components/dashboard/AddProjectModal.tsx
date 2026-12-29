@@ -58,7 +58,7 @@ export default function AddProjectModal({ onClose }: { onClose: () => void }) {
       // توليد كود مشروع تسلسلي (زي P-1005 فالتالي P-1006)، مش عشوائي
       const generatedProjectCode = await generateSequentialCode("projects", "project_code", "P");
 
-      const { error } = await supabase
+      const { data: created, error } = await supabase
         .from("projects")
         .insert({
           customer_id: selectedCustomerId,
@@ -75,9 +75,17 @@ export default function AddProjectModal({ onClose }: { onClose: () => void }) {
           bathrooms_count: bathroomsCount,
           kitchens_count: kitchensCount,
           balconies_count: balconiesCount
-        });
+        })
+        .select("id")
+        .single();
 
       if (error) throw error;
+
+      // فولدر العميل/المشروع على Google Drive (لو فشل يُنشأ تلقائياً مع أول رفع)
+      if (created?.id) {
+        fetch("/api/drive/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectId: created.id }) })
+          .catch((err) => console.error("drive folders:", err));
+      }
 
       alert(`✅ تم تسجيل وحفظ المشروع الجديد بنجاح بكود: ${generatedProjectCode}`);
       onClose();

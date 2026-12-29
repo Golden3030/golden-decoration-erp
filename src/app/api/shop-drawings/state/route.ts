@@ -31,9 +31,15 @@ export async function GET(req: Request) {
 export async function PUT(req: Request) {
   const staff = await requireStaff();
   if (!staff) return denied();
-  const { projectId, data } = await req.json();
+  const { projectId, data, baseUpdatedAt, force } = await req.json();
   if (!projectId || !data) return NextResponse.json({ error: "بيانات الحفظ ناقصة." }, { status: 400 });
 
+  if (!force) {
+    const { data: current } = await staff.db.from(TABLE).select("updated_at").eq("project_id", String(projectId)).maybeSingle();
+    if (current && Date.parse(current.updated_at) !== Date.parse(baseUpdatedAt || "")) {
+      return NextResponse.json({ error: "تم حفظ هذا المشروع من مكان آخر بعد أن فتحته.", conflict: true }, { status: 409 });
+    }
+  }
   const updatedAt = new Date().toISOString();
   const { error } = await staff.db
     .from(TABLE)

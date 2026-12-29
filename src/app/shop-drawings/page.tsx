@@ -25,6 +25,7 @@ import {
 import GoldButton from "@/components/ui/GoldButton";
 import PipelineStepNavigator from "@/components/shop-drawings/PipelineStepNavigator";
 import type { DrawTool } from "@/components/shop-drawings/CadViewer";
+import { packImages, unpackImages, uploadToDrive } from "@/lib/driveClient";
 import Sidebar from "@/components/layout/Sidebar";
 import { MOLDING_STEPS, moldingDrawing, moldingScale, moldingTables } from "@/lib/sheetMolding";
 import ShopDrawingA3Frame from "@/components/shop-drawings/ShopDrawingA3Frame";
@@ -136,6 +137,16 @@ export default function ShopDrawingsHubPage() {
   const [saving, setSaving] = useState(false);
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  // الحفظ التلقائي: لا يعمل إلا بعد استرجاع ناجح حتى لا يكتب فراغاً فوق المحفوظ
+  const [ready, setReady] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [conflict, setConflict] = useState(false);
+  const [versions, setVersions] = useState<{ id: string; label: string; created_at: string }[] | null>(null);
+  const [pendingVersion, setPendingVersion] = useState("");
+  const baseline = useRef<string | null>(null);
+  const failed = useRef("");
+  const baseUpdatedAt = useRef<string | null>(null);
   const [areaMismatchNote, setAreaMismatchNote] = useState("");
   const lastPlan = useRef<string | null | undefined>(null);
   const loadingProject = useRef("");
@@ -234,74 +245,150 @@ export default function ShopDrawingsHubPage() {
     }));
   };
 
+  // تطبيق شغل محفوظ (من آخر حفظ أو من نسخة قديمة)
+  const applySaved = (saved: any) => {
+    lastPlan.current = saved.project.floorPlanImage;
+    setItems(saved.items || []);
+    setMetersPerWidth(saved.metersPerWidth ?? null);
+    setWallHeight(saved.wallHeight || "");
+    setThickness(saved.thickness || 10);
+    setCircuits(saved.circuits || DEFAULT_CIRCUITS);
+    setMaterials(saved.materials || DEFAULT_MATERIALS);
+    setMepData(saved.mepData || {});
+    setNumbers(saved.numbers || {});
+    setNotesByStep(saved.notesByStep || {});
+    setState((prev) => ({
+      ...prev,
+      currentStepIndex: saved.currentStepIndex || 0,
+      project: { ...prev.project, ...saved.project },
+      steps: { ...prev.steps, ...saved.steps }
+    }));
+  };
+
   // استرجاع آخر حفظ للمشروع
   const loadSaved = async (projectId: string) => {
     loadingProject.current = projectId;
+    baseline.current = null;
+    baseUpdatedAt.current = null;
+    setReady(false);
+    setDirty(false);
+    setConflict(false);
+    setSaveError("");
+    setVersions(null);
     setSavedAt(null);
     setLoadingSaved(true);
     try {
       const res = await fetch(`/api/shop-drawings/state?projectId=${encodeURIComponent(projectId)}`);
       const body = await res.json();
       if (!res.ok) throw new Error(body.error);
-      if (loadingProject.current !== projectId || !body.saved) return;
-      const saved = body.saved;
-      lastPlan.current = saved.project.floorPlanImage;
-      setItems(saved.items || []);
-      setMetersPerWidth(saved.metersPerWidth ?? null);
-      setWallHeight(saved.wallHeight || "");
-      setThickness(saved.thickness || 10);
-      setCircuits(saved.circuits || DEFAULT_CIRCUITS);
-      setMaterials(saved.materials || DEFAULT_MATERIALS);
-      setMepData(saved.mepData || {});
-      setNumbers(saved.numbers || {});
-      setNotesByStep(saved.notesByStep || {});
-      setState((prev) => ({
-        ...prev,
-        currentStepIndex: saved.currentStepIndex || 0,
-        project: { ...prev.project, ...saved.project },
-        steps: { ...prev.steps, ...saved.steps }
-      }));
+      const saved = body.saved ? await unpackImages(body.saved) : null;
+      if (loadingProject.current !== projectId) return;
+      if (saved) applySaved(saved);
+      baseUpdatedAt.current = body.updatedAt;
       setSavedAt(body.updatedAt);
+      setReady(true);
     } catch (err: any) {
       console.error(err);
-      alert(`تعذر استرجاع الشغل المحفوظ: ${err.message}`);
+      alert(`تعذر استرجاع الشغل المحفوظ: ${err.message}\nالحفظ التلقائي متوقف. حدّث الصفحة.`);
     } finally {
       if (loadingProject.current === projectId) setLoadingSaved(false);
     }
   };
 
-  const handleSave = async () => {
-    if (saving || loadingSaved || !selectedProjectId) return;
+  const buildData = async () => {
+    const { floorPlanImage, referenceLayoutImage, furnitureReferenceImage, ...project } = state.project;
+    const plan = floorPlanImage?.startsWith("data:") ? await toSizedDataUrl(floorPlanImage, 3000) : floorPlanImage;
+    const steps = Object.fromEntries(Object.entries(state.steps).map(([code, step]) => [code, { ...step, resultImage: null }]));
+    const data = {
+      items, metersPerWidth, wallHeight, thickness, notesByStep, steps, circuits, materials, mepData, numbers,
+      currentStepIndex: state.currentStepIndex,
+      project: { ...project, floorPlanImage: plan }
+    };
+    return packImages(data, selectedProjectId); // الصور تذهب إلى Google Drive
+  };
+
+  const handleSave = async (manual = true): Promise<boolean> => {
+    if (saving || loadingSaved || !selectedProjectId) return false;
+    let force = false;
+    if (conflict || !ready) {
+      if (!manual || !window.confirm("النسخة المحفوظة اتغيرت أو لم تُسترجع. تكتب فوقها بالشغل الحالي؟")) return false;
+      force = true;
+    }
+    const current = signature;
     setSaving(true);
+    setSaveError("");
     try {
-      const { floorPlanImage, referenceLayoutImage, furnitureReferenceImage, ...project } = state.project;
-      // الصورة المرفوعة تُحفظ مضغوطة، ورابط المشروع يُحفظ كما هو
-      const plan = floorPlanImage?.startsWith("data:") ? await toSizedDataUrl(floorPlanImage, 3000) : floorPlanImage;
-      const steps = Object.fromEntries(Object.entries(state.steps).map(([code, step]) => [code, { ...step, resultImage: null }]));
       const res = await fetch("/api/shop-drawings/state", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId: selectedProjectId,
-          data: {
-            items, metersPerWidth, wallHeight, thickness, notesByStep, steps, circuits, materials, mepData, numbers,
-            currentStepIndex: state.currentStepIndex,
-            project: { ...project, floorPlanImage: plan }
-          }
-        })
+        body: JSON.stringify({ projectId: selectedProjectId, data: await buildData(), baseUpdatedAt: baseUpdatedAt.current, force })
       });
       const body = await res.json().catch(() => ({ error: "حجم البيانات أكبر من المسموح." }));
+      if (body.conflict) setConflict(true);
       if (!res.ok) throw new Error(body.error);
+      baseUpdatedAt.current = body.updatedAt;
+      baseline.current = current;
+      failed.current = "";
       setSavedAt(body.updatedAt);
+      setDirty(false);
+      setConflict(false);
+      setReady(true);
+      return true;
     } catch (err: any) {
-      alert(`فشل الحفظ: ${err.message}`);
+      failed.current = current;
+      setSaveError(err.message);
+      if (manual) alert(`فشل الحفظ: ${err.message}`);
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
-  const handleProjectSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
+  const hasPlanWork = () => items.length > 0 || Object.entries(state.steps).some(([code, step]) => code !== "GD-ELV-01" && step.elements?.length);
+
+  const saveVersion = async (label: string) => {
+    if (!selectedProjectId) return;
+    const res = await fetch("/api/shop-drawings/versions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectId: selectedProjectId, label, data: await buildData() })
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "تعذر حفظ النسخة.");
+  };
+
+  const toggleVersions = async () => {
+    if (versions) return setVersions(null);
+    const res = await fetch(`/api/shop-drawings/versions?projectId=${encodeURIComponent(selectedProjectId)}`);
+    const body = await res.json();
+    if (!res.ok) return alert(body.error);
+    setVersions(body.result || []);
+  };
+
+  const restoreVersion = async (id: string) => {
+    if (!window.confirm("استرجاع هذه النسخة؟ الشغل الحالي هيتحفظ كنسخة قبلها.")) return;
+    try {
+      await saveVersion("قبل الاسترجاع");
+      const res = await fetch(`/api/shop-drawings/versions?id=${encodeURIComponent(id)}`);
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error);
+      applySaved(await unpackImages(body.result.data));
+      setVersions(null);
+    } catch (err: any) {
+      alert(`تعذر الاسترجاع: ${err.message}`);
+    }
+  };
+
+  // قبل استبدال المسقط: تأكيد ونسخة احتياطية
+  const confirmPlanChange = () => {
+    if (!hasPlanWork()) return true;
+    if (!window.confirm("تغيير المسقط هيمسح الرسم في كل لوحات المسقط (الديكورات تفضل). تكمل؟")) return false;
+    saveVersion("قبل تغيير المسقط").catch((err) => alert(`لم تُحفظ نسخة احتياطية: ${err.message}`));
+    return true;
+  };
+
+  const handleProjectSelect = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const pid = e.target.value;
+    if (dirty && !(await handleSave(false)) && !window.confirm("التغييرات الأخيرة لم تُحفظ. تنتقل لمشروع آخر؟")) return;
     setSelectedProjectId(pid);
     const found = projectsList.find((item) => item.id === pid);
     if (found) {
@@ -351,6 +438,10 @@ export default function ShopDrawingsHubPage() {
   ) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (field === "floorPlanImage" && !confirmPlanChange()) {
+      e.target.value = "";
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const resultStr = reader.result as string;
@@ -372,6 +463,7 @@ export default function ShopDrawingsHubPage() {
   const clearProjectImage = (
     field: "floorPlanImage" | "referenceLayoutImage" | "furnitureReferenceImage"
   ) => {
+    if (field === "floorPlanImage" && !confirmPlanChange()) return;
     setState((prev) => ({
       ...prev,
       steps: field === "floorPlanImage" ? resetResults(prev.steps) : prev.steps,
@@ -1144,7 +1236,48 @@ export default function ShopDrawingsHubPage() {
         }
       }
     }));
+    setPendingVersion(`اعتماد ${currentStepDef?.titleAr || currentStepCode}`);
     alert(`✅ تم اعتماد لوحة (${currentStepDef?.titleAr}) رسمياً وجاهزيتها للطباعة وتصدير ملفات التنفيذ.`);
+  };
+
+  // بصمة الشغل (بدون الصور الطويلة) لمعرفة التغييرات غير المحفوظة
+  const { floorPlanImage: planNow, referenceLayoutImage: _ref, furnitureReferenceImage: _fur, ...projectNow } = state.project;
+  const signature = JSON.stringify(
+    [items, metersPerWidth, wallHeight, thickness, notesByStep, state.steps, circuits, materials, mepData, numbers, projectNow, planNow],
+    (_key, value) => (typeof value === "string" && value.length > 2000 ? `${value.length}:${value.slice(-40)}` : value)
+  );
+
+  useEffect(() => {
+    if (!ready || !selectedProjectId) return;
+    if (baseline.current === null) {
+      baseline.current = signature;
+      return;
+    }
+    if (signature === baseline.current) return setDirty(false);
+    setDirty(true);
+    if (saving || conflict || signature === failed.current) return;
+    const timer = setTimeout(() => handleSave(false), 8000);
+    return () => clearTimeout(timer);
+  }, [signature, ready, saving, conflict]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (!pendingVersion) return;
+    setPendingVersion("");
+    saveVersion(pendingVersion).catch((err) => alert(`لم تُحفظ نسخة الاعتماد: ${err.message}`));
+  }, [pendingVersion]);
+
+  const saveToDrive = async (file: Blob, name: string) => {
+    await uploadToDrive(file, { projectId: selectedProjectId, category: 2, name: `${name}.png` });
   };
 
   if (loading) {
@@ -1193,10 +1326,23 @@ export default function ShopDrawingsHubPage() {
             </select>
           </div>
           <div className="text-center">
-            <GoldButton onClick={handleSave} size="md">
+            <GoldButton onClick={() => handleSave()} size="md">
               {saving ? "جاري الحفظ..." : loadingSaved ? "جاري الاسترجاع..." : "💾 حفظ الشغل"}
             </GoldButton>
-            {savedAt && <span className="block text-[10px] text-emerald-400 mt-1">آخر حفظ: {new Date(savedAt).toLocaleString("ar-EG")}</span>}
+            <span className={`block text-[10px] mt-1 ${saveError ? "text-red-400" : dirty ? "text-amber-300" : "text-emerald-400"}`}>
+              {saveError ? `لم يُحفظ: ${saveError}` : dirty ? "تغييرات غير محفوظة (حفظ تلقائي بعد ثوان)" : savedAt ? `محفوظ: ${new Date(savedAt).toLocaleString("ar-EG")}` : ""}
+            </span>
+            <button type="button" onClick={toggleVersions} className="text-[11px] text-[#D4AF37] underline cursor-pointer">النسخ السابقة (الإصدار 24)</button>
+            {versions && (
+              <div className="mt-1 max-h-48 overflow-y-auto bg-[#020B1C] border border-[#243556] rounded-xl p-2 text-right space-y-1">
+                {versions.length === 0 && <p className="text-[11px] text-gray-400">لا توجد نسخ بعد. تُحفظ مع كل اعتماد.</p>}
+                {versions.map((v) => (
+                  <button key={v.id} type="button" onClick={() => restoreVersion(v.id)} className="block w-full text-[11px] text-[#D4AF37] text-right cursor-pointer hover:underline">
+                    {v.label} - {new Date(v.created_at).toLocaleString("ar-EG")}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <GoldButton onClick={() => router.push("/projects")} size="md">
             إدارة المشاريع
@@ -1711,6 +1857,7 @@ export default function ShopDrawingsHubPage() {
             underlay={underlay.map((e) => (e.type === "wall" ? { ...e, thickness } : e))}
             metersPerWidth={metersPerWidth}
             sheetNumber={numbers[currentStepCode]}
+            onDriveSave={selectedProjectId ? saveToDrive : undefined}
             activeUnit={isDecor ? mepItems.find((e) => e.id === unitId) || mepItems[mepItems.length - 1] : undefined}
             onUnitData={setUnitData}
             dimActive={tool === "dim"}

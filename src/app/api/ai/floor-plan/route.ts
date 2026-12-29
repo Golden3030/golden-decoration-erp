@@ -1,3 +1,5 @@
+import { readAppFile } from "@/lib/drive";
+import { driveIdFromPath } from "@/lib/drivePath";
 import { withGeminiFallback } from "@/lib/aiConfig";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { createClient as createServerClient } from "@/lib/supabase/server";
@@ -62,8 +64,16 @@ export async function POST(req: Request) {
     }
 
     // 4) تحميل الملف من التخزين ثم النموذج: بيرجّع JSON فقط، وبنطبّق عليه التنقية
-    const { data: pub } = supabaseAuth.storage.from("project-photos").getPublicUrl(path);
-    const fileRes = await fetch(pub.publicUrl);
+    const driveId = driveIdFromPath(path);
+    let fileRes: Response;
+    try {
+      fileRes = driveId
+        ? new Response((await readAppFile(driveId)).body)
+        : await fetch(supabaseAuth.storage.from("project-photos").getPublicUrl(path).data.publicUrl);
+    } catch (readError) {
+      console.error("floor-plan read error:", readError);
+      return NextResponse.json({ error: "تعذّر قراءة ملف المخطط من التخزين." }, { status: 502 });
+    }
     if (!fileRes.ok) {
       return NextResponse.json({ error: "تعذّر قراءة ملف المخطط من التخزين." }, { status: 502 });
     }

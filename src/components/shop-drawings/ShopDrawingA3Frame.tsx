@@ -11,7 +11,7 @@ import { ELEC, glyph } from "@/lib/sheetElectrical";
 import { PIPE_STYLE, PLUMB, plumbGlyph } from "@/lib/sheetPlumbing";
 import { ALL_MEP, SHEET_NUMBERS } from "@/lib/sheetMep";
 import { CEILING_DETAILS, ceilingDetailsSvg } from "@/lib/sheetDetails";
-import { buildSheetSvg, downloadPng, printSheets, toDataUrl } from "@/lib/sheetExport";
+import { buildSheetSvg, downloadPng, renderPng, printSheets, toDataUrl } from "@/lib/sheetExport";
 
 interface TableDef {
   widths?: number[];
@@ -50,7 +50,8 @@ interface Props {
   activeUnit?: CadElement;
   onUnitData?: (id: string, data: Record<string, string>) => void;
   dimActive?: boolean;
-  onDimTool?: () => void; // واجهات الحوائط والديكور
+  onDimTool?: () => void;
+  onDriveSave?: (file: Blob, name: string) => Promise<void>; // واجهات الحوائط والديكور
   sheetNumber?: string;
   drawing?: DrawTool | null;
   onDraw?: (points: CadElement["points"]) => void;
@@ -109,6 +110,7 @@ export default function ShopDrawingA3Frame({
   onUnitData,
   dimActive,
   onDimTool,
+  onDriveSave,
   sheetNumber,
   drawing,
   onDraw,
@@ -289,6 +291,26 @@ export default function ShopDrawingA3Frame({
     return sheets;
   };
 
+  const driveExport = async () => {
+    if (!onDriveSave) return;
+    setExporting(true);
+    try {
+      for (const sheet of await buildSheets()) {
+        await onDriveSave(await renderPng(sheet.svg, [4000, 3000]), `${drawingCode}-${sheet.suffix}-Rev${revision}`);
+      }
+      alert("تم حفظ اللوحة في فولدر 02-اللوحات التنفيذية على Google Drive.");
+    } catch (err: any) {
+      alert(`تعذر الحفظ في Drive: ${err.message}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+  const driveButton = onDriveSave && (
+    <button type="button" disabled={exporting} onClick={driveExport} className="h-9 px-3 rounded-xl border border-[#243556] text-[#D4AF37] text-xs cursor-pointer disabled:opacity-50">
+      ☁ حفظ في Drive
+    </button>
+  );
+
   const runExport = async (format: "png" | "pdf") => {
     setExporting(true);
     try {
@@ -310,6 +332,7 @@ export default function ShopDrawingA3Frame({
       <div className="space-y-3">
         <div className="flex gap-2 justify-end items-center">
           <label className="text-[11px] text-[#D4AF37] flex items-center gap-1"><input type="checkbox" checked={allUnits} onChange={(e) => setAllUnits(e.target.checked)} /> تصدير كل الوحدات</label>
+          {driveButton}
           <button type="button" disabled={exporting || !extraPages.length} onClick={() => runExport("png")} className="h-9 px-3 rounded-xl border border-[#243556] text-[#D4AF37] text-xs cursor-pointer disabled:opacity-50">
             {exporting ? "جاري التجهيز..." : "صورة عالية الجودة"}
           </button>
@@ -434,6 +457,7 @@ export default function ShopDrawingA3Frame({
               📏 {dimActive ? "انقر نقطتين (Esc للخروج)" : "خط أبعاد"}
             </button>
           )}
+          {driveButton}
           {isArc && (
             <select
               value={variant}

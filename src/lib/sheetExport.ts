@@ -163,30 +163,32 @@ export async function toDataUrl(src: string): Promise<string> {
 }
 
 // PNG بعرض 6000 بكسل (حوالي 360 نقطة/بوصة على A3)، مع بديل أصغر للأجهزة المحدودة
-export async function downloadPng(svg: string, filename: string): Promise<void> {
+export async function renderPng(svg: string, widths = [6000, 4000]): Promise<Blob> {
   const url = URL.createObjectURL(new Blob([svg.replace("<svg", '<svg width="420mm" height="297mm"')], { type: "image/svg+xml" }));
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
-    for (const width of [6000, 4000]) {
+    for (const width of widths) {
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = Math.round((width * 297) / 420);
       canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-      if (!blob) continue;
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = `${filename}.png`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 2000);
-      return;
+      if (blob) return blob;
     }
     throw new Error("المتصفح لم يستطع إنشاء الصورة.");
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+export async function downloadPng(svg: string, filename: string): Promise<void> {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await renderPng(svg));
+  link.download = `${filename}.png`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 2000);
 }
 
 // PDF متجهي: كل لوحة صفحة A3 في إطار مستقل (بعيداً عن تنسيقات البرنامج)

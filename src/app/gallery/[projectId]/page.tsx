@@ -5,6 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Loader2, ArrowRight, Camera, Star, Trash2 } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
+import { toSizedDataUrl } from "@/lib/cadTypes";
+import { driveUrl, uploadToDrive } from "@/lib/driveClient";
 
 export default function ProjectGalleryPage() {
   const params = useParams();
@@ -47,14 +49,13 @@ export default function ProjectGalleryPage() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       for (const file of files) {
-        const fileName = `${projectId}/gallery-${Date.now()}-${file.name}`;
-        const { error: uploadErr } = await supabase.storage.from("project-photos").upload(fileName, file);
-        if (uploadErr) throw uploadErr;
-        const { data: urlData } = supabase.storage.from("project-photos").getPublicUrl(fileName);
+        // ضغط ثم رفع إلى فولدر "06-معرض قبل وبعد" على Google Drive
+        const image = await (await fetch(await toSizedDataUrl(URL.createObjectURL(file), 2400))).blob();
+        const id = await uploadToDrive(image, { projectId, category: 6, name: `${photoType}-${file.name}` });
 
         await supabase.from("project_gallery_photos").insert({
           project_id: projectId,
-          photo_url: urlData.publicUrl,
+          photo_url: driveUrl(id),
           photo_type: photoType,
           room_location: roomLocation || null,
           caption: caption || null,
@@ -92,6 +93,12 @@ export default function ProjectGalleryPage() {
 
   return (
     <div className="min-h-screen bg-[#020B1C] text-white p-6 md:p-10" dir="rtl">
+      <style jsx global>{`
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #020B1C; }
+        ::-webkit-scrollbar-thumb { background: #D4AF37; border-radius: 9999px; border: 2px solid #020B1C; }
+        ::-webkit-scrollbar-button { display: none; }
+      `}</style>
       <div className="max-w-5xl mx-auto">
         <button onClick={() => router.back()} className="flex items-center gap-1.5 text-[#D4AF37] text-sm mb-6 hover:opacity-80">
           <ArrowRight size={16} /> رجوع

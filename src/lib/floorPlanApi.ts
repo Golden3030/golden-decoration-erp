@@ -1,6 +1,8 @@
 // رفع المخطط وتحليله وحفظه، وإضافة فراغاته لتبويب «الغرف» (من المتصفح بجلسة المستخدم، والحماية في RLS).
 import { supabase } from "@/lib/supabaseClient";
 import { fetchAiJson } from "./fetchAi";
+import { uploadToDrive } from "./driveClient";
+import { encodeDriveId } from "./drivePath";
 import { DesignApiError } from "./designProjectsApi";
 import { mapDbErrorMessage } from "./designProjectsLogic";
 import { ERRORS } from "./designerLabels";
@@ -12,9 +14,13 @@ const fail = (err: { code?: string; message?: string } | null): never => { throw
 export async function uploadFloorPlan(projectId: string, file: File): Promise<FloorPlan> {
   const problem = validatePlanFile(file);
   if (problem) throw new DesignApiError(problem);
-  const path = buildPlanPath(projectId, file.type, crypto.randomUUID());
-  const { error } = await supabase.storage.from("project-photos").upload(path, file, { contentType: file.type, upsert: false });
-  if (error) throw new DesignApiError("تعذّر رفع المخطط: " + error.message);
+  let id: string;
+  try {
+    id = await uploadToDrive(file, { designProjectId: projectId, category: 1, name: `floorplan-${file.name || "plan"}` });
+  } catch (err: any) {
+    throw new DesignApiError("تعذّر رفع المخطط: " + err.message);
+  }
+  const path = buildPlanPath(projectId, file.type, encodeDriveId(id));
   return { path, name: (file.name || "المخطط").slice(0, 120), analysis: null, analyzed_at: null };
 }
 
