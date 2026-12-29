@@ -283,8 +283,8 @@ export default function ContractsArchivePage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
             {/* نموذج إضافة وتوثيق المستندات مدمج بإطار شفاف رقيق وموحد مع كرت ذكي بكسلياً */}
-            <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] p-6 space-y-5 h-fit shadow-2xl relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-1.5 h-full bg-gradient-to-b from-[#C9A45D] to-transparent opacity-40" />
+            <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl p-6 space-y-5 h-fit shadow-2xl relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-1.5 h-full bg-linear-to-b from-[#C9A45D] to-transparent opacity-40" />
 
               <h3 className="text-[#D4AF37] font-bold text-sm md:text-md border-b border-[#D4AF37] pb-3 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#D4AF37] animate-pulse" />
@@ -374,10 +374,10 @@ export default function ContractsArchivePage() {
                     type="button" 
                     onClick={(e) => { e.preventDefault(); handleAddContract(); }}
                     disabled={saving}
-                    className="w-full px-6 py-3 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.01] active:scale-95 transition-all duration-300 text-xs font-black flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-40"
+                    className="w-full px-6 py-3 rounded-xl bg-linear-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.01] active:scale-95 transition-all duration-300 text-xs font-black flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-40"
                   >
                     {saving ? <Loader2 className="animate-spin w-4 h-4 text-[#D4AF37]" /> : "💾 توثيق وأرشفة المستند"}
-                    <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-linear-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
                   </button>
                   <div className="absolute bottom-full mb-2.5 right-1/2 translate-x-1/2 hidden group-hover:flex flex-col items-center pointer-events-none z-50 animate-fade-in whitespace-nowrap">
                     <div className="bg-[#07132a] border border-[#D4AF37] text-[#F0E6D2] text-[10px] font-bold py-1.5 px-3 rounded-lg shadow-2xl relative">
@@ -392,8 +392,8 @@ export default function ContractsArchivePage() {
 
             {/* كشف الأرشيف السحابي الموحد مدمج بالإطارات شبه الشفافة الفاخرة ومحمي بـ whitespace-nowrap من التداخل */}
             <div className="lg:col-span-2 space-y-4">
-              <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-[2rem] overflow-hidden shadow-2xl flex flex-col relative w-full">
-                <div className="absolute top-0 right-0 w-1.5 h-full bg-gradient-to-b from-[#C9A45D] to-transparent opacity-40" />
+              <div className="bg-[#07132a] border-2 border-[#D4AF37] rounded-4xl overflow-hidden shadow-2xl flex flex-col relative w-full">
+                <div className="absolute top-0 right-0 w-1.5 h-full bg-linear-to-b from-[#C9A45D] to-transparent opacity-40" />
 
                 <div className="p-4 border-b border-[#D4AF37] bg-[#0b1b3d]/60 flex flex-col sm:flex-row justify-between items-center gap-4 select-none">
                   <h3 className="text-[#D4AF37] font-bold text-sm md:text-md flex items-center gap-2">
@@ -415,14 +415,14 @@ export default function ContractsArchivePage() {
                 </div>
 
                 {/* تفعيل التمرير مذهب الألوان وحماية الجدول من التقاطع بـ whitespace-nowrap و min-w-[850px] بالكامل */}
-                <div className="overflow-x-auto w-full max-w-full max-h-[460px] overflow-y-auto ai-chat-scroll">
+                <div className="overflow-x-auto w-full max-w-full max-h-115 overflow-y-auto ai-chat-scroll">
                   {loading ? (
                     <div className="p-12 text-center text-[#D4AF37] animate-pulse text-xs font-bold flex items-center justify-center gap-2">
                       <Loader2 className="animate-spin" size={16} />
                       <span>جاري مزامنة وسحب مستندات جوجل درايف...</span>
                     </div>
                   ) : filteredContracts.length > 0 ? (
-                    <table className="w-full text-right table-auto min-w-[850px] premium-contracts-table">
+                    <table className="app-table w-full text-right table-auto min-w-212.5 premium-contracts-table">
                       <thead>
                         <tr className="whitespace-nowrap">
                           <th>كود المستند</th>

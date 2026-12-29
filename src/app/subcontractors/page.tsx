@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useCRM } from "@/components/CRM/context/CRMContext";
 import { supabase } from "@/lib/supabaseClient";
+import { driveUrl, uploadToDrive } from "@/lib/driveClient";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 // تأمين استيراد وظائف الأوفلاين لحل خطأ التجميع 2304 نهائياً
@@ -106,6 +107,22 @@ export default function SubcontractorsPage() {
 
   const [contractUrl, setContractUrl] = useState("");
   const [invoiceUrl, setInvoiceUrl] = useState("");
+  const [uploadingExtract, setUploadingExtract] = useState(false);
+
+  // يترفع في فولدر "08-مستخلصات المقاولين" للمشروع، ورابطه يتكتب في الخانة
+  async function handleExtractFile(file?: File) {
+    if (!file) return;
+    if (!projectId) return alert("اختار المشروع أولاً علشان المستخلص يترفع في فولدره.");
+    setUploadingExtract(true);
+    try {
+      const id = await uploadToDrive(file, { projectId, category: 8, name: file.name });
+      setInvoiceUrl(`${window.location.origin}${driveUrl(id)}`);
+    } catch (err: any) {
+      alert(`تعذر رفع المستخلص: ${err.message}`);
+    } finally {
+      setUploadingExtract(false);
+    }
+  }
 
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -585,6 +602,11 @@ export default function SubcontractorsPage() {
                     onChange={(e) => setInvoiceUrl(e.target.value)}
                     className="w-full h-10 rounded-lg bg-[#07132a] border border-[#243556] text-white px-3 outline-none focus:border-[#D4AF37] font-mono text-xs"
                   />
+                  <label className="mt-2 flex items-center justify-center h-10 rounded-lg border border-[#D4AF37] text-[#D4AF37] text-xs font-bold cursor-pointer">
+                    {uploadingExtract ? "جاري الرفع..." : "⬆ رفع ملف المستخلص (PDF أو صورة)"}
+                    <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" disabled={uploadingExtract}
+                      onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void handleExtractFile(file); }} />
+                  </label>
                 </div>
               </div>
 

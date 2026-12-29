@@ -4,7 +4,7 @@ import { createClient as createServerClient } from "@/lib/supabase/server";
 
 export const CLIENT_SUBFOLDERS = [
   "01-المسقط المعماري", "02-اللوحات التنفيذية", "03-المودبورد والـ 3D", "04-المقايسات",
-  "05-العقود", "06-معرض قبل وبعد", "07-التسليم النهائي"
+  "05-العقود", "06-معرض قبل وبعد", "07-التسليم النهائي", "08-مستخلصات المقاولين"
 ] as const;
 export const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 
