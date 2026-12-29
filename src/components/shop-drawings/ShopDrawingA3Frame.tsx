@@ -447,7 +447,7 @@ export default function ShopDrawingA3Frame({
             {drawingCode}
           </span>
           <span className="text-xs font-bold text-gray-200">
-            {drawingTitleAr} - A3 Landscape (420 × 297 mm)
+            {drawingTitleAr} - A3 Landscape 
           </span>
         </div>
 

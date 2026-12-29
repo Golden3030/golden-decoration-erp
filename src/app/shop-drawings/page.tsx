@@ -1306,7 +1306,7 @@ export default function ShopDrawingsHubPage() {
             <span className="text-xs text-gray-400">إدارة اللوحات التنفيذية الهندسية والديكورية المعتمدة</span>
           </div>
           <h1 className="text-xl md:text-2xl font-black text-white flex items-center gap-2">
-            <Building2 className="text-[#D4AF37]" size={26} /> منصة إنتاج المخططات التنفيذية (10 مراحل هندسية)
+            <Building2 className="text-[#D4AF37]" size={26} /> المخططات التنفيذية (10 مراحل هندسية)
           </h1>
         </div>
 
