@@ -365,7 +365,7 @@ function PublicEstimateContent() {
             
             <h3 className="text-[#D4AF37] text-xl font-black border-b border-[#1f2d4d] pb-3 flex items-center gap-2 select-none">
               <Sparkles className="w-5 h-5 text-[#D4AF37] animate-pulse" />
-              <span>لوحة تتبع المتابعة الميدانية ومستوى تقدم الأعمال بالشقة</span>
+              <span> المتابعة الميدانية ومستوى تقدم الأعمال بالمشروع</span>
             </h3>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 bg-[#020B1C]/50 p-6 rounded-3xl border border-[#1f2d4d] items-center">
