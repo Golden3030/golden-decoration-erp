@@ -150,7 +150,7 @@ export default function ProjectSchedulePage() {
     const message =
       `السلام عليكم يا فندم، مع حضرتك شركة *Golden Decoration* للتشطيبات الفاخرة.\n\n` +
       `يسعدنا نبلغكم إن مرحلة *"${phase.phase_name}"* من مشروعكم *(${project.project_name})* تم تنفيذها ومراجعتها واعتمادها بنجاح ✅\n\n` +
-      `تقدر تتابع باقي مراحل التنفيذ والتفاصيل من بوابة العميل الخاصة بيك:\n${window.location.origin}/client`;
+      `تقدر تتابع باقي مراحل التنفيذ والتفاصيل من بوابة العميل الخاصة بيك (برقم موبايلك وكود الدخول):\n${window.location.origin}/public-estimate`;
     openWhatsAppChat(project.customers.mobile, message);
   }
 

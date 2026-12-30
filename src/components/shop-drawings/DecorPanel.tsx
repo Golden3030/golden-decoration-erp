@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { DECOR_TYPES } from "@/lib/sheetDecorTypes";
 import { DEFAULT_MEP_NOTES, PART_KINDS, presetParts, readParts, renderPrompt, type Part } from "@/lib/sheetDecor";
 import { MOLDING_FIELDS, TRIMS, moldingWarnings } from "@/lib/sheetMolding";
 import { toSizedDataUrl, type CadElement } from "@/lib/cadTypes";
@@ -10,7 +11,7 @@ interface Props {
   units: CadElement[];
   selected: string | null;
   setSelected: (id: string) => void;
-  onAdd: (type: "tv" | "molding") => void;
+  onAdd: (type: string) => void;
   onData: (id: string, data: Record<string, string>) => void; // width و room حقول خاصة
   onDelete: (id: string) => void;
 }
@@ -21,6 +22,7 @@ const label = "block text-[11px] text-[#D4AF37]";
 export default function DecorPanel(p: Props) {
   const unit = p.units.find((u) => u.id === p.selected) || p.units[p.units.length - 1];
   const molding = unit?.data?.type === "molding";
+  const type = DECOR_TYPES[unit?.data?.type || ""];
   const parts = unit && !molding ? readParts(unit) : [];
   const set = (data: Record<string, string>) => unit && p.onData(unit.id, data);
   const save = (next: Part[]) => set({ parts: JSON.stringify(next) });
@@ -42,13 +44,14 @@ export default function DecorPanel(p: Props) {
 
   return (
     <div className="bg-[#07132a] border border-[#D4AF37]/50 rounded-2xl p-4 space-y-3">
-      <h3 className="text-xs font-bold text-[#D4AF37]">الديكورات (الإصدار 23)</h3>
+      <h3 className="text-xs font-bold text-[#D4AF37]">الديكورات (الإصدار 25)</h3>
       <div className="grid grid-cols-2 gap-1.5">
         <button type="button" className={button} onClick={() => p.onAdd("tv")}>+ مكتبة تلفزيون</button>
         <button type="button" className={button} onClick={() => p.onAdd("molding")}>+ بانوهات</button>
+        {Object.entries(DECOR_TYPES).map(([key, t]) => <button key={key} type="button" className={button} onClick={() => p.onAdd(key)}>+ {t.label}</button>)}
       </div>
       <div className="flex flex-wrap gap-1">
-        {p.units.map((u) => <button key={u.id} type="button" className={u.id === unit?.id ? active : button} onClick={() => p.setSelected(u.id)}>{u.tag} {u.data?.type === "molding" ? "بانوه" : "TV"}</button>)}
+        {p.units.map((u) => <button key={u.id} type="button" className={u.id === unit?.id ? active : button} onClick={() => p.setSelected(u.id)}>{u.tag} {u.data?.type === "molding" ? "بانوه" : DECOR_TYPES[u.data?.type || ""]?.short || "TV"}</button>)}
       </div>
 
       {unit && (
@@ -80,8 +83,8 @@ export default function DecorPanel(p: Props) {
                 {input("height", "الارتفاع سم", unit.data?.height || "")}
                 {input("thickness", "سمك اللوح سم", unit.data?.thickness || "")}
               </div>
-              <button type="button" className={`${button} w-full`} onClick={() => (!parts.length || window.confirm("استبدال القطع الحالية؟")) && save(presetParts(Math.round(Number(unit.size) * 100), Number(unit.data?.height) || 280))}>
-                تكوين مبدئي لمكتبة تلفزيون
+              <button type="button" className={`${button} w-full`} onClick={() => (!parts.length || window.confirm("استبدال القطع الحالية؟")) && save((type?.preset || presetParts)(Math.round(Number(unit.size) * 100), Number(unit.data?.height) || 280))}>
+                {type ? `تكوين مبدئي: ${type.label}` : "تكوين مبدئي لمكتبة تلفزيون"}
               </button>
               <h4 className={title}>القطع (بالسنتيمتر)</h4>
               <p className="text-[10px] text-gray-400">الأسفل في القائمة يظهر في الأمام.</p>
@@ -103,6 +106,12 @@ export default function DecorPanel(p: Props) {
                     </div>
                     <input className={field} placeholder="الخامة" value={x.material} onChange={(e) => edit(i, { material: e.target.value })} />
                     <input className={field} placeholder="المواصفة / المورد" value={x.spec || ""} onChange={(e) => edit(i, { spec: e.target.value })} />
+                    {(x.kind === "upholstery" || x.kind === "bars") && (
+                      <div className="grid grid-cols-2 gap-1 text-[10px] text-gray-400">
+                        <label>{x.kind === "bars" ? "عدد الشرائح" : "عدد الأعمدة"}<input className={field} value={x.doors} onChange={(e) => edit(i, { doors: Number(e.target.value) || 0 })} /></label>
+                        {x.kind === "upholstery" && <label>عدد الصفوف<input className={field} value={x.shelves} onChange={(e) => edit(i, { shelves: Number(e.target.value) || 0 })} /></label>}
+                      </div>
+                    )}
                     {x.kind === "cabinet" && (
                       <div className="grid grid-cols-2 gap-1 text-[10px] text-gray-400">
                         <label>عدد الدرف<input className={field} value={x.doors} onChange={(e) => edit(i, { doors: Number(e.target.value) || 0 })} /></label>
@@ -113,8 +122,8 @@ export default function DecorPanel(p: Props) {
                 ))}
               </div>
               <button type="button" className={`${button} w-full`} onClick={() => save([...parts, { kind: "panel", name: "عنصر جديد", x: 0, y: 0, w: 60, h: 40, d: 2, material: "[REV]", doors: 0, shelves: 0 }])}>+ إضافة عنصر</button>
-              <label className={label}>ملاحظات الكهرباء / HDMI / LED
-                <textarea className={`${field} h-24`} value={unit.data?.mep ?? DEFAULT_MEP_NOTES} onChange={(e) => set({ mep: e.target.value })} />
+              <label className={label}>ملاحظات الكهرباء والإضاءة
+                <textarea className={`${field} h-24`} value={unit.data?.mep ?? (type ? type.mep.join("\n") : DEFAULT_MEP_NOTES)} onChange={(e) => set({ mep: e.target.value })} />
               </label>
             </>
           )}

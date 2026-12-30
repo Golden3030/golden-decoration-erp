@@ -27,11 +27,15 @@ const initialStages = [
 // ملحوظة: أسماء وأيقونات التصنيفات بقت مستوردة من مصدر موحّد @/lib/categoryMeta.ts
 
 
+const SESSION_KEY = "gd_client_access";
+const LOGIN_FIELD = "w-full h-12 rounded-xl bg-[#020B1C] border border-[#D4AF37]/20 text-white px-4 outline-none focus:border-[#D4AF37] font-bold text-center placeholder-gray-600";
+
 function PublicEstimateContent() {
   const searchParams = useSearchParams();
-  const urlCode = searchParams.get("code");
+  const previewProject = searchParams.get("project"); // للموظفين: "شوف كعميل"
 
-  const [searchCode, setSearchCode] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [accessCode, setAccessCode] = useState("");
   const [estimateData, setEstimateData] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -43,41 +47,60 @@ function PublicEstimateContent() {
     document.title = "عرض مقايسة العميل | Golden Decoration";
   }, []);
 
+  // دخول محفوظ لنفس التبويب بس، عشان تحديث الصفحة مايطلعش العميل
   useEffect(() => {
-    if (urlCode) {
-      fetchPublicEstimate(urlCode);
+    if (previewProject) {
+      load(() => supabase.rpc("client_portal_preview", { p_project_id: previewProject }));
+      return;
     }
-  }, [urlCode]);
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+      if (saved?.mobile && saved?.code) {
+        setMobile(saved.mobile);
+        setAccessCode(saved.code);
+        signIn(saved.mobile, saved.code);
+      }
+    } catch {}
+  }, [previewProject]);
 
-  const fetchPublicEstimate = async (code: string) => {
-    if (!code || code.trim() === "") return;
+  const load = async (call: () => PromiseLike<{ data: any; error: any }>) => {
     setLoading(true);
     setErrorMsg("");
     try {
-      const { data, error } = await supabase.rpc("get_public_estimate_v4", { target_code: code.trim() });
-
+      const { data, error } = await call();
       if (error) throw error;
-
-      if (!data) {
-        setErrorMsg("🛑 كود المقايسة غير صحيح أو تم تعديله؛ يرجى مراجعة ممثل شركة Golden Decoration.");
+      if (!data?.ok) {
+        setErrorMsg("🛑 البيانات غير صحيحة، أو المحاولات كتير. راجع رسالة الواتساب أو جرّب بعد 15 دقيقة.");
         setEstimateData(null);
-        return;
+        return false;
       }
-
+      if (!data.header) {
+        setErrorMsg("مقايستك لسه بتتجهز. هتظهر هنا أول ما تخلص.");
+        setEstimateData(null);
+        return true;
+      }
       setEstimateData(data);
+      return true;
     } catch (err: any) {
-      console.error("Error fetching public estimate:", err);
-      setErrorMsg("حدث خطأ أثناء محاولة جلب المقايسة الفاخرة.");
+      console.error("Error loading client portal:", err);
+      setErrorMsg("حدث خطأ أثناء محاولة جلب المقايسة.");
+      return false;
     } finally {
       setLoading(false);
     }
   };
 
+  const signIn = async (m: string, code: string, projectId: string | null = null) => {
+    const ok = await load(() => supabase.rpc("client_portal_login", { p_mobile: m, p_code: code, p_project_id: projectId }));
+    try {
+      if (ok) sessionStorage.setItem(SESSION_KEY, JSON.stringify({ mobile: m, code }));
+      else sessionStorage.removeItem(SESSION_KEY);
+    } catch {}
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (searchCode.trim()) {
-      fetchPublicEstimate(searchCode);
-    }
+    if (mobile.trim() && accessCode.trim()) signIn(mobile, accessCode);
   };
 
   const header = estimateData?.header || {};
@@ -257,30 +280,44 @@ function PublicEstimateContent() {
       <div className="w-full max-w-3xl bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-4xl p-6 md:p-8 shadow-2xl mb-8 space-y-4 print:hidden relative overflow-hidden">
         <div className="absolute top-0 right-0 w-32 h-32 bg-linear-to-br from-[#D4AF37]/5 to-transparent rounded-full blur-2xl pointer-events-none" />
         <h3 className="text-lg md:text-xl font-black text-[#D4AF37] flex items-center gap-2 z-10 relative">
-          <span>🔍</span>
-          <span>الاستعلام الفوري والتحميل الرقمي لعروض الأسعار</span>
+          <span>🔐</span>
+          <span>{previewProject ? "معاينة الموظف: دي الشاشة اللي العميل بيشوفها" : "دخول العميل"}</span>
         </h3>
-        <p className="text-gray-400 text-xs md:text-sm leading-relaxed z-10 relative font-medium">
-          يرجى كتابة كود المقايسة المرسل إليك عبر الواتساب في الخانة بالأسفل لاستعراض بنود المقايسة بالكامل وتصدير نسخة للطباعة:
-        </p>
+        {!previewProject && (
+          <>
+            <p className="text-gray-400 text-xs md:text-sm leading-relaxed z-10 relative font-medium">
+              اكتب رقم موبايلك وكود الدخول المرسل لك على الواتساب:
+            </p>
+            <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row items-center gap-3 z-10 relative">
+              <input type="tel" inputMode="numeric" autoComplete="tel" placeholder="رقم الموبايل" value={mobile} onChange={(e) => setMobile(e.target.value)} className={LOGIN_FIELD} />
+              <input type="text" inputMode="numeric" placeholder="كود الدخول (6 أرقام)" value={accessCode} onChange={(e) => setAccessCode(e.target.value)} className={LOGIN_FIELD} />
+              <button
+                type="submit"
+                className="w-full sm:w-auto h-12 px-8 rounded-xl bg-linear-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] cursor-pointer text-sm font-black whitespace-nowrap"
+              >
+                دخول
+              </button>
+            </form>
+            <a
+              href={`https://wa.me/201065282534?text=${encodeURIComponent("نسيت كود دخول بوابة العميل، برجاء إعادة إرساله.")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block text-emerald-400 text-xs font-bold underline z-10 relative"
+            >
+              نسيت الكود؟ اطلبه على الواتساب
+            </a>
+          </>
+        )}
 
-        <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row items-center gap-3 z-10 relative">
-          <input
-            type="text"
-            placeholder="EST-XXXX"
-            value={searchCode}
-            onChange={(e) => setSearchCode(e.target.value)}
-            className="w-full h-12 rounded-xl bg-[#020B1C] border border-[#D4AF37]/20 text-white px-4 outline-none focus:border-[#D4AF37] font-mono font-bold text-center placeholder-gray-600"
-          />
-          {/* 🌟 ترقية وتوحيد زرار الاستعلام السحابي للدستور البصري الحركي لـ Golden Decoration */}
-          <button
-            type="submit"
-            className="w-full sm:w-auto h-12 px-8 rounded-xl bg-linear-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-sm font-black flex items-center justify-center gap-1.5 select-none relative overflow-hidden"
+        {!previewProject && (estimateData?.projects?.length || 0) > 1 && (
+          <select
+            value={project.id}
+            onChange={(e) => signIn(mobile, accessCode, e.target.value)}
+            className={LOGIN_FIELD}
           >
-            <span>استعلم الآن 🚀</span>
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-linear-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
-          </button>
-        </form>
+            {estimateData.projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        )}
 
         {errorMsg && (
           <p className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 font-bold text-xs text-center animate-pulse">
@@ -489,7 +526,7 @@ function PublicEstimateContent() {
             {/* 4. Summary & Donut Wheel Section */}
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-8 items-stretch">
               
-              <div className="lg:col-span-3 border border-gray-200 rounded-2xl p-5 bg-linear-to-br from-white to-gray-50 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
+              {pkg === null && <div className="lg:col-span-3 border border-gray-200 rounded-2xl p-5 bg-linear-to-br from-white to-gray-50 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
                 <div className="relative w-40 h-40 flex items-center justify-center shrink-0">
                   <svg className="w-full h-full transform -rotate-90">
                     <circle cx="80" cy="84" r={svgRadius} stroke="#F3F4F6" strokeWidth="12" fill="transparent" />
@@ -530,18 +567,18 @@ function PublicEstimateContent() {
                     })}
                   </div>
                 </div>
-              </div>
+              </div>}
 
-              <div className="lg:col-span-2 border-2 border-[#0B1B38] rounded-2xl overflow-hidden shadow-md flex flex-col justify-between">
+              <div className={`${pkg === null ? "lg:col-span-2" : "lg:col-span-5"} border-2 border-[#0B1B38] rounded-2xl overflow-hidden shadow-md flex flex-col justify-between`}>
                 <div className="divide-y divide-gray-100 flex-1">
-                  <div className="p-3.5 bg-gray-50/80 flex justify-between text-xs font-bold">
+                  {pkg === null && <div className="p-3.5 bg-gray-50/80 flex justify-between text-xs font-bold">
                     <span className="text-gray-500">إجمالي المواد والخامات:</span>
                     <span className="text-[#0B1B38] font-mono font-black">{materialsTotal.toLocaleString('en-US')} ج.م</span>
-                  </div>
-                  <div className="p-3.5 bg-gray-50/80 flex justify-between text-xs font-bold">
+                  </div>}
+                  {pkg === null && <div className="p-3.5 bg-gray-50/80 flex justify-between text-xs font-bold">
                     <span className="text-gray-500">إجمالي عمالة التنفيذ والمصنعية:</span>
                     <span className="text-[#0B1B38] font-mono font-black">{laborTotal.toLocaleString('en-US')} ج.م</span>
-                  </div>
+                  </div>}
                   {pkg === null && <div className="p-3.5 bg-gray-100 flex justify-between text-xs font-black">
                     <span className="text-[#0B1B38]">الإجمالي المباشر قبل الإشراف:</span>
                     <span className="text-[#0B1B38] font-mono">{directCost.toLocaleString('en-US')} ج.م</span>

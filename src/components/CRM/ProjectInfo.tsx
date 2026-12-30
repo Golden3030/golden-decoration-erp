@@ -162,6 +162,23 @@ export default function ProjectInfo({
   // 🌟 فك تفعيل كارت المشاركة وتأمينه أوتوماتيكياً حسب مرحلة المقايسة
   const isShareActive = activeStageIndex >= 2;
 
+  // كود دخول العميل للبوابة: بيتولد أول مرة ويفضل ثابت لحد ما السيلز يغيّره
+  const [clientCode, setClientCode] = useState("");
+  const loadClientCode = async (makeNew = false) => {
+    if (!crmData.project?.id) return;
+    const { data, error } = await supabase.rpc("client_access_code", { p_project_id: String(crmData.project.id), p_new: makeNew });
+    if (error) {
+      setClientCode("");
+      if (makeNew) alert("تعذر إنشاء كود جديد: " + error.message);
+      return;
+    }
+    setClientCode(String(data || ""));
+  };
+  useEffect(() => {
+    setClientCode("");
+    if (isShareActive && canSendToClient) loadClientCode();
+  }, [crmData.project?.id, isShareActive, canSendToClient]);
+
   // دالة الإرسال التلقائي للواتساب وصياغة رسالة المقايسة الرسمية للشركة
   const handleSendWhatsApp = (e: React.MouseEvent) => {
     e.preventDefault(); // 👈 منع السلوك الافتراضي لتعطيل الريفريش
@@ -169,6 +186,11 @@ export default function ProjectInfo({
     const clientMobile = crmData.customer?.mobile;
     if (!clientMobile) {
       alert("⚠️ لا يوجد رقم هاتف جوال مسجل للعميل لإرسال المقايسة.");
+      return;
+    }
+
+    if (!clientCode) {
+      alert("⚠️ كود دخول العميل لسه ماتحملش. احفظ المشروع وتأكد إن العميل مسند ليك، وجرّب تاني.");
       return;
     }
 
@@ -191,8 +213,10 @@ export default function ProjectInfo({
       `▪️ *المساحة الحركية المعتمدة:* ${area} م²\n` +
       `▪️ *مستوى المواد والتنسيق:* ${finishing}\n` +
       `▪️ *إجمالي القيمة التقديرية الكلية:* ${estimateTotal.toLocaleString('en-US')} ج.م\n\n` +
-      `📍 يمكنك الآن تفريغ أمتار حصر الرخام والسيراميك والجبس بورد بالكامل، والاطلاع على بنود المقايسة التفصيلية، بالإضافة إلى *رؤية ومحاكاة مجسم الـ 3D التفاعلي لشقتك من هاتفك* عبر بوابة العميل السحابية الخاصة بك بالرابط التالي:\n` +
-      `${window.location.origin}/client\n\n` +
+      `📍 تابع تفاصيل المقايسة ومراحل التنفيذ من بوابة العميل:\n` +
+      `${window.location.origin}/public-estimate\n\n` +
+      `الدخول برقم موبايلك: ${clientMobile}\n` +
+      `وكود الدخول: *${clientCode}*\n\n` +
       `يسعدنا دوماً باستقبال أي تعديلات معمارية أو فنية، أو اعتماد العقد المالي للبدء الفوري بالتنفيذ الميداني.`;
 
     const encodedMessage = encodeURIComponent(messageText);
@@ -438,6 +462,19 @@ export default function ProjectInfo({
           {isShareActive && !canSendToClient && <span className="text-[8px] text-amber-500 font-bold">الإرسال للعميل من مسؤولية المبيعات</span>}
         </div>
         
+        {canSendToClient && clientCode && (
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[#F0E6D2]">
+            <span>كود دخول العميل: <span className="font-mono text-[#D4AF37] text-sm select-all">{clientCode}</span></span>
+            <button
+              type="button"
+              onClick={() => window.confirm("الكود القديم هيتلغي. تعمل كود جديد؟") && loadClientCode(true)}
+              className="text-amber-400 underline cursor-pointer"
+            >
+              كود جديد
+            </button>
+          </div>
+        )}
+
         <div className="flex gap-3 justify-end w-full">
           {/* أ. زر إرسال المقايسة واتساب ذكي بتنسيق إمبراطوري رائع — مقفول على المبيعات/الإدارة فقط */}
           <button

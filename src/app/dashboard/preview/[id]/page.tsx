@@ -138,7 +138,7 @@ export default function AdminClientPreview() {
   // ⚠️ تنويه: الدومين هنا ثابت يدوياً (golden-decoration.vercel.app). لو الدومين الفعلي
   // للموقع المنشور مختلف (دومين مخصص مثلاً)، الرابط ده هيبقى غلط لأي عميل يتبعت له.
   // يفضل ربطه بمتغير بيئة (NEXT_PUBLIC_SITE_URL) بدل ما يفضل مكتوب يدوياً هنا.
-  const publicClientLink = `https://golden-decoration.vercel.app/public-estimate?code=${estimateNumber}`; 
+  const publicClientLink = `https://golden-decoration.vercel.app/public-estimate`; 
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(publicClientLink);
@@ -148,7 +148,7 @@ export default function AdminClientPreview() {
 
   const handleWhatsAppShare = () => {
     const customerName = customer?.name || "عميلنا الموقر";
-    const textMessage = `مرحباً استاذ ${customerName}، يسعدنا في جولدن ديكوراشن إبلاغكم بإتاحة ونشر ملف المعاينة الفنية المحدث والمخطط ثلاثي الأبعاد لموقعكم الموقر عبر بوابتكم الرقمية الجارية: ${publicClientLink}`;
+    const textMessage = `مرحباً استاذ ${customerName}، يسعدنا في جولدن ديكوراشن إبلاغكم بإتاحة ونشر ملف المعاينة الفنية المحدث والمخطط ثلاثي الأبعاد لموقعكم الموقر عبر بوابتكم الرقمية الجارية: ${publicClientLink} (الدخول برقم موبايلك وكود الدخول المرسل لك)`;
     window.open(`https://api.whatsapp.com/send?phone=${customer?.mobile ? '20' + customer.mobile : ''}&text=${encodeURIComponent(textMessage)}`, "_blank");
   };
 
@@ -266,7 +266,7 @@ export default function AdminClientPreview() {
             <button
               type="button"
               disabled={!estimateNumber}
-              onClick={() => estimateNumber && window.open(`/public-estimate?code=${estimateNumber}`, "_blank")}
+              onClick={() => estimateNumber && window.open(`/public-estimate?project=${projectId}`, "_blank")}
               className="flex items-center gap-2 text-[10px] font-black bg-linear-to-r from-[#D4AF37] to-[#F0E6D2] text-black px-5 py-2.5 rounded-xl shadow-lg shadow-[#D4AF37]/15 hover:scale-105 active:scale-95 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
             >
               <UserCheck size={14} />
@@ -401,7 +401,7 @@ export default function AdminClientPreview() {
             <div className="space-y-3 text-xs spec-item">
               <div className="flex justify-between items-center p-3 bg-[#020B1C]/50 rounded-xl border border-[#1f2d4d]">
                 <span className="font-semibold text-gray-300">شيت المقايسة التفصيلية المعتمد</span>
-                <button type="button" disabled={!estimateNumber} onClick={() => estimateNumber && window.open(`/public-estimate?code=${estimateNumber}`, "_blank")} className="text-[#D4AF37] hover:text-[#F0E6D2] font-black flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                <button type="button" disabled={!estimateNumber} onClick={() => estimateNumber && window.open(`/public-estimate?project=${projectId}`, "_blank")} className="text-[#D4AF37] hover:text-[#F0E6D2] font-black flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
                   معاينة المخطط الرقمي <ExternalLink size={10} />
                 </button>
               </div>

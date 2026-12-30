@@ -44,6 +44,7 @@ import AnnotationPanel from "@/components/shop-drawings/AnnotationPanel";
 import MepPanel, { type MepForm } from "@/components/shop-drawings/MepPanel";
 import { MEP, SHEET_NUMBERS, mepTables, nextTag } from "@/lib/sheetMep";
 import { buildWalls, elevationPages, wallTables, type Wall } from "@/lib/sheetWall";
+import { DECOR_TYPES } from "@/lib/sheetDecorTypes";
 import DecorPanel from "@/components/shop-drawings/DecorPanel";
 import { DEFAULT_MEP_NOTES, cutList, withDims, decorDrawing, decorImages, decorScales, decorTables, dimensionNotes, partCode, readParts } from "@/lib/sheetDecor";
 import PlumbingPanel, { type PlumbForm } from "@/components/shop-drawings/PlumbingPanel";
@@ -750,11 +751,13 @@ export default function ShopDrawingsHubPage() {
   const lines = (value: string) => value.split("\n").filter((l) => l.trim());
   const decorPages = () => {
     if (!isDecor) return [];
-    const counters = { tv: 0, molding: 0 };
+    const counters: Record<string, number> = {};
     return mepItems.flatMap((unit): { svg: string; heading: string; number?: string; planW?: number; scaleText?: string; notes?: string[]; tables?: SheetTable[]; sections?: { title: string; lines: string[] }[]; legend?: { label: string; code?: string; color?: string; dashed?: boolean }[]; unitId?: string; tab?: string }[] => {
       const molding = unit.data?.type === "molding";
-      const n = ++counters[molding ? "molding" : "tv"];
-      const base = (numbers[molding ? "molding" : "GD-ELV-01"] || (molding ? "GD-DEC-10" : "GD-DEC-09")) + (n > 1 ? `-${n}` : "");
+      const kind = unit.data?.type || "tv";
+      const type = DECOR_TYPES[kind];
+      const n = (counters[kind] = (counters[kind] || 0) + 1);
+      const base = (type?.number || (molding ? "GD-DEC-10" : numbers["GD-ELV-01"] || "GD-DEC-09")) + (n > 1 ? `-${n}` : "");
       const images = decorImages(unit);
       const imagePage = images ? [{ svg: images, heading: "REFERENCE & 3D VIEW", number: `${base}/3D`, planW: 290, notes: ["التصور للشكل العام فقط، والتنفيذ بمقاسات رسم التصنيع."] }] : [];
       if (molding) {
@@ -773,16 +776,22 @@ export default function ShopDrawingsHubPage() {
       }
       const parts = readParts(unit);
       const scales = decorScales(unit);
+      // صف واحد لكل كود: المقاس للقطعة وعدد تكرارها
+      const rows = new Map<string, string[]>();
+      parts.forEach((x, i) => {
+        const code = partCode(parts, i, type?.prefix || "WD");
+        const count = parts.filter((o) => o.name === x.name).length;
+        const size = `\u2066${x.w * 10}×${x.h * 10}×${x.d * 10}${count > 1 ? ` (×${count})` : ""}\u2069`;
+        if (!rows.has(code)) rows.set(code, [code, x.name, x.material, x.spec ? `${size} ${x.spec}` : size]);
+      });
+      const schedule = [...Array.from(rows.values()).sort((a, b) => a[0].localeCompare(b[0])), ...(type?.extra || [])];
       return [{
-        unitId: unit.id, tab: "الرسم التنفيذي", svg: withDims(decorDrawing(unit, []), unit), heading: "TV UNIT & WALL DECOR SHOP DRAWING", number: base, scaleText: `1:${scales.front} / 1:${scales.section}`,
-        tables: [{
-          title: "جدول المكونات والخامات", headers: ["الكود", "المكوّن", "الخامة والتشطيب", "المواصفة"], widths: [13, 23, 42, 22],
-          rows: parts.map((x, i) => [partCode(parts, i), x.name, x.material, x.spec || "-"])
-        }],
+        unitId: unit.id, tab: "الرسم التنفيذي", svg: withDims(decorDrawing(unit, []), unit), heading: type?.title || "TV UNIT & WALL DECOR SHOP DRAWING", number: base, scaleText: `1:${scales.front} / 1:${scales.section}`,
+        tables: [{ title: "جدول المكونات والخامات", headers: ["الكود", "المكوّن", "الخامة والتشطيب", "المقاس مم / المواصفة"], widths: [11, 21, 39, 29], rows: schedule }],
         sections: [
-          { title: "ملاحظات الأبعاد والسماكات", lines: dimensionNotes(unit) },
-          { title: "تنسيق الكهرباء / HDMI / LED", lines: lines(unit.data?.mep ?? DEFAULT_MEP_NOTES) },
-          { title: "ملاحظات التنفيذ", lines: ["كل المقاسات تراجع بالموقع قبل التصنيع.", "تثبيت الكونسول على حائط إنشائي بكوابيل تحمل ثقيل.", "معالجة الأخشاب ضد الحريق حسب الاعتماد [REV]."] }
+          { title: "ملاحظات الأبعاد والسماكات", lines: dimensionNotes(unit).slice(0, 7) },
+          { title: "تنسيق الكهرباء والإضاءة", lines: lines(unit.data?.mep ?? (type ? type.mep.join("\n") : DEFAULT_MEP_NOTES)) },
+          { title: "ملاحظات التنفيذ", lines: type?.notes || ["كل المقاسات تراجع بالموقع قبل التصنيع.", "تثبيت الكونسول على حائط إنشائي بكوابيل تحمل ثقيل.", "معالجة الأخشاب ضد الحريق حسب الاعتماد [REV]."] }
         ]
       }, {
         unitId: unit.id, tab: "تفريد القطع", svg: `<svg viewBox="0 0 274 236"></svg>`, heading: "CUTTING LIST", number: `${base}/C`,
@@ -1305,8 +1314,8 @@ export default function ShopDrawingsHubPage() {
             </span>
             <span className="text-xs text-gray-400">إدارة اللوحات التنفيذية الهندسية والديكورية المعتمدة</span>
           </div>
-          <h1 className="text-xl md:text-2xl font-black text-white flex items-center gap-2">
-            <Building2 className="text-[#D4AF37]" size={26} /> منصة إنتاج المخططات التنفيذية (10 مراحل هندسية)
+          <h1 className="text-xl md:text-2xl font-black text-[#D4AF37] flex items-center gap-2">
+            <Building2 className="text-[#D4AF37]" size={26} /> المخططات التنفيذية (10 مراحل هندسية)
           </h1>
         </div>
 
@@ -1622,8 +1631,11 @@ export default function ShopDrawingsHubPage() {
               onAdd={(type) => {
                 const id = `dc-${Date.now()}`;
                 setSheet("GD-ELV-01", (list) => [...list, {
-                  id, type: "label", kind: "dc_unit", points: [{ x: 0, y: 0 }, { x: 0, y: 0 }], size: "4.00", room: "",
-                  tag: nextTag(list, "D"), data: { type, height: type === "tv" ? "280" : "285", thickness: "1.8" }
+                  id, type: "label", kind: "dc_unit", points: [{ x: 0, y: 0 }, { x: 0, y: 0 }], size: DECOR_TYPES[type]?.width || "4.00", room: "",
+                  tag: nextTag(list, "D"), data: {
+                    type, height: type === "tv" ? "280" : "285", thickness: "1.8",
+                    ...(DECOR_TYPES[type] ? { parts: JSON.stringify(DECOR_TYPES[type].preset(Math.round(Number(DECOR_TYPES[type].width) * 100), Number(DECOR_TYPES[type].height))) } : {})
+                  }
                 }]);
                 setUnitId(id);
               }}
