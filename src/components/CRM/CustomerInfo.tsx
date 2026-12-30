@@ -1,17 +1,15 @@
 "use client";
 
 import { useCRM } from "@/components/CRM/context/CRMContext";
-import { Loader2, UserCheck } from "lucide-react";
+import { UserCheck } from "lucide-react";
 
 // تعريف الخصائص الصارمة المطلوبة للتوافق التام مع شاشة الـ CRM الكبرى
 interface CustomerInfoProps {
   userRole: string;
-  handleSaveCustomer: () => Promise<void>;
-  saving: boolean;
   calculatorEstimate: {min: number; max: number} | null; // تمرير تقديرات الحاسبة للعميل النشط
 }
 
-export default function CustomerInfo({ userRole, handleSaveCustomer, saving, calculatorEstimate }: CustomerInfoProps) {
+export default function CustomerInfo({ userRole, calculatorEstimate }: CustomerInfoProps) {
   const { crmData, setCRMData, isLocked } = useCRM();
 
   const customer = crmData.customer || {};
@@ -124,6 +122,7 @@ export default function CustomerInfo({ userRole, handleSaveCustomer, saving, cal
               <option>متابعة مستمرة</option>
               <option>قيد انتظار التسعير</option>  
               <option>تم إصدار المقايسة</option>
+              <option>تم إرسال الباقة</option>
               <option>تم التعاقد</option>
               <option>مؤجل</option>
               <option>ملغي</option>
@@ -131,19 +130,6 @@ export default function CustomerInfo({ userRole, handleSaveCustomer, saving, cal
           </div>
 
         </div>
-      </div>
-
-      {/* زر الحفظ الإمبراطوري المتطابق مع الفخامة الأرستقراطية لـ FinishingTabs وعواكس الإضاءة النيونية السفلى */}
-      <div className="pt-3 border-t border-[#D4AF37]/20 flex justify-end select-none">
-        <button
-          type="button" 
-          onClick={(e) => { e.preventDefault(); handleSaveCustomer(); }}
-          disabled={saving}
-          className="h-10 px-5 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.01] active:scale-95 transition-all duration-300 font-black cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
-        >
-          {saving ? <Loader2 className="animate-spin w-3.5 h-3.5" /> : "💾 حفظ العميل"}
-          <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
-        </button>
       </div>
 
     </div>

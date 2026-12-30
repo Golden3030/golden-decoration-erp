@@ -18,6 +18,10 @@ export function normalizeEgyptianPhone(mobile: string): string {
 export function openWhatsAppChat(mobile: string, message: string) {
   const phone = normalizeEgyptianPhone(mobile);
   const encodedMessage = encodeURIComponent(message);
-  const whatsappUrl = `https://api.whatsapp.com/send?phone=${phone}&text=${encodedMessage}`;
-  window.open(whatsappUrl, "_blank");
+  // على الكمبيوتر بنفتح واتساب ويب مباشرة (من غير صفحة المشاركة) في نفس التبويب المسمّى كل مرة
+  const isPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const whatsappUrl = isPhone
+    ? `https://wa.me/${phone}?text=${encodedMessage}`
+    : `https://web.whatsapp.com/send?phone=${phone}&text=${encodedMessage}`;
+  window.open(whatsappUrl, "gd_whatsapp");
 }

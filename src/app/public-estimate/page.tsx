@@ -351,7 +351,7 @@ function PublicEstimateContent() {
           <span>جاري سحب بنود المقايسة الفنية ومطابقتها برمجياً بسيرفرات التشفير...</span>
         </div>
       ) : estimateData?.package ? (
-        <PackagePortal data={estimateData} stages={initialStages} />
+        <PackagePortal data={estimateData} />
       ) : estimateData ? (
         <div className="w-full max-w-5xl space-y-6">
 
@@ -650,7 +650,6 @@ function PublicEstimateContent() {
         <div className="w-full max-w-5xl space-y-8 animate-fade-in mt-4">
           
           {/* 1. مديول شريط المقارنة التفاعلي (Before & After Slider) */}
-          {hasWorkPhotos && (
           <div className="bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-4xl p-6 shadow-[0_0_40px_rgba(212,175,55,0.12)] space-y-4 text-right">
             <div className="select-none space-y-1.5 pb-2">
               <h4 className="text-[#D4AF37] font-black text-xl flex items-center gap-2">
@@ -660,6 +659,7 @@ function PublicEstimateContent() {
               <p className="text-gray-400 text-xs font-bold leading-normal">
                 اسحب المؤشر المذهب يميناً ويساراً لترى جودة استلام البنود من المحارة والخرسانات حتى اللمسة المذهبة النهائية:
               </p>
+              {!hasWorkPhotos && <p className="text-amber-400 text-xs font-black">📷 صور سابقة الأعمال هتتضاف قريباً.</p>}
             </div>
 
             {/* المنزلق التفاعلي الذكي للمقارنة البصرية يعتمد على خاماتك المحلية بجهازك (/before.jpg و /after.jpg) */}
@@ -688,7 +688,6 @@ function PublicEstimateContent() {
               />
             </div>
           </div>
-          )}
 
           {/* 2. مديول المزايا الـ 6 الفاخرة لـ GOLDEN DECORATION */}
           <div className="bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-4xl p-6 shadow-2xl space-y-6">

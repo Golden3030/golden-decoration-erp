@@ -21,6 +21,7 @@ import {
 import { groupDigits } from "@/lib/marketing";
 import { DateField } from "@/components/marketing/Fields";
 import { PACKAGES } from "@/lib/contractPath";
+import { openWhatsAppChat } from "@/lib/whatsapp";
 
 // تعريف الخصائص الصارمة المطلوبة لضمان توافق تجميع التايب سكريبت والربط المتزامن
 interface ProjectInfoProps {
@@ -142,9 +143,9 @@ export default function ProjectInfo({
   // دالة تعريب مراحل سير العمل سحابياً
   const getWorkflowStageLabel = (stage: string) => {
     const s = String(stage || "").trim().toLowerCase();
-    if (pkg && s === "initial_ready") return "تم إرسال الباقة للعميل 📦";
+    if (pkg && s === "initial_ready" && crmData.customer?.status === "تم إرسال الباقة") return "تم إرسال الباقة للعميل 📦";
     if (pkg && s === "amendments_requested") return "تعديلات على الباقة 🛠️";
-    if (pkg && s !== "final") return "تجهيز وإرسال الباقة 📦";
+    if (pkg && s !== "final") return "الباقة جاهزة للإرسال 📦";
     if (s === "needs_estimate") return "بانتظار تسعير المهندس ⏳";
     if (s === "initial_ready") return "المقايسة المبدئية جاهزة 📄";
     if (s === "amendments_requested") return "تعديلات مطلوبة فنية 🛠️";
@@ -240,13 +241,10 @@ export default function ProjectInfo({
       `وكود الدخول: *${clientCode}*\n\n` +
       `يسعدنا دوماً باستقبال أي تعديلات معمارية أو فنية، أو اعتماد العقد المالي للبدء الفوري بالتنفيذ الميداني.`;
 
-    const encodedMessage = encodeURIComponent(messageText);
-    const whatsappUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedMessage}`;
-    
-    window.open(whatsappUrl, "_blank");
+    openWhatsAppChat(cleanPhone, messageText);
 
     // إرسال الباقة بيقوم مقام "إصدار المقايسة" عشان المشروع يكمل للتعاقد
-    if (pkg && activeStageIndex !== 2 && activeStageIndex !== 4) {
+    if (pkg && activeStageIndex !== 4) {
       advanceWorkflowStage(project.id, "initial_ready", "sales", `📦 تم إرسال باقة ${pkg.name} للعميل لموقع: ${project.projectName}`);
     }
   };
@@ -619,7 +617,7 @@ export default function ProjectInfo({
             disabled={saving}
             className="px-5 py-2.5 rounded-xl bg-linear-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border-2 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 font-black cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
           >
-            {saving ? <Loader2 className="animate-spin w-3.5 h-3.5" /> : "💾 حفظ المشروع"}
+            {saving ? <Loader2 className="animate-spin w-3.5 h-3.5" /> : "💾 حفظ بيانات المشروع"}
             <span className="absolute bottom-0 left-0 right-0 h-0.5  bg-linear-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
           </button>
 

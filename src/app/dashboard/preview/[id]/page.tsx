@@ -1,5 +1,6 @@
 "use client";
 
+import { openWhatsAppChat } from "@/lib/whatsapp";
 import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient"; 
@@ -149,7 +150,7 @@ export default function AdminClientPreview() {
   const handleWhatsAppShare = () => {
     const customerName = customer?.name || "عميلنا الموقر";
     const textMessage = `مرحباً استاذ ${customerName}، يسعدنا في جولدن ديكوراشن إبلاغكم بإتاحة ونشر ملف المعاينة الفنية المحدث والمخطط ثلاثي الأبعاد لموقعكم الموقر عبر بوابتكم الرقمية الجارية: ${publicClientLink} (الدخول برقم موبايلك وكود الدخول المرسل لك)`;
-    window.open(`https://api.whatsapp.com/send?phone=${customer?.mobile ? '20' + customer.mobile : ''}&text=${encodeURIComponent(textMessage)}`, "_blank");
+    openWhatsAppChat(customer?.mobile || "", textMessage);
   };
 
   if (isLoading) {

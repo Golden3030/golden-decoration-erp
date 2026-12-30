@@ -11,12 +11,26 @@ function Row({ label, value }: { label: string; value?: string | number | null }
   return (
     <div className="flex justify-between gap-3 text-sm">
       <span className="text-gray-400 font-bold">{label}</span>
-      <span className="text-white font-black">{value}</span>
+      <span className="text-[#D4AF37] font-black">{value}</span>
     </div>
   );
 }
 
-export default function PackagePortal({ data, stages }: { data: any; stages: { id: number; label: string }[] }) {
+// خطة عمل الباقات (من ملف "خطة العمل" المعتمد) — مختلفة عن مراحل المقايسات
+function packagePlan(pack?: string): [string, string][] {
+  return [
+    ["تأسيس السباكة", "تأسيس شبكات التغذية والصرف واختبار الضغط والعزل"],
+    ["تأسيس الكهرباء", "تمديد الخراطيم وتوزيع العلب واللوحة الرئيسية"],
+    ["أعمال الأسقف", pack === "Economic" ? "مصيص للأسقف وكرانيش" : "تركيب الجبس بورد وأماكن الإضاءة المخفية"],
+    ["أعمال السيراميك", "تركيب أرضيات وحوائط السيراميك والبورسلين بدقة"],
+    ["أعمال الأبواب والنوافذ", "تركيب الحلوق والأبواب وقطاعات الألوميتال والـ UPVC"],
+    ["أعمال الدهانات", "تجهيز المعجون والبطانة والدهانات النهائية"],
+    ["تشطيب الكهرباء والسباكة", "تركيب الأطقم الصحية والخلاطات ووحدات الإضاءة والمفاتيح"],
+    ["أعمال النظافة والتسليم النهائي", "تنظيف شامل للموقع وإزالة آثار التشطيب وتسليم الوحدة جاهزة"],
+  ];
+}
+
+export default function PackagePortal({ data }: { data: any }) {
   const customer = data.customer || {};
   const project = data.project || {};
   const pack = PACKAGES.find((p) => p.name === data.package);
@@ -29,7 +43,7 @@ export default function PackagePortal({ data, stages }: { data: any; stages: { i
   return (
     <div className="w-full max-w-3xl space-y-5">
       <div className={CARD}>
-        <h3 className={TITLE}>👤 بياناتك</h3>
+        <h3 className={TITLE}>👤 بيانات العميل</h3>
         <Row label="الاسم" value={customer.name} />
         <Row label="المشروع" value={project.project_name} />
         <Row label="العنوان" value={project.location} />
@@ -62,8 +76,13 @@ export default function PackagePortal({ data, stages }: { data: any; stages: { i
       ) : (
         <div className={CARD}>
           <h3 className={TITLE}>🗓️ خطة العمل عند التعاقد</h3>
-          <ol className="space-y-1.5 text-sm text-white font-bold list-decimal list-inside">
-            {stages.map((s) => <li key={s.id}>{s.label}</li>)}
+          <ol className="space-y-3 list-decimal list-inside text-sm font-black text-[#D4AF37]">
+            {packagePlan(data.package).map(([title, details]) => (
+              <li key={title}>
+                {title}
+                <p className="text-gray-400 text-xs font-bold mt-0.5">{details}</p>
+              </li>
+            ))}
           </ol>
           <Row label="مدة التسليم" value="خلال 4 شهور من التعاقد" />
           <Row label="الدفعات" value="40% مقدم، ثم 35%، ثم 15%، و10% عند التسليم" />

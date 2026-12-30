@@ -516,6 +516,7 @@ export default function CustomersPage() {
                     <option>متابعة مستمرة</option>
                     <option>قيد انتظار المقايسة</option>
                     <option>تم إصدار المقايسة</option>
+                    <option>تم إرسال الباقة</option>
                     <option>تم التعاقد</option>
                     <option>مؤجل</option>
                     <option>ملغي</option>

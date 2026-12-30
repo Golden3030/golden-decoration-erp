@@ -428,7 +428,7 @@ export default function CRMPage() {
       if (newStage === "needs_estimate") {
         customerStatus = "قيد انتظار التسعير";
       } else if (newStage === "initial_ready") {
-        customerStatus = "تم إصدار المقايسة";
+        customerStatus = crmData.estimate?.packageName ? "تم إرسال الباقة" : "تم إصدار المقايسة";
       } else if (newStage === "amendments_requested") {
         customerStatus = "متابعة مستمرة";
       } else if (newStage === "final") {
@@ -489,10 +489,10 @@ export default function CRMPage() {
   }
 
   // حفظ بيانات المشروع ومزامنة المتصفح سحابياً باللحظة دون سقوط البيانات
-  async function handleSaveProject() {
+  async function handleSaveProject(): Promise<boolean> {
     if (!crmData.customer?.customerCode) {
       alert("يرجى تحديد واختيار عميل من الجدول بالأعلى أولاً لتأسيس المشروع له.");
-      return;
+      return false;
     }
 
     // ✅ إصلاح: كانت كل الحقول دي (رغم علامة * الإلزامية فى الواجهة) بتتسجل فاضية أو بصفر
@@ -507,7 +507,7 @@ export default function CRMPage() {
 
     if (missingFields.length > 0) {
       alert(`⚠️ يرجى تعبئة الحقول الإلزامية الآتية قبل الحفظ:\n\n${missingFields.map((f) => `• ${f}`).join("\n")}`);
-      return;
+      return false;
     }
 
     setSaving(true);
@@ -609,7 +609,6 @@ export default function CRMPage() {
         }
 
         if (error) throw error;
-        alert("✅ تم حفظ وتأمين مواصفات وميزانية المشروع بنجاح!");
       } else {
         const offlinePayload = {
           ...payload,
@@ -619,12 +618,98 @@ export default function CRMPage() {
         alert("⚠️ تم حفظ ميزانية المشروع محلياً مؤقتاً؛ سيتم مزامنتها تلقائياً فور توفر الإنترنت.");
       }
 
+      return true;
     } catch (err: any) {
       console.error("Save Project Error:", err);
       alert("حدث خطأ أثناء حفظ المشروع: " + err.message);
+      return false;
     } finally {
       setSaving(false);
     }
+  }
+
+  async function saveCustomerData(): Promise<boolean> {
+  setSaving(true);
+  try {
+    const { data: custData } = await supabase
+      .from("customers")
+      .select("id, status")
+      .eq("customer_code", crmData.customer.customerCode)
+      .single();
+
+    if (!custData) throw new Error("فشل العثور على بيانات العميل.");
+
+    if (crmData.customer.status === "تم التعاقد" && custData.status !== "تم التعاقد") {
+      const confirmFreeze = window.confirm(
+        "⚠️ تجميد المقايسة والـ 14 تابة بالكامل وتحويلها إلى وضع القراءة فقط (🔒 Locked) رسمياً.\n\nهل تريد تأكيد التجميد والتعاقد رسميًا؟"
+      );
+      if (!confirmFreeze) {
+        setSaving(false);
+        return false;
+      }
+
+      if (crmData.estimate?.items && crmData.project?.id) {
+        await saveEstimateSnapshot(crmData.estimate.items, crmData.estimate.total);
+      }
+
+      if (crmData.project?.id) {
+        await supabase
+          .from("projects")
+          .update({ 
+            workflow_stage: "final",
+            unit_status: "جاري التنفيذ الميداني" 
+          })
+          .eq("id", crmData.project.id);
+      }
+    }
+
+    const { error } = await supabase
+      .from("customers")
+      .update({
+        name: crmData.customer.name,
+        mobile: crmData.customer.mobile,
+        phone: crmData.customer.phone || null,
+        email: crmData.customer.email || null,
+        address: crmData.customer.address || null,
+        status: crmData.customer.status
+      })
+      .eq("id", custData.id);
+
+    if (error) throw error;
+
+    // تحديث فوري للقائمة المحلية لمنع الارتداد البصري بعد الـ Render
+    setCustomersList(prev => prev.map(c => c.id === custData.id ? { 
+      ...c, 
+      name: crmData.customer.name,
+      mobile: crmData.customer.mobile,
+      phone: crmData.customer.phone,
+      email: crmData.customer.email,
+      address: crmData.customer.address,
+      status: crmData.customer.status
+    } : c));
+    
+    if (crmData.project?.id) {
+      await loadProjectData(crmData.project.id);
+    }
+    return true;
+  } catch (e: any) {
+    alert("فشل حفظ بيانات العميل: " + e.message);
+    return false;
+  } finally {
+    setSaving(false);
+  }
+  }
+
+  // زرار واحد "حفظ بيانات المشروع": المشروع الأول، وبعده العميل (عشان تجميد التعاقد مايتمسحش بحفظ المشروع)
+  async function handleSaveAll() {
+    if (!crmData.customer?.customerCode) {
+      alert("يرجى تحديد واختيار عميل من الجدول بالأعلى أولاً.");
+      return;
+    }
+    const projectSaved = await handleSaveProject();
+    const customerSaved = await saveCustomerData();
+    if (projectSaved && customerSaved) alert("✅ تم حفظ بيانات العميل والمشروع.");
+    else if (customerSaved) alert("ℹ️ بيانات العميل اتحفظت، لكن المشروع لسه ماتحفظش.");
   }
 
   useEffect(() => {
@@ -938,7 +1023,7 @@ export default function CRMPage() {
   const getNormalizedStatus = (status: string) => {
     const s = String(status || "").trim();
     if (s === "جديد" || s === "new") return "جديد";
-    if (s === "متابعة" || s === "متابعة مستمرة" || s === "تم إصدار المقايسة" || s === "follow_up") return "متابعة";
+    if (s === "متابعة" || s === "متابعة مستمرة" || s === "تم إصدار المقايسة" || s === "تم إرسال الباقة" || s === "follow_up") return "متابعة";
     if (s === "تم التعاقد" || s === "contracted") return "تم التعاقد";
     if (s === "مؤجل" || s === "postponed") return "مؤجل";
     if (s === "ملغي" || s === "cancelled" || s === "closed") return "ملغي";
@@ -1003,7 +1088,9 @@ export default function CRMPage() {
     ? workflowStages.filter((st) => st.key !== "needs_estimate").map((st) => (st.key === "initial_ready" ? { ...st, label: "إرسال الباقة", icon: "📦" } : st))
     : workflowStages;
   const rawStageIndex = getCurrentStageIndex(crmData.project?.workflow_stage);
-  const currentActiveStageIndex = Math.max(0, shownStages.findIndex((st) => st.key === workflowStages[rawStageIndex]?.key));
+  // الباقة ماتتحسبش "اترسلت" غير لما السيلز يضغط واتساب (بيتسجل في حالة العميل)
+  const unsentPackage = isPackage && workflowStages[rawStageIndex]?.key === "initial_ready" && crmData.customer?.status !== "تم إرسال الباقة";
+  const currentActiveStageIndex = unsentPackage ? 0 : Math.max(0, shownStages.findIndex((st) => st.key === workflowStages[rawStageIndex]?.key));
 
   return (
     <main className="min-h-screen bg-[#020B1C] relative overflow-hidden font-alexandria" dir="rtl">
@@ -1377,77 +1464,6 @@ export default function CRMPage() {
                   <CustomerInfo 
                     userRole={userRole} 
                     calculatorEstimate={calculatorEstimate}
-                    handleSaveCustomer={async () => {
-                      setSaving(true);
-                      try {
-                        const { data: custData } = await supabase
-                          .from("customers")
-                          .select("id")
-                          .eq("customer_code", crmData.customer.customerCode)
-                          .single();
-
-                        if (!custData) throw new Error("فشل العثور على بيانات العميل.");
-
-                        if (crmData.customer.status === "تم التعاقد") {
-                          const confirmFreeze = window.confirm(
-                            "⚠️ تجميد المقايسة والـ 14 تابة بالكامل وتحويلها إلى وضع القراءة فقط (🔒 Locked) رسمياً.\n\nهل تريد تأكيد التجميد والتعاقد رسميًا؟"
-                          );
-                          if (!confirmFreeze) {
-                            setSaving(false);
-                            return;
-                          }
-
-                          if (crmData.estimate?.items && crmData.project?.id) {
-                            await saveEstimateSnapshot(crmData.estimate.items, crmData.estimate.total);
-                          }
-
-                          if (crmData.project?.id) {
-                            await supabase
-                              .from("projects")
-                              .update({ 
-                                workflow_stage: "final",
-                                unit_status: "جاري التنفيذ الميداني" 
-                              })
-                              .eq("id", crmData.project.id);
-                          }
-                        }
-
-                        const { error } = await supabase
-                          .from("customers")
-                          .update({
-                            name: crmData.customer.name,
-                            mobile: crmData.customer.mobile,
-                            phone: crmData.customer.phone || null,
-                            email: crmData.customer.email || null,
-                            address: crmData.customer.address || null,
-                            status: crmData.customer.status
-                          })
-                          .eq("id", custData.id);
-
-                        if (error) throw error;
-
-                        // تحديث فوري للقائمة المحلية لمنع الارتداد البصري بعد الـ Render
-                        setCustomersList(prev => prev.map(c => c.id === custData.id ? { 
-                          ...c, 
-                          name: crmData.customer.name,
-                          mobile: crmData.customer.mobile,
-                          phone: crmData.customer.phone,
-                          email: crmData.customer.email,
-                          address: crmData.customer.address,
-                          status: crmData.customer.status
-                        } : c));
-                        
-                        alert("✅ تم تحديث بيانات العميل وتفعيل بروتوكول التجميد التعاقدي بنجاح!");
-                        if (crmData.project?.id) {
-                          await loadProjectData(crmData.project.id);
-                        }
-                      } catch (e: any) {
-                        alert("فشل حفظ بيانات العميل: " + e.message);
-                      } finally {
-                        setSaving(false);
-                      }
-                    }}
-                    saving={saving}
                   />
                 </div>
 
@@ -1479,7 +1495,7 @@ export default function CRMPage() {
                     totalFromPath={totalFromPath}
                     customerProjects={selectedCustomerProjects}
                     handleSwitchActiveProject={handleSwitchActiveProject}
-                    handleSaveProject={handleSaveProject}
+                    handleSaveProject={handleSaveAll}
                     saving={saving}
                     advanceWorkflowStage={advanceWorkflowStage}
                     userRole={userRole}
