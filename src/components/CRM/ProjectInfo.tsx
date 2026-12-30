@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { groupDigits } from "@/lib/marketing";
 import { DateField } from "@/components/marketing/Fields";
+import { PACKAGES } from "@/lib/contractPath";
 
 // تعريف الخصائص الصارمة المطلوبة لضمان توافق تجميع التايب سكريبت والربط المتزامن
 interface ProjectInfoProps {
@@ -162,6 +163,11 @@ export default function ProjectInfo({
   // 🌟 فك تفعيل كارت المشاركة وتأمينه أوتوماتيكياً حسب مرحلة المقايسة
   const isShareActive = activeStageIndex >= 2;
 
+  // مسار الباقة: العميل بياخد ملف الباقة الجاهز، من غير ما يستنى مقايسة المهندس
+  const pkg = crmData.estimate?.packageTotal != null ? PACKAGES.find((p) => p.name === crmData.estimate?.packageName) : undefined;
+  const pkgFile = pkg ? `/packages/${pkg.name.toLowerCase()}.pdf` : "";
+  const shareOn = isShareActive || !!pkg;
+
   // كود دخول العميل للبوابة: بيتولد أول مرة ويفضل ثابت لحد ما السيلز يغيّره
   const [clientCode, setClientCode] = useState("");
   const loadClientCode = async (makeNew = false) => {
@@ -176,8 +182,8 @@ export default function ProjectInfo({
   };
   useEffect(() => {
     setClientCode("");
-    if (isShareActive && canSendToClient) loadClientCode();
-  }, [crmData.project?.id, isShareActive, canSendToClient]);
+    if (shareOn && canSendToClient) loadClientCode();
+  }, [crmData.project?.id, shareOn, canSendToClient]);
 
   // دالة الإرسال التلقائي للواتساب وصياغة رسالة المقايسة الرسمية للشركة
   const handleSendWhatsApp = (e: React.MouseEvent) => {
@@ -206,7 +212,19 @@ export default function ProjectInfo({
     const finishing = project.finishingLevel || "اقتصادى (لوكس)";
     const estimateTotal = crmData.estimate?.total || 0;
 
-    const messageText = `السلام عليكم ورحمة الله وبركاته يا فندم، مع حضرتك قسم إدارة العلاقات والـ CRM بشركة *Golden Decoration* للتشطيبات الفاخرة واللوحات المعمارية.\n\n` +
+    const portalText =
+      `📍 تابع التفاصيل ومراحل التنفيذ من بوابة العميل:\n${window.location.origin}/public-estimate\n\n` +
+      `الدخول برقم موبايلك: ${clientMobile}\nوكود الدخول: *${clientCode}*`;
+
+    const packageText = pkg && `السلام عليكم يا فندم، مع حضرتك شركة *Golden Decoration*.\n\n` +
+      `▪️ *الباقة المختارة:* ${pkg.name}\n` +
+      `▪️ *المساحة:* ${area} م²\n` +
+      `▪️ *إجمالي الباقة:* ${Number(crmData.estimate?.packageTotal).toLocaleString('en-US')} ج.م\n\n` +
+      `📄 تفاصيل ومواصفات الباقة:\n${window.location.origin}${pkgFile}\n\n` +
+      `الباقة لا تشمل المحارة، وتشمل مطبخ وحمام واحد، والديكورات بمقايسة منفصلة.\n\n` +
+      portalText;
+
+    const messageText = packageText || `السلام عليكم ورحمة الله وبركاته يا فندم، مع حضرتك قسم إدارة العلاقات والـ CRM بشركة *Golden Decoration* للتشطيبات الفاخرة واللوحات المعمارية.\n\n` +
       `يسعدنا إرسال تفاصيل ومواصفات المقايسة المبدئية المعتمدة لوحدتكم الموقرة *(${clientName})*:\n\n` +
       `▪️ *كود العقد الإنشائي:* ${projCode}\n` +
       `▪️ *وصف الموقع:* ${projName}\n` +
@@ -223,6 +241,11 @@ export default function ProjectInfo({
     const whatsappUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedMessage}`;
     
     window.open(whatsappUrl, "_blank");
+
+    // إرسال الباقة بيقوم مقام "إصدار المقايسة" عشان المشروع يكمل للتعاقد
+    if (pkg && activeStageIndex !== 2 && activeStageIndex !== 4) {
+      advanceWorkflowStage(project.id, "initial_ready", "sales", `📦 تم إرسال باقة ${pkg.name} للعميل لموقع: ${project.projectName}`);
+    }
   };
 
   // دالة أمر الطباعة لنسخة الـ PDF المتناسقة مع A4
@@ -448,18 +471,20 @@ export default function ProjectInfo({
 
       {/* 🌟 كارت مركز المشاركة الثابت الارتفاع بالكامل والمقفل تلقائياً بالتجميد الشفاف إذا كانت المقايسة قيد التحضير */}
       <div className={`p-4 rounded-xl bg-[#020B1C]/80 border transition-all duration-300 space-y-3 select-none ${
-        isShareActive 
+        shareOn 
           ? "border-[#D4AF37]/40 opacity-100 pointer-events-auto shadow-[0_0_20px_rgba(212,175,55,0.05)]" 
           : "border-[#1f2d4d] opacity-20 pointer-events-none filter grayscale select-none"
       }`}>
         <div className="flex items-center justify-between gap-2 border-b border-[#1f2d4d] pb-1.5 w-full">
           <span className="text-[10px] text-[#D4AF37] font-black">
-            {isShareActive 
+            {pkg
+              ? `📦 ملف باقة ${pkg.name} جاهز للإرسال للعميل:`
+              : isShareActive 
               ? "✨ مركز مشاركة وإرسال المقايسة الفوري المعتمد للعميل:" 
               : "🔒 مركز مشاركة المقايسة (مغلق ريثما تصدر المقايسة المبدئية)"}
           </span>
-          {!isShareActive && <span className="text-[8px] text-gray-500 font-bold">بانتظار إنهاء التسعير...</span>}
-          {isShareActive && !canSendToClient && <span className="text-[8px] text-amber-500 font-bold">الإرسال للعميل من مسؤولية المبيعات</span>}
+          {!shareOn && <span className="text-[8px] text-gray-500 font-bold">بانتظار إنهاء التسعير...</span>}
+          {shareOn && !canSendToClient && <span className="text-[8px] text-amber-500 font-bold">الإرسال للعميل من مسؤولية المبيعات</span>}
         </div>
         
         {canSendToClient && clientCode && (
@@ -479,24 +504,24 @@ export default function ProjectInfo({
           {/* أ. زر إرسال المقايسة واتساب ذكي بتنسيق إمبراطوري رائع — مقفول على المبيعات/الإدارة فقط */}
           <button
             type="button" 
-            disabled={!isShareActive || !canSendToClient}
+            disabled={!shareOn || !canSendToClient}
             onClick={(e) => handleSendWhatsApp(e)}
             title={!canSendToClient ? "إرسال المقايسة للعميل من مسؤولية المبيعات وليس المهندس" : undefined}
             className="flex-1 h-10 rounded-xl bg-emerald-950/40 border border-emerald-500/50 hover:bg-emerald-500 hover:text-black text-emerald-400 text-xs font-black cursor-pointer transition flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Share2 className="w-4 h-4 animate-bounce" />
-            <span>إرسال واتساب للعميل</span>
+            <span>{pkg ? "إرسال الباقة واتساب" : "إرسال واتساب للعميل"}</span>
           </button>
 
           {/* ب. زر طباعة / تصدير PDF بتنسيق إمبراطوري رائع */}
           <button
             type="button" 
-            disabled={!isShareActive}
-            onClick={(e) => handlePrintPDF(e)}
+            disabled={!shareOn}
+            onClick={(e) => pkg ? window.open(pkgFile, "_blank") : handlePrintPDF(e)}
             className="flex-1 h-10 rounded-xl bg-[#07132a] border border-[#D4AF37]/35 text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#020B1C] text-xs font-black cursor-pointer transition flex items-center justify-center gap-1.5 disabled:opacity-40"
           >
             <Printer className="w-4 h-4" />
-            <span>تصدير وطباعة PDF</span>
+            <span>{pkg ? `PDF باقة ${pkg.name}` : "تصدير وطباعة PDF"}</span>
           </button>
         </div>
       </div>
@@ -532,7 +557,7 @@ export default function ProjectInfo({
               )}
 
               {/* أيقونة إصدار المقايسة المبدئية (FileText) — مقفولة على المهندس/الإدارة بس */}
-              {activeStageIndex === 1 && canActAsEngineer && (
+              {!pkg && activeStageIndex === 1 && canActAsEngineer && (
                 <button
                   type="button" 
                   onClick={(e) => {
@@ -552,7 +577,7 @@ export default function ProjectInfo({
                 </button>
               )}
               {/* لغير المهندس/الإدارة: مؤشر انتظار بس، من غير أي إمكانية تخطي خطوة المهندس */}
-              {activeStageIndex === 1 && !canActAsEngineer && (
+              {!pkg && activeStageIndex === 1 && !canActAsEngineer && (
                 <div
                   className="w-10 h-10 rounded-xl bg-black/40 border border-amber-500/40 text-amber-400 flex items-center justify-center opacity-70 cursor-not-allowed"
                   title="بانتظار قيام المهندس بالمعاينة والتسعير الفعلي — مش متاح لدورك الحالي"
@@ -562,7 +587,7 @@ export default function ProjectInfo({
               )}
 
               {/* أيقونة إعادة إصدار وتعديل المقايسة (Sparkles) — مقفولة على المهندس/الإدارة بس */}
-              {activeStageIndex === 3 && canActAsEngineer && (
+              {!pkg && activeStageIndex === 3 && canActAsEngineer && (
                 <button
                   type="button" 
                   onClick={(e) => { e.preventDefault(); advanceWorkflowStage(project.id, "initial_ready", "sales", `✅ تم تحديث وتعديل المقايسة بناء على الطلب لموقع: ${project.projectName}`); }}
@@ -573,7 +598,7 @@ export default function ProjectInfo({
                   <Sparkles className="w-4.5 h-4.5" />
                 </button>
               )}
-              {activeStageIndex === 3 && !canActAsEngineer && (
+              {!pkg && activeStageIndex === 3 && !canActAsEngineer && (
                 <div
                   className="w-10 h-10 rounded-xl bg-black/40 border border-amber-500/40 text-amber-400 flex items-center justify-center opacity-70 cursor-not-allowed"
                   title="بانتظار قيام المهندس بتنفيذ التعديلات المطلوبة — مش متاح لدورك الحالي"

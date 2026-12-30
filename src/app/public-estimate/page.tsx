@@ -36,6 +36,7 @@ function PublicEstimateContent() {
 
   const [mobile, setMobile] = useState("");
   const [accessCode, setAccessCode] = useState("");
+  const [packageName, setPackageName] = useState("");
   const [estimateData, setEstimateData] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -66,6 +67,7 @@ function PublicEstimateContent() {
   const load = async (call: () => PromiseLike<{ data: any; error: any }>) => {
     setLoading(true);
     setErrorMsg("");
+    setPackageName("");
     try {
       const { data, error } = await call();
       if (error) throw error;
@@ -74,8 +76,9 @@ function PublicEstimateContent() {
         setEstimateData(null);
         return false;
       }
+      setPackageName(data.package || "");
       if (!data.header) {
-        setErrorMsg("مقايستك لسه بتتجهز. هتظهر هنا أول ما تخلص.");
+        if (!data.package) setErrorMsg("مقايستك لسه بتتجهز. هتظهر هنا أول ما تخلص.");
         setEstimateData(null);
         return true;
       }
@@ -317,6 +320,17 @@ function PublicEstimateContent() {
           >
             {estimateData.projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
+        )}
+
+        {packageName && (
+          <a
+            href={`/packages/${packageName.toLowerCase()}.pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative z-10 flex h-12 items-center justify-center gap-2 rounded-xl border-2 border-[#D4AF37] text-[#D4AF37] text-sm font-black"
+          >
+            📄 ملف باقتك: {packageName}
+          </a>
         )}
 
         {errorMsg && (

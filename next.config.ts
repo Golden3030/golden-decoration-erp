@@ -7,6 +7,7 @@ const withPWA = withPWAInit({
   disable: process.env.NODE_ENV === "development",
   register: true,
   skipWaiting: true,
+  publicExcludes: ["!packages/**/*"], // ملفات الباقات ماتتحملش مسبقاً على كل جهاز
 });
 
 const nextConfig: NextConfig = {
