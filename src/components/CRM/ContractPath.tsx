@@ -9,7 +9,7 @@ const box = "w-full h-11 rounded-xl bg-[#020B1C] border border-[#D4AF37]/25 text
 type Terms = { path: PathKind | ""; package: string; manual_value: string };
 const empty: Terms = { path: "", package: "", manual_value: "" };
 
-export default function ContractPath({ customerCode, projectId, area, locked, value, onUseValue, onComputed, percent, fixedFee, onFee, liveCost, packageFee }: { customerCode: string; projectId?: string; area: number; locked: boolean; value: number; onUseValue: (v: number) => void; onComputed: (isComputed: boolean) => void; percent: number; fixedFee: number | null; onFee: (percent: number, fixed: number | null, pkg: number | null, pkgName: string) => void; liveCost: number; packageFee: number | null }) {
+export default function ContractPath({ customerCode, projectId, area, locked, value, onUseValue, onComputed, percent, fixedFee, onFee, liveCost, packageFee, packageName }: { customerCode: string; projectId?: string; area: number; locked: boolean; value: number; onUseValue: (v: number) => void; onComputed: (isComputed: boolean) => void; percent: number; fixedFee: number | null; onFee: (percent: number, fixed: number | null, pkg: number | null, pkgName: string) => void; liveCost: number; packageFee: number | null; packageName: string }) {
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [terms, setTerms] = useState<Terms>(empty);
   const [msg, setMsg] = useState("");
@@ -73,9 +73,9 @@ export default function ContractPath({ customerCode, projectId, area, locked, va
     if (!active) return;
     if (pct !== null) { if (percent !== pct || fixedFee !== null || packageFee !== null) onFee(pct, null, null, ""); }
     else if (fixed !== null) { if (fixedFee !== fixed || packageFee !== null) onFee(0, fixed, null, ""); }
-    else if (pkg !== null) { if (packageFee !== pkg || fixedFee !== null) onFee(0, null, pkg, terms.package); }
+    else if (pkg !== null) { if (packageFee !== pkg || packageName !== terms.package || fixedFee !== null) onFee(0, null, pkg, terms.package); }
     else if (fixedFee !== null || packageFee !== null) onFee(percent || 15, null, null, "");
-  }, [active, feeKey, percent, fixedFee, packageFee]);
+  }, [active, feeKey, percent, fixedFee, packageFee, packageName]);
   useEffect(() => {
     if (locked || !feeKey || !header?.id || header.status === "نهائية") return;
     if (pkg === null && !(cost > 0)) return;

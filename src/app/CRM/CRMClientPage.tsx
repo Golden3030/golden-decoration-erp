@@ -997,7 +997,13 @@ export default function CRMPage() {
   const isProjectSelected = !!crmData.customer?.name;
 
   // جلب رقم الخطوة النشطة لعرض البار الذهبي المتوهج
-  const currentActiveStageIndex = getCurrentStageIndex(crmData.project?.workflow_stage);
+  // مسار الباقة مفيهوش "طلب تسعير" ولا مقايسة
+  const isPackage = !!crmData.estimate?.packageName;
+  const shownStages = isPackage
+    ? workflowStages.filter((st) => st.key !== "needs_estimate").map((st) => (st.key === "initial_ready" ? { ...st, label: "إرسال الباقة", icon: "📦" } : st))
+    : workflowStages;
+  const rawStageIndex = getCurrentStageIndex(crmData.project?.workflow_stage);
+  const currentActiveStageIndex = Math.max(0, shownStages.findIndex((st) => st.key === workflowStages[rawStageIndex]?.key));
 
   return (
     <main className="min-h-screen bg-[#020B1C] relative overflow-hidden font-alexandria" dir="rtl">
@@ -1457,6 +1463,7 @@ export default function CRMPage() {
                   fixedFee={crmData.estimate?.engineeringFixed ?? null}
                   liveCost={Number(crmData.estimate?.materialsCost || 0) + Number(crmData.estimate?.laborCost || 0)}
                   packageFee={crmData.estimate?.packageTotal ?? null}
+                  packageName={crmData.estimate?.packageName || ""}
                   onFee={(p, fixed, pkg, pkgName) => setCRMData((prev: any) => {
                     const e = prev.estimate || {};
                     const direct = Number(e.materialsCost || 0) + Number(e.laborCost || 0);
@@ -1513,10 +1520,10 @@ export default function CRMPage() {
                       <div className="absolute top-4.5 left-4 right-4 h-0.5 bg-[#1f2d4d] z-0" />
                       <div 
                         className="absolute top-4.5 right-4 h-0.5 bg-[#D4AF37] z-0 transition-all duration-500" 
-                        style={{ width: `${(currentActiveStageIndex / (workflowStages.length - 1)) * 100}%` }}
+                        style={{ width: `${(currentActiveStageIndex / (shownStages.length - 1)) * 100}%` }}
                       />
 
-                      {workflowStages.map((stage, idx) => {
+                      {shownStages.map((stage, idx) => {
                         const isCompleted = idx < currentActiveStageIndex;
                         const isActive = idx === currentActiveStageIndex;
                         return (
@@ -1558,13 +1565,14 @@ export default function CRMPage() {
                     </div>
 
                     <div className="p-2 rounded-xl bg-[#020B1C] border border-[#1f2d4d] flex items-center justify-between h-10 gap-3">
+                      <span className="text-[#00FF00] font-bold text-[10px] select-none text-left font-mono">المساحة م²</span>
                       <div className="flex items-center gap-2 bg-[#07132a] border border-[#1f2d4d] px-2 py-0.5 rounded-lg h-7 select-none" dir="ltr">
                         <button
                           type="button" 
                           disabled={isLocked}
                           onClick={() => {
                             const currentArea = Number(crmData.project?.gardenArea || 0);
-                            const calculated = Math.max(0, currentArea - 5);
+                            const calculated = Math.max(0, currentArea - 1);
                             setCRMData((prev: any) => ({
                               ...prev,
                               project: { 
@@ -1588,7 +1596,7 @@ export default function CRMPage() {
                           disabled={isLocked}
                           onClick={() => {
                             const currentArea = Number(crmData.project?.gardenArea || 0);
-                            const calculated = currentArea + 5;
+                            const calculated = currentArea + 1;
                             setCRMData((prev: any) => ({
                               ...prev,
                               project: { 
@@ -1603,7 +1611,6 @@ export default function CRMPage() {
                           <Plus size={10} className="stroke-3" />
                         </button>
                       </div>
-                      <span className="text-[#00FF00] font-bold text-[10px] select-none text-left font-mono">المساحة م²</span>
                     </div>
                   </div>
 

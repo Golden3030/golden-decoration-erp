@@ -142,6 +142,9 @@ export default function ProjectInfo({
   // دالة تعريب مراحل سير العمل سحابياً
   const getWorkflowStageLabel = (stage: string) => {
     const s = String(stage || "").trim().toLowerCase();
+    if (pkg && s === "initial_ready") return "تم إرسال الباقة للعميل 📦";
+    if (pkg && s === "amendments_requested") return "تعديلات على الباقة 🛠️";
+    if (pkg && s !== "final") return "تجهيز وإرسال الباقة 📦";
     if (s === "needs_estimate") return "بانتظار تسعير المهندس ⏳";
     if (s === "initial_ready") return "المقايسة المبدئية جاهزة 📄";
     if (s === "amendments_requested") return "تعديلات مطلوبة فنية 🛠️";
@@ -544,7 +547,7 @@ export default function ProjectInfo({
             <div className="flex items-center gap-2">
               
               {/* أيقونة طلب تسعير (Send) بتنسيق رائع ومضيء */}
-              {activeStageIndex === 0 && (
+              {!pkg && activeStageIndex === 0 && (
                 <button
                   type="button" 
                   onClick={(e) => { e.preventDefault(); advanceWorkflowStage(project.id, "needs_estimate", "engineer", `🚨 مطلوب معاينة وتسعير فني لموقع: ${project.projectName}`); }}

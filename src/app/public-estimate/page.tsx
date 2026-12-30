@@ -8,6 +8,7 @@ import { Printer, Sparkles, ShieldCheck, Check, Cpu, Layers, Search, Loader2 } f
 import { categoryNames, getCategoryIconSvg } from "@/lib/categoryMeta";
 import PageLoader from "@/components/ui/PageLoader";
 import { supervisionFee } from "@/lib/contractPath";
+import PackagePortal from "@/components/portal/PackagePortal";
 
 const initialStages = [
   { id: 1, label: "أعمال الهدم والتعديل المعماري", cumulative: 5 },
@@ -36,7 +37,7 @@ function PublicEstimateContent() {
 
   const [mobile, setMobile] = useState("");
   const [accessCode, setAccessCode] = useState("");
-  const [packageName, setPackageName] = useState("");
+  const [hasWorkPhotos, setHasWorkPhotos] = useState(false); // صور سابقة الأعمال: public/before.jpg و public/after.jpg
   const [estimateData, setEstimateData] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -64,10 +65,25 @@ function PublicEstimateContent() {
     } catch {}
   }, [previewProject]);
 
+  useEffect(() => {
+    const check = (src: string) => new Promise<boolean>((done) => {
+      const img = new Image();
+      img.onload = () => done(true);
+      img.onerror = () => done(false);
+      img.src = src;
+    });
+    Promise.all([check("/before.jpg"), check("/after.jpg")]).then(([a, b]) => setHasWorkPhotos(a && b));
+  }, []);
+
+  const signOut = () => {
+    try { sessionStorage.removeItem(SESSION_KEY); } catch {}
+    setEstimateData(null);
+    setAccessCode("");
+  };
+
   const load = async (call: () => PromiseLike<{ data: any; error: any }>) => {
     setLoading(true);
     setErrorMsg("");
-    setPackageName("");
     try {
       const { data, error } = await call();
       if (error) throw error;
@@ -76,9 +92,8 @@ function PublicEstimateContent() {
         setEstimateData(null);
         return false;
       }
-      setPackageName(data.package || "");
-      if (!data.header) {
-        if (!data.package) setErrorMsg("مقايستك لسه بتتجهز. هتظهر هنا أول ما تخلص.");
+      if (!data.header && !data.package) {
+        setErrorMsg("مقايستك لسه بتتجهز. هتظهر هنا أول ما تخلص.");
         setEstimateData(null);
         return true;
       }
@@ -269,7 +284,7 @@ function PublicEstimateContent() {
             <img src="/logo.png" alt="Golden Decoration Logo" className="h-14 w-14 object-contain" />
           </div>
           <div>
-            <h1 className="text-3xl font-black text-[#D4AF37]">عرض مقايسة أسعار</h1>
+            <h1 className="text-3xl font-black text-[#D4AF37]">{estimateData && !estimateData.package ? "عرض مقايسة أسعار" : "بوابة العميل"}</h1>
             <p className="text-xs text-gray-400 font-bold mt-1">البوابة الرقمية التفاعلية المعتمدة للعملاء</p>
           </div>
         </div>
@@ -280,6 +295,16 @@ function PublicEstimateContent() {
       </div>
 
       {/* لوحة استعلام المقايسة السريع - تم تطبيق مقاييس الكروت الإمبراطورية الفاخرة */}
+      {!previewProject && estimateData ? (
+        <div className="w-full max-w-5xl flex items-center gap-3 print:hidden mb-4">
+          {(estimateData.projects?.length || 0) > 1 && (
+            <select value={estimateData.project?.id} onChange={(e) => signIn(mobile, accessCode, e.target.value)} className={LOGIN_FIELD}>
+              {estimateData.projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          )}
+          <button type="button" onClick={signOut} className="mr-auto text-gray-400 text-xs font-bold underline cursor-pointer">خروج</button>
+        </div>
+      ) : (
       <div className="w-full max-w-3xl bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-4xl p-6 md:p-8 shadow-2xl mb-8 space-y-4 print:hidden relative overflow-hidden">
         <div className="absolute top-0 right-0 w-32 h-32 bg-linear-to-br from-[#D4AF37]/5 to-transparent rounded-full blur-2xl pointer-events-none" />
         <h3 className="text-lg md:text-xl font-black text-[#D4AF37] flex items-center gap-2 z-10 relative">
@@ -312,39 +337,21 @@ function PublicEstimateContent() {
           </>
         )}
 
-        {!previewProject && (estimateData?.projects?.length || 0) > 1 && (
-          <select
-            value={project.id}
-            onChange={(e) => signIn(mobile, accessCode, e.target.value)}
-            className={LOGIN_FIELD}
-          >
-            {estimateData.projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        )}
-
-        {packageName && (
-          <a
-            href={`/packages/${packageName.toLowerCase()}.pdf`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="relative z-10 flex h-12 items-center justify-center gap-2 rounded-xl border-2 border-[#D4AF37] text-[#D4AF37] text-sm font-black"
-          >
-            📄 ملف باقتك: {packageName}
-          </a>
-        )}
-
         {errorMsg && (
           <p className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 font-bold text-xs text-center animate-pulse">
             {errorMsg}
           </p>
         )}
       </div>
+      )}
 
       {loading ? (
         <div className="p-16 text-center text-[#D4AF37] font-bold text-lg animate-pulse flex flex-col items-center gap-3">
           <span className="text-4xl animate-spin">⏳</span>
           <span>جاري سحب بنود المقايسة الفنية ومطابقتها برمجياً بسيرفرات التشفير...</span>
         </div>
+      ) : estimateData?.package ? (
+        <PackagePortal data={estimateData} stages={initialStages} />
       ) : estimateData ? (
         <div className="w-full max-w-5xl space-y-6">
 
@@ -643,6 +650,7 @@ function PublicEstimateContent() {
         <div className="w-full max-w-5xl space-y-8 animate-fade-in mt-4">
           
           {/* 1. مديول شريط المقارنة التفاعلي (Before & After Slider) */}
+          {hasWorkPhotos && (
           <div className="bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-4xl p-6 shadow-[0_0_40px_rgba(212,175,55,0.12)] space-y-4 text-right">
             <div className="select-none space-y-1.5 pb-2">
               <h4 className="text-[#D4AF37] font-black text-xl flex items-center gap-2">
@@ -680,6 +688,7 @@ function PublicEstimateContent() {
               />
             </div>
           </div>
+          )}
 
           {/* 2. مديول المزايا الـ 6 الفاخرة لـ GOLDEN DECORATION */}
           <div className="bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-4xl p-6 shadow-2xl space-y-6">
