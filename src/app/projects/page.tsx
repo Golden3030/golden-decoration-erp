@@ -1025,7 +1025,7 @@ function ProjectsPageInner() {
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/project-materials/${selectedProject.id}`); }}
                       className="px-6 py-3 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-blue-300 border border-blue-400/50 hover:shadow-[0_0_20px_rgba(96,165,250,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-sm flex items-center justify-center gap-1.5 select-none"
                     >
-                      📦 خامات وكميات المشروع
+                      📦 خامات المشروع
                     </button>
                     <button
                       type="button"
@@ -1046,7 +1046,7 @@ function ProjectsPageInner() {
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/schedule/${selectedProject.id}`); }}
                       className="px-6 py-3 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#7FD1D9] border border-[#7FD1D9]/60 hover:shadow-[0_0_20px_rgba(127,209,217,0.35)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-sm flex items-center justify-center gap-1.5 select-none"
                     >
-                      📅 الجدول الزمني للمشروع
+                      📅 الجدول الزمني
                     </button>
                     <button
                       type="button" 
@@ -1054,7 +1054,7 @@ function ProjectsPageInner() {
                       disabled={saving}
                       className="px-6 py-3 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-sm flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
                     >
-                      {saving ? <Loader2 className="animate-spin w-3.5 h-3.5" /> : "💾 حفظ التعديلات الإدارية للمشروع"}
+                      {saving ? <Loader2 className="animate-spin w-3.5 h-3.5" /> : "💾 التعديلات الإدارية"}
                       <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
                     </button>
                   </div>
