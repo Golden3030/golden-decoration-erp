@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabaseClient";
+import { buildPackagePhases } from "@/lib/packageSchedule";
 
 const COMPOUND_BUFFER_DAYS = 2; // أيام إضافية على أول مرحلة لو المشروع داخل كمبوند (إجراءات دخول/تصاريح)
 
@@ -10,7 +11,7 @@ const COMPOUND_BUFFER_DAYS = 2; // أيام إضافية على أول مرحل�
  *
  * بترجع { success, message } أو بترمي خطأ لو حصلت مشكلة.
  */
-export async function generateProjectSchedule(projectId: string) {
+export async function generateProjectSchedule(projectId: string, startDate?: string) {
   // 1) هل فيه جدول موجود بالفعل؟ (منع التوليد المزدوج بالغلط)
   const { data: existingPhases } = await supabase
     .from("project_schedule_phases")
@@ -25,11 +26,21 @@ export async function generateProjectSchedule(projectId: string) {
   // 2) جلب بيانات المشروع (المساحة + هل كمبوند + تاريخ بداية مقترح)
   const { data: project, error: projectErr } = await supabase
     .from("projects")
-    .select("area, is_compound, estimate_date")
+    .select("area, is_compound, estimate_date, customer_id, customers(status)")
     .eq("id", projectId)
     .single();
 
   if (projectErr || !project) throw new Error("تعذر العثور على بيانات المشروع.");
+
+  // مسار الباقة: 8 مراحل بمدد ثابتة من تاريخ بداية الشغل، من غير مقايسة
+  if (await isPackageCustomer(project.customer_id)) {
+    if ((project as any).customers?.status !== "تم التعاقد") throw new Error("الجدول بيتولد بعد ما حالة العميل تبقى (تم التعاقد).");
+    if (!startDate) throw new Error("حدد تاريخ بداية الشغل الأول.");
+    const phases = buildPackagePhases(startDate).map((p) => ({ ...p, project_id: projectId }));
+    const { error } = await supabase.from("project_schedule_phases").insert(phases);
+    if (error) throw new Error("فشل حفظ الجدول الزمني: " + error.message);
+    return { success: true, message: `تم توليد ${phases.length} مراحل بنجاح.` };
+  }
 
   const area = Number(project.area || 100);
 
@@ -102,4 +113,11 @@ export async function generateProjectSchedule(projectId: string) {
   if (insertErr) throw new Error("فشل حفظ الجدول الزمني: " + insertErr.message);
 
   return { success: true, message: `تم توليد ${phasesToInsert.length} مرحلة بنجاح.` };
+}
+
+export async function isPackageCustomer(customerId: string | null | undefined): Promise<boolean> {
+  if (!customerId) return false;
+  const { data, error } = await supabase.from("crm_contract_terms").select("path").eq("customer_id", customerId).maybeSingle();
+  if (error) throw new Error("تعذر قراءة مسار التعاقد: " + error.message);
+  return data?.path === "package";
 }

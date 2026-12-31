@@ -1,0 +1,51 @@
+// جدول عميل الباقة: 8 مراحل بمدد ثابتة (أيام شغل)، والجمعة إجازة. التسليم التعاقدي خلال 120 يوم تقويمي.
+export const PACKAGE_PHASES = [
+  { key: "pkg_plumbing", name: "تأسيس السباكة", days: 10 },
+  { key: "pkg_electric", name: "تأسيس الكهرباء", days: 10 },
+  { key: "pkg_ceilings", name: "أعمال الأسقف", days: 10 },
+  { key: "pkg_ceramic", name: "أعمال السيراميك", days: 15 },
+  { key: "pkg_doors", name: "أعمال الأبواب والنوافذ", days: 5 },
+  { key: "pkg_paint", name: "أعمال الدهانات", days: 30 },
+  { key: "pkg_finishing", name: "تشطيب الكهرباء والسباكة", days: 5 },
+  { key: "pkg_handover", name: "النظافة والتسليم النهائي", days: 5 },
+];
+export const CONTRACT_DAYS = 120;
+
+const toDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
+const toIso = (d: Date) => d.toISOString().slice(0, 10);
+export const addDays = (iso: string, n: number) => {
+  const d = toDate(iso);
+  d.setUTCDate(d.getUTCDate() + n);
+  return toIso(d);
+};
+const isFriday = (iso: string) => toDate(iso).getUTCDay() === 5;
+const nextWorkDay = (iso: string) => (isFriday(iso) ? addDays(iso, 1) : iso);
+
+/** أيام الشغل بين تاريخين (الاتنين محسوبين) */
+export function workDays(start: string, end: string): number {
+  let n = 0;
+  for (let d = start; d <= end; d = addDays(d, 1)) if (!isFriday(d)) n++;
+  return n;
+}
+
+export function buildPackagePhases(startDate: string) {
+  let cursor = nextWorkDay(startDate);
+  return PACKAGE_PHASES.map((phase, i) => {
+    const start = cursor;
+    let end = start;
+    for (let done = 1; done < phase.days; done++) end = nextWorkDay(addDays(end, 1));
+    cursor = nextWorkDay(addDays(end, 1));
+    return { category_key: phase.key, phase_name: phase.name, sort_order: i + 1, status: "not_started", planned_start_date: start, planned_end_date: end };
+  });
+}
+
+type PhaseRow = { phase_name: string; status: string; planned_start_date: string | null; planned_end_date: string | null };
+
+/** نسبة الإنجاز = أيام المراحل المعتمدة ÷ كل الأيام. المرحلة الجارية = أول مرحلة لسه ما اتعتمدتش */
+export function scheduleProgress(phases: PhaseRow[]) {
+  const weight = (p: PhaseRow) => (p.planned_start_date && p.planned_end_date ? Math.max(1, workDays(p.planned_start_date, p.planned_end_date)) : 1);
+  const total = phases.reduce((s, p) => s + weight(p), 0);
+  const done = phases.filter((p) => p.status === "approved").reduce((s, p) => s + weight(p), 0);
+  const current = phases.find((p) => p.status !== "approved");
+  return { percent: total ? Math.round((done / total) * 100) : 0, stage: current?.phase_name || "تم التسليم" };
+}

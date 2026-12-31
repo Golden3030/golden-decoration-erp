@@ -1,0 +1,20 @@
+import assert from "node:assert";
+import { buildPackagePhases, scheduleProgress, addDays, workDays } from "../src/lib/packageSchedule";
+
+// 2027-01-02 سبت. 10 أيام شغل: 2-7 (6) ثم 9-12 (4)
+const p = buildPackagePhases("2027-01-02");
+assert.equal(p[0].planned_end_date, "2027-01-12");
+assert.equal(p[1].planned_start_date, "2027-01-13");
+assert.equal(p[1].planned_end_date, "2027-01-24");
+// 90 يوم شغل = 15 أسبوع × 6، آخر يوم الخميس 2027-04-15
+assert.equal(p[7].planned_end_date, "2027-04-15");
+assert.equal(workDays("2027-01-02", "2027-04-15"), 90);
+// التسليم التعاقدي +120 يوم = 2027-05-02، والاحتياطي 14 يوم شغل
+assert.equal(addDays("2027-01-02", 120), "2027-05-02");
+assert.equal(workDays("2027-04-16", "2027-05-02"), 14);
+// البداية يوم جمعة بتترحل للسبت
+assert.equal(buildPackagePhases("2027-01-01")[0].planned_start_date, "2027-01-02");
+// أول مرحلتين معتمدين: 20 من 90 = 22%
+const half = p.map((x, i) => ({ ...x, status: i < 2 ? "approved" : "not_started" }));
+assert.deepEqual(scheduleProgress(half), { percent: 22, stage: "أعمال الأسقف" });
+console.log("ALL PASS");

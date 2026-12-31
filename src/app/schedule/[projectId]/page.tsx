@@ -3,7 +3,9 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import { generateProjectSchedule } from "@/lib/generateProjectSchedule";
+import { generateProjectSchedule, isPackageCustomer } from "@/lib/generateProjectSchedule";
+import { scheduleProgress, addDays, CONTRACT_DAYS } from "@/lib/packageSchedule";
+import DateInput from "@/components/ui/DateInput";
 import { openWhatsAppChat } from "@/lib/whatsapp";
 import { Loader2, CalendarDays, CheckCircle2, XCircle, PlayCircle, Send, ArrowRight, MessageCircle } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
@@ -38,6 +40,8 @@ export default function ProjectSchedulePage() {
 
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [isPackage, setIsPackage] = useState(false);
+  const [startDate, setStartDate] = useState("");
   const [project, setProject] = useState<any>(null);
   const [phases, setPhases] = useState<Phase[]>([]);
   const [engineers, setEngineers] = useState<any[]>([]);
@@ -62,13 +66,14 @@ export default function ProjectSchedulePage() {
       }
 
       const [projRes, phasesRes, usersRes, subsRes] = await Promise.all([
-        supabase.from("projects").select("project_name, project_code, area, is_compound, customers(name, mobile)").eq("id", projectId).single(),
+        supabase.from("projects").select("project_name, project_code, area, is_compound, customer_id, customers(name, mobile)").eq("id", projectId).single(),
         supabase.from("project_schedule_phases").select("*").eq("project_id", projectId).order("sort_order", { ascending: true }),
         supabase.from("users").select("id, name, role").in("role", ["engineer", "admin", "manager"]),
         supabase.from("subcontractors").select("id, name, specialty"),
       ]);
 
       setProject(projRes.data);
+      setIsPackage(await isPackageCustomer((projRes.data as any)?.customer_id));
       setPhases(phasesRes.data || []);
       setEngineers(usersRes.data || []);
       setSubcontractors(subsRes.data || []);
@@ -87,8 +92,11 @@ export default function ProjectSchedulePage() {
     setGenerating(true);
     setErrorMsg("");
     try {
-      const res = await generateProjectSchedule(projectId);
-      if (res.success) await loadAll();
+      const res = await generateProjectSchedule(projectId, startDate);
+      if (res.success) {
+        await syncProgress();
+        await loadAll();
+      }
     } catch (err: any) {
       setErrorMsg(err.message || "حصل خطأ أثناء توليد الجدول.");
     } finally {
@@ -120,12 +128,22 @@ export default function ProjectSchedulePage() {
     loadAll();
   }
 
+  // الجدول هو المصدر الوحيد لنسبة الإنجاز والمرحلة الجارية
+  async function syncProgress() {
+    const { data } = await supabase.from("project_schedule_phases").select("phase_name, status, planned_start_date, planned_end_date").eq("project_id", projectId).order("sort_order", { ascending: true });
+    if (!data?.length) return;
+    const { percent, stage } = scheduleProgress(data);
+    const { error } = await supabase.from("projects").update({ progress_percentage: percent, current_stage: stage }).eq("id", projectId);
+    if (error) alert("تعذر تحديث نسبة إنجاز المشروع: " + error.message);
+  }
+
   async function approvePhase(phase: Phase) {
     await supabase
       .from("project_schedule_phases")
       .update({ status: "approved", actual_end_date: new Date().toISOString().slice(0, 10), review_notes: null, updated_at: new Date().toISOString() })
       .eq("id", phase.id);
     await logAction(phase.id, "approved");
+    await syncProgress();
     loadAll();
   }
 
@@ -180,7 +198,14 @@ export default function ProjectSchedulePage() {
 
         {phases.length === 0 ? (
           <div className="rounded-2xl border border-[#243556] bg-[#0A1730] p-10 text-center">
-            <p className="text-[#8AA1C9] mb-5">مفيش جدول زمني لسه لهذا المشروع. هيتولد تلقائياً من بنود المقايسة المعتمدة.</p>
+            <p className="text-[#8AA1C9] mb-5">مفيش جدول زمني لسه لهذا المشروع. {isPackage ? "عميل باقة: 8 مراحل بمدد ثابتة، والجمعة إجازة." : "هيتولد تلقائياً من بنود المقايسة المعتمدة."}</p>
+            {isPackage && (
+              <div className="max-w-xs mx-auto mb-4 space-y-1 text-right">
+                <label className="text-[#8AA1C9] text-xs block">تاريخ بداية الشغل</label>
+                <DateInput value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                {startDate && <p className="text-[#D4AF37] text-xs font-bold">آخر ميعاد تسليم بالعقد: {addDays(startDate, CONTRACT_DAYS)}</p>}
+              </div>
+            )}
             {errorMsg && <p className="text-red-400 text-sm mb-4">{errorMsg}</p>}
             <button
               onClick={handleGenerate}

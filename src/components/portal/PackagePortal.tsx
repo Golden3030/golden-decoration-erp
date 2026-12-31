@@ -1,6 +1,7 @@
 "use client";
 
 import { PACKAGES, MIN_AREA } from "@/lib/contractPath";
+import { scheduleProgress, addDays, CONTRACT_DAYS } from "@/lib/packageSchedule";
 
 // بوابة عميل الباقة: بياناته وباقته، وخطة العمل قبل التعاقد، والمرحلة الجارية بعده. من غير مقايسة أسعار
 const CARD = "bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-3xl p-5 md:p-6 space-y-3 text-right";
@@ -26,7 +27,10 @@ export default function PackagePortal({ data }: { data: any }) {
   // أقل من 80 م² سعرها يدوي: الإجمالي بيظهر من المقايسة المحفوظة بس
   const total = Number(data.header?.package_total) || (pack && area >= MIN_AREA ? pack.price * area : 0);
   const contracted = !!data.contracted;
-  const progress = Math.min(100, Math.max(0, Number(project.progress_percentage) || 0));
+  const schedule: any[] = data.schedule || [];
+  const fromSchedule = schedule.length ? scheduleProgress(schedule) : null;
+  const progress = fromSchedule ? fromSchedule.percent : Math.min(100, Math.max(0, Number(project.progress_percentage) || 0));
+  const stage = fromSchedule ? fromSchedule.stage : project.current_stage;
 
   return (
     <div className="w-full max-w-3xl space-y-5">
@@ -55,11 +59,27 @@ export default function PackagePortal({ data }: { data: any }) {
       {contracted ? (
         <div className={CARD}>
           <h3 className={TITLE}>🚧 المرحلة الجارية في الموقع</h3>
-          <p className="text-white text-lg font-black">{project.current_stage}</p>
+          <p className="text-white text-lg font-black">{stage}</p>
           <div className="h-3 rounded-full bg-[#020B1C] overflow-hidden">
             <div className="h-full bg-[#D4AF37]" style={{ width: `${progress}%` }} />
           </div>
           <Row label="نسبة الإنجاز" value={`${progress}%`} />
+          {schedule.length > 0 && (
+            <>
+              <Row label="آخر ميعاد تسليم" value={schedule[0].planned_start_date ? addDays(schedule[0].planned_start_date, CONTRACT_DAYS) : null} />
+              <ul className="space-y-2 pt-2 border-t border-[#1f2d4d]">
+                {schedule.map((p) => (
+                  <li key={p.phase_name} className="text-sm">
+                    <div className="flex justify-between gap-2 font-black">
+                      <span className="text-white">{p.phase_name}</span>
+                      <span className="text-[#D4AF37] shrink-0">{p.status === "approved" ? "تمت ✅" : p.status === "not_started" ? "لم تبدأ" : "جاري التنفيذ"}</span>
+                    </div>
+                    <p className="text-gray-400 text-xs">من {p.planned_start_date} إلى {p.planned_end_date}</p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       ) : (
         <div className={CARD}>
