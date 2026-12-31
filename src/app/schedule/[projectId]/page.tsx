@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { generateProjectSchedule, isPackageCustomer } from "@/lib/generateProjectSchedule";
-import { scheduleProgress, addDays, CONTRACT_DAYS } from "@/lib/packageSchedule";
+import { scheduleProgress, addDays, workDays, applyPauses, PARTIES, CONTRACT_DAYS, type Pause } from "@/lib/packageSchedule";
 import DateInput from "@/components/ui/DateInput";
 import { openWhatsAppChat } from "@/lib/whatsapp";
 import { Loader2, CalendarDays, CheckCircle2, XCircle, PlayCircle, Send, ArrowRight, MessageCircle } from "lucide-react";
@@ -42,6 +42,10 @@ export default function ProjectSchedulePage() {
   const [generating, setGenerating] = useState(false);
   const [isPackage, setIsPackage] = useState(false);
   const [startDate, setStartDate] = useState("");
+  const [pauses, setPauses] = useState<(Pause & { id: string; phase_id: string })[]>([]);
+  const [pauseFor, setPauseFor] = useState("");
+  const [pauseReason, setPauseReason] = useState("");
+  const [pauseParty, setPauseParty] = useState("client");
   const [project, setProject] = useState<any>(null);
   const [phases, setPhases] = useState<Phase[]>([]);
   const [engineers, setEngineers] = useState<any[]>([]);
@@ -73,6 +77,9 @@ export default function ProjectSchedulePage() {
       ]);
 
       setProject(projRes.data);
+      const phaseIds = ((await supabase.from("project_schedule_phases").select("id").eq("project_id", projectId)).data || []).map((x: any) => String(x.id));
+      const pauseRes = await supabase.from("schedule_phase_pauses").select("*").in("phase_id", phaseIds).order("start_date");
+      setPauses((pauseRes.data as any) || []);
       setIsPackage(await isPackageCustomer((projRes.data as any)?.customer_id));
       setPhases(phasesRes.data || []);
       setEngineers(usersRes.data || []);
@@ -135,6 +142,25 @@ export default function ProjectSchedulePage() {
     const { percent, stage } = scheduleProgress(data);
     const { error } = await supabase.from("projects").update({ progress_percentage: percent, current_stage: stage }).eq("id", projectId);
     if (error) alert("تعذر تحديث نسبة إنجاز المشروع: " + error.message);
+  }
+
+  const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
+
+  async function pausePhase(phase: Phase) {
+    if (!pauseReason.trim()) return alert("اكتب سبب التوقف.");
+    const { error } = await supabase.from("schedule_phase_pauses").insert({ phase_id: String(phase.id), reason: pauseReason.trim(), party: pauseParty, start_date: today() });
+    if (error) return alert("تعذر تسجيل التوقف: " + error.message);
+    await logAction(phase.id, "paused", pauseReason.trim());
+    setPauseFor("");
+    setPauseReason("");
+    await loadAll();
+  }
+
+  async function resumePhase(phase: Phase, pauseId: string) {
+    const { error } = await supabase.from("schedule_phase_pauses").update({ end_date: today() }).eq("id", pauseId);
+    if (error) return alert("تعذر استئناف العمل: " + error.message);
+    await logAction(phase.id, "resumed");
+    await loadAll();
   }
 
   async function approvePhase(phase: Phase) {
@@ -274,6 +300,35 @@ export default function ProjectSchedulePage() {
                       ملاحظات المهندس: {phase.review_notes}
                     </div>
                   )}
+
+                  {phase.status !== "approved" && (() => {
+                    const open = pauses.find((x) => x.phase_id === String(phase.id) && !x.end_date);
+                    const due = applyPauses(phases.map((p) => ({ ...p, pauses: pauses.filter((x) => x.phase_id === String(p.id)) })), today()).find((p) => p.id === phase.id)?.planned_end_date;
+                    const left = due ? workDays(today(), due) : 0;
+                    return (
+                      <div className="mb-3 space-y-2 text-xs font-bold">
+                        {phase.status !== "not_started" && due && !open && left <= 2 && (
+                          <p className={left ? "text-amber-400" : "text-red-400"}>⚠️ {left ? `باقي ${left} يوم عمل على ميعاد البند (${due})` : `البند عدّى ميعاده (${due})`}</p>
+                        )}
+                        {open ? (
+                          <div className="flex flex-wrap items-center gap-2 text-amber-400">
+                            <span>⏸️ متوقف: {open.reason} ({PARTIES[open.party]})</span>
+                            {canOperate && <button onClick={() => resumePhase(phase, open.id)} className="px-3 py-1.5 rounded-lg border border-emerald-500/40 text-emerald-400">استئناف العمل</button>}
+                          </div>
+                        ) : canOperate && phase.status === "in_progress" && (pauseFor === phase.id ? (
+                          <div className="flex flex-wrap gap-2">
+                            <input value={pauseReason} onChange={(e) => setPauseReason(e.target.value)} placeholder="سبب التوقف" className="h-8 rounded-lg bg-[#020B1C] border border-amber-500/30 px-2" />
+                            <select value={pauseParty} onChange={(e) => setPauseParty(e.target.value)} className="h-8 rounded-lg bg-[#020B1C] border border-amber-500/30 px-2">
+                              {Object.entries(PARTIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                            </select>
+                            <button onClick={() => pausePhase(phase)} className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300">تأكيد التوقف</button>
+                          </div>
+                        ) : (
+                          <button onClick={() => setPauseFor(phase.id)} className="px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-400">⏸️ إيقاف العمل</button>
+                        ))}
+                      </div>
+                    );
+                  })()}
 
                   <div className="flex flex-wrap gap-2">
                     {canOperate && (phase.status === "not_started" || phase.status === "needs_revision") && (

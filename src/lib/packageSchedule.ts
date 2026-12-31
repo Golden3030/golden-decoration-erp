@@ -63,3 +63,35 @@ export function phaseState(p: TrackPhase, today: string) {
   const due = !!p.planned_start_date && today >= p.planned_start_date;
   return { state: started || due ? ("active" as const) : ("upcoming" as const), late: lateDays(end, today) };
 }
+
+export type Pause = { phase_id?: string; reason: string; party: string; start_date: string; end_date: string | null };
+export const PARTIES: Record<string, string> = { company: "الشركة", client: "العميل", supplier: "المورد", external: "ظرف خارجي" };
+
+/** أيام الشغل المتوقفة: من يوم التوقف لحد قبل يوم الاستئناف (أو لحد النهارده لو لسه متوقف) */
+export function pauseDays(p: Pause, today: string): number {
+  return workDays(p.start_date, p.end_date ? addDays(p.end_date, -1) : today);
+}
+
+const shiftDays = (date: string, n: number) => {
+  let d = date;
+  for (let i = 0; i < n; i++) d = nextWorkDay(addDays(d, 1));
+  return d;
+};
+
+/**
+ * المواعيد بعد التوقف: توقف العميل/المورد/الظرف الخارجي بيرحّل نهاية البند وكل اللي بعده.
+ * توقف الشركة مابيرحّلش، فبيتحسب تأخير.
+ */
+export function applyPauses<T extends TrackPhase & { pauses?: Pause[] }>(phases: T[], today: string): T[] {
+  let shift = 0;
+  return phases.map((p) => {
+    const own = (p.pauses || []).filter((x) => x.party !== "company").reduce((s, x) => s + pauseDays(x, today), 0);
+    const before = shift;
+    shift += own;
+    return {
+      ...p,
+      planned_start_date: p.planned_start_date && shiftDays(p.planned_start_date, before),
+      planned_end_date: p.planned_end_date && shiftDays(p.planned_end_date, shift),
+    };
+  });
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { scheduleProgress, phaseState, workDays, addDays, CONTRACT_DAYS, type TrackPhase } from "@/lib/packageSchedule";
+import { scheduleProgress, phaseState, workDays, addDays, applyPauses, pauseDays, PARTIES, CONTRACT_DAYS, type TrackPhase, type Pause } from "@/lib/packageSchedule";
 
 // متابعة التنفيذ للعميل: ملخص، شريط (السابق/الحالي/التالي)، تفاصيل البند، وتقييم المنتهي
 const CARD = "bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-3xl p-5 space-y-3 text-right";
@@ -25,8 +25,9 @@ function Countdown({ end }: { end: string }) {
   );
 }
 
-export default function ScheduleTracker({ phases }: { phases: TrackPhase[] }) {
+export default function ScheduleTracker({ phases: planned }: { phases: (TrackPhase & { pauses?: Pause[] })[] }) {
   const today = cairoToday();
+  const phases = applyPauses(planned, today);
   const states = phases.map((p) => phaseState(p, today));
   const openIndex = phases.findIndex((p) => p.status !== "approved");
   const current = openIndex === -1 ? phases.length - 1 : openIndex;
@@ -34,20 +35,23 @@ export default function ScheduleTracker({ phases }: { phases: TrackPhase[] }) {
   const index = picked ?? current;
   const phase = phases[index];
   const st = states[index];
-  const { percent } = scheduleProgress(phases);
+  const { percent } = scheduleProgress(planned); // النسبة من الأوزان الأصلية، التوقف مابيغيرهاش
   const late = states[current].late;
   const start = phases[0].planned_start_date;
   const done = phases.map((p, i) => ({ p, s: states[i] })).filter((x) => x.s.state === "done");
-  const status = openIndex === -1 ? "تم التسليم" : states[current].state === "upcoming" ? "لم يبدأ" : "جاري التنفيذ";
+  const paused = phases[current].pauses?.find((x) => !x.end_date);
+  const status = openIndex === -1 ? "تم التسليم" : paused ? "العمل متوقف" : states[current].state === "upcoming" ? "لم يبدأ" : "جاري التنفيذ";
 
   const stats: [string, string][] = [
     ["الحالة", status],
     ["حالة الجدول", late ? `متأخر ${late} يوم` : "مطابق للخطة"],
     ["بداية المشروع", show(start)],
-    ["التسليم المخطط", show(phases[phases.length - 1].planned_end_date)],
+    ["التسليم المتوقع", show(phases[phases.length - 1].planned_end_date)],
     ["آخر ميعاد بالعقد", start ? show(addDays(start, CONTRACT_DAYS)) : "—"],
     ["البنود المنتهية", `${done.length} من ${phases.length}`],
   ];
+
+  const openPause = phase.pauses?.find((x) => !x.end_date);
 
   return (
     <>
@@ -99,9 +103,9 @@ export default function ScheduleTracker({ phases }: { phases: TrackPhase[] }) {
         ) : (
           <>
             <p className={`text-center font-black ${st.state === "done" ? "text-emerald-400" : "text-[#D4AF37]"}`}>
-              {st.state === "done" ? "✅ تم تنفيذ البند" : phase.status === "not_started" ? "حان موعده ولم يبدأ بعد" : "🚧 جاري العمل"}
+              {st.state === "done" ? "✅ تم تنفيذ البند" : openPause ? "⏸️ العمل متوقف" : phase.status === "not_started" ? "حان موعده ولم يبدأ بعد" : "🚧 جاري العمل"}
             </p>
-            {st.state === "active" && !st.late && phase.planned_end_date && (
+            {st.state === "active" && !st.late && !openPause && phase.planned_end_date && (
               <>
                 <p className="text-center text-gray-400 text-xs font-bold">الوقت المتبقي على الموعد المخطط</p>
                 <Countdown end={phase.planned_end_date} />
@@ -114,6 +118,11 @@ export default function ScheduleTracker({ phases }: { phases: TrackPhase[] }) {
           المخطط: من {show(phase.planned_start_date)} إلى {show(phase.planned_end_date)}
           {phase.planned_start_date && phase.planned_end_date ? ` (${workDays(phase.planned_start_date, phase.planned_end_date)} يوم عمل)` : ""}
         </p>
+        {(phase.pauses || []).map((x) => (
+          <p key={x.start_date + x.reason} className="text-amber-400 text-xs font-bold">
+            ⏸️ {x.reason} — المسؤول: {PARTIES[x.party] || x.party} — {pauseDays(x, today)} يوم عمل {x.end_date ? "" : "(مستمر)"}
+          </p>
+        ))}
         {phase.actual_start_date && (
           <p className="text-gray-400 text-xs font-bold">الفعلي: من {show(phase.actual_start_date)} إلى {show(phase.actual_end_date)}</p>
         )}

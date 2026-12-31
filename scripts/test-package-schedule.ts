@@ -28,3 +28,15 @@ assert.deepEqual(phaseState(first, "2027-01-15"), { state: "active", late: 2 });
 assert.deepEqual(phaseState({ ...first, status: "approved", actual_end_date: "2027-01-12" }, "2027-02-01"), { state: "done", late: 0 });
 assert.deepEqual(phaseState({ ...first, status: "approved", actual_end_date: "2027-01-14" }, "2027-02-01"), { state: "done", late: 2 });
 console.log("STATE PASS");
+
+import { applyPauses, pauseDays } from "../src/lib/packageSchedule";
+// توقف من 5 يناير واستئناف 7: يومين (5، 6)
+const stop = { reason: "x", party: "client", start_date: "2027-01-05", end_date: "2027-01-07" };
+assert.equal(pauseDays(stop, "2027-02-01"), 2);
+const moved = applyPauses(p.map((x, i) => ({ ...x, pauses: i === 0 ? [stop] : [] })), "2027-02-01");
+assert.equal(moved[0].planned_start_date, "2027-01-02");
+assert.equal(moved[0].planned_end_date, "2027-01-14"); // 12 + يومين
+assert.equal(moved[1].planned_start_date, "2027-01-16"); // 13 + يومين شغل: 14، (15 جمعة)، 16
+// توقف الشركة مابيرحّلش
+assert.equal(applyPauses([{ ...p[0], pauses: [{ ...stop, party: "company" }] }], "2027-02-01")[0].planned_end_date, "2027-01-12");
+console.log("PAUSE PASS");
