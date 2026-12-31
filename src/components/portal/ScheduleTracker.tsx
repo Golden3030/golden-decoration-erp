@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { scheduleProgress, phaseState, workDays, addDays, applyPauses, pauseDays, PARTIES, CONTRACT_DAYS, type TrackPhase, type Pause } from "@/lib/packageSchedule";
+import { scheduleProgress, phaseState, workDays, applyPauses, pauseDays, PARTIES, type TrackPhase, type Pause } from "@/lib/packageSchedule";
 
 // متابعة التنفيذ للعميل: ملخص، شريط (السابق/الحالي/التالي)، تفاصيل البند، وتقييم المنتهي
 const CARD = "bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-3xl p-5 space-y-3 text-right";
@@ -25,7 +25,7 @@ function Countdown({ end }: { end: string }) {
   );
 }
 
-export default function ScheduleTracker({ phases: planned }: { phases: (TrackPhase & { pauses?: Pause[] })[] }) {
+export default function ScheduleTracker({ phases: planned, title }: { phases: (TrackPhase & { pauses?: Pause[] })[]; title: string }) {
   const today = cairoToday();
   const phases = applyPauses(planned, today);
   const states = phases.map((p) => phaseState(p, today));
@@ -47,23 +47,23 @@ export default function ScheduleTracker({ phases: planned }: { phases: (TrackPha
     ["حالة الجدول", late ? `متأخر ${late} يوم` : "مطابق للخطة"],
     ["بداية المشروع", show(start)],
     ["التسليم المتوقع", show(phases[phases.length - 1].planned_end_date)],
-    ["آخر ميعاد بالعقد", start ? show(addDays(start, CONTRACT_DAYS)) : "—"],
-    ["البنود المنتهية", `${done.length} من ${phases.length}`],
   ];
 
   const openPause = phase.pauses?.find((x) => !x.end_date);
 
   return (
     <>
+      <h2 className="text-xl font-black text-[#D4AF37] text-right">متابعة مشروعك</h2>
       <div className={CARD}>
-        <div className="flex justify-between items-end">
+        <p className="text-gray-400 text-xs font-bold">{title}</p>
+        <div className="flex justify-between items-center">
           <span className="text-gray-400 text-sm font-bold">نسبة الإنجاز</span>
           <span className="text-4xl font-black text-[#D4AF37]">{percent}%</span>
         </div>
         <div className="h-3 rounded-full bg-[#020B1C] overflow-hidden">
           <div className="h-full bg-[#D4AF37]" style={{ width: `${percent}%` }} />
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {stats.map(([label, value]) => (
             <div key={label} className="rounded-xl bg-[#020B1C] p-3">
               <p className="text-gray-400 text-[11px] font-bold">{label}</p>

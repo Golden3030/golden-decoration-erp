@@ -28,13 +28,22 @@ export default function PackagePortal({ data }: { data: any }) {
   const total = Number(data.header?.package_total) || (pack && area >= MIN_AREA ? pack.price * area : 0);
   const contracted = !!data.contracted;
   const schedule: any[] = data.schedule || [];
-  const progress = Math.min(100, Math.max(0, Number(project.progress_percentage) || 0));
-  const stage = project.current_stage;
-
   return (
     <div className="w-full max-w-3xl space-y-5">
-      {contracted && schedule.length > 0 && <ScheduleTracker phases={schedule as any} />}
+      {contracted && (schedule.length > 0 ? (
+        <ScheduleTracker phases={schedule as any} title={`${project.project_name} · باقة ${data.package}`} />
+      ) : (
+        <div className={CARD}>
+          <h3 className={TITLE}>متابعة مشروعك</h3>
+          <p className="text-4xl text-center">⏳</p>
+          <p className="text-white font-black text-center">الجدول الزمني لمشروعك بيتجهز</p>
+          <p className="text-gray-400 text-xs font-bold text-center">هتظهر هنا نسبة الإنجاز والبنود ومواعيدها أول ما يتحدد تاريخ بداية الشغل.</p>
+        </div>
+      ))}
 
+      {/* بعد التعاقد المتابعة هي الأساس، والبيانات والباقة بتتفتح عند الطلب */}
+      <details open={!contracted} className="space-y-5">
+        <summary className={contracted ? "cursor-pointer rounded-2xl border border-[#1f2d4d] p-3 text-center text-sm font-black text-[#D4AF37]" : "hidden"}>بياناتي وباقتي</summary>
       <div className={CARD}>
         <h3 className={TITLE}>👤 بيانات العميل</h3>
         <Row label="الاسم" value={customer.name} />
@@ -57,16 +66,9 @@ export default function PackagePortal({ data }: { data: any }) {
         )}
       </div>
 
-      {contracted && schedule.length > 0 ? null : contracted ? (
-        <div className={CARD}>
-          <h3 className={TITLE}>🚧 المرحلة الجارية في الموقع</h3>
-          <p className="text-white text-lg font-black">{stage}</p>
-          <div className="h-3 rounded-full bg-[#020B1C] overflow-hidden">
-            <div className="h-full bg-[#D4AF37]" style={{ width: `${progress}%` }} />
-          </div>
-          <Row label="نسبة الإنجاز" value={`${progress}%`} />
-        </div>
-      ) : (
+      </details>
+
+      {!contracted && (
         <div className={CARD}>
           <h3 className={TITLE}>🗓️ خطة العمل عند التعاقد</h3>
           <a href={PLAN_IMAGE} target="_blank" rel="noopener noreferrer" title="اضغط للتكبير">
