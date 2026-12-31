@@ -27,9 +27,9 @@ import {
   Layers,
   MapPin,
   TrendingUp,
-  Receipt,
+  
   DollarSign,
-  Trash2,
+  
   FileSignature,
   Printer,
   ChevronDown,
@@ -37,7 +37,8 @@ import {
 } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
 import DateInput from "@/components/ui/DateInput";
-import { isPackageCustomer } from "@/lib/generateProjectSchedule";
+import { driveUrl, uploadToDrive } from "@/lib/driveClient";
+import SchedulePlanCard from "@/components/projects/SchedulePlanCard";
 
 interface Customer {
   id: string;
@@ -121,18 +122,6 @@ function ProjectsPageInner() {
   const [pLocation, setPLocation] = useState(""); 
   const [pUnitAddress, setPUnitAddress] = useState(""); 
   const [pCustomerId, setPCustomerId] = useState("");
-  // مشروع الباقة: البنود ومددها من الجدول الزمني بس
-  const [packageProjectId, setPackageProjectId] = useState("");
-  useEffect(() => {
-    setPackageProjectId("");
-    if (!pCustomerId) return;
-    let cancelled = false;
-    (async () => {
-      const { data } = await supabase.from("projects").select("id").eq("customer_id", pCustomerId).maybeSingle();
-      if (data && (await isPackageCustomer(pCustomerId)) && !cancelled) setPackageProjectId(data.id);
-    })().catch((e) => console.error(e));
-    return () => { cancelled = true; };
-  }, [pCustomerId]);
   const [pUnitType, setPUnitType] = useState("شقة");
   const [pArea, setPArea] = useState<number | "">("");
   const [pFinishingLevel, setPFinishingLevel] = useState("متوسط (سوبر لوكس )");
@@ -166,14 +155,6 @@ function ProjectsPageInner() {
   });
   const [excludedStages, setExcludedStages] = useState<number[]>([]);
 
-  // حالات جدولة الأقساط والدفعات المخططة للمشروع المختار
-  const [projectInstallments, setProjectInstallments] = useState<any[]>([]);
-  const [instMilestoneName, setInstMilestoneName] = useState("دفعة مقدمة عند توقيع العقد");
-  const [instPercentage, setInstPercentage] = useState<number>(30);
-  const [instAmount, setInstAmount] = useState<number>(0);
-  const [instDueDate, setInstDueDate] = useState("");
-  const [instLinkedStageId, setInstLinkedStageId] = useState<number | "">("");
-  const [addingInst, setAddingInst] = useState(false);
 
   // حالة التحكم في الـ SubTabs الخاصة بكارت المدخلات والمواصفات الطويل
   const [activeSubTab, setActiveSubTab] = useState<"general" | "schedule" | "technical">("general");
@@ -182,6 +163,51 @@ function ProjectsPageInner() {
     document.title = "مشاريع ومواقع التشطيب | Golden Decoration";
     loadProjectsData();
   }, []);
+
+  // مسار التعاقد والجدول الزمني للمشروع المختار: لو فيه جدول (أو باقة) فهو المصدر الوحيد
+  const [scheduleInfo, setScheduleInfo] = useState<{ id: string; path: string; packageName: string; phases: any[] }>({ id: "", path: "", packageName: "", phases: [] });
+  const [uploadingPlan, setUploadingPlan] = useState(false);
+  // عمود "مسار التعاقد" في جدول المشاريع
+  const [pathByCustomer, setPathByCustomer] = useState<Record<string, string>>({});
+  useEffect(() => {
+    supabase.from("crm_contract_terms").select("customer_id, path, package").then(({ data, error }) => {
+      if (error) console.error("contract terms:", error.message);
+      setPathByCustomer(Object.fromEntries((data || []).map((t: any) => [String(t.customer_id), t.path === "package" ? `باقة ${t.package || ""}` : t.path === "fixed" ? "مبلغ ثابت" : t.path === "supervision" ? "إشراف بنسبة" : ""])));
+    });
+  }, []);
+  const [planUrl, setPlanUrl] = useState("");
+  useEffect(() => {
+    setScheduleInfo({ id: "", path: "", packageName: "", phases: [] });
+    setPlanUrl((selectedProject as any)?.plan_url || "");
+    const id = selectedProject?.id;
+    if (!id) return;
+    let cancelled = false;
+    (async () => {
+      const phases = await supabase.from("project_schedule_phases").select("phase_name, status, planned_start_date, planned_end_date").eq("project_id", id).order("sort_order", { ascending: true });
+      if (phases.error) throw phases.error;
+      const terms = await supabase.from("crm_contract_terms").select("path, package").eq("customer_id", selectedProject?.customer_id).maybeSingle();
+      if (terms.error) throw terms.error;
+      if (!cancelled) setScheduleInfo({ id, path: terms.data?.path || "", packageName: terms.data?.path === "package" ? terms.data?.package || "" : "", phases: phases.data || [] });
+    })().catch((e) => alert("تعذر تحميل مسار التعاقد والجدول: " + e.message));
+    return () => { cancelled = true; };
+  }, [selectedProject?.id]);
+  const fromSchedule = scheduleInfo.phases.length > 0 || scheduleInfo.path === "package";
+
+  async function uploadPlan(file?: File) {
+    if (!file || !selectedProject) return;
+    if (planUrl && !window.confirm("فيه مخطط محفوظ. تستبدله؟")) return;
+    setUploadingPlan(true);
+    try {
+      const url = driveUrl(await uploadToDrive(file, { projectId: selectedProject.id, category: 1, name: `plan-${file.name}` }));
+      const { error } = await supabase.from("projects").update({ plan_url: url }).eq("id", selectedProject.id);
+      if (error) throw error;
+      setPlanUrl(url);
+    } catch (e: any) {
+      alert("تعذر حفظ المخطط: " + e.message);
+    } finally {
+      setUploadingPlan(false);
+    }
+  }
 
   // 🌟 محرك المزامنة الحيوية الذكية عند اختيار اسم العميل من المنسدلة لملء بياناته حياً من الحاسبة أو مشروعه المعتمد
   useEffect(() => {
@@ -291,20 +317,6 @@ function ProjectsPageInner() {
     }
   }
 
-  // جلب أقساط ودفعات المشروع المختار
-  async function loadProjectInstallments(projId: string) {
-    try {
-      const { data, error } = await supabase
-        .from("project_installments")
-        .select("*")
-        .eq("project_id", projId)
-        .order("due_date", { ascending: true });
-      if (error) throw error;
-      setProjectInstallments(data || []);
-    } catch (err: any) {
-      console.error("Error loading project installments:", err.message);
-    }
-  }
 
   // حساب أوزان الأعمال ومطابقتها التراكمية
   const normalizedStages = useMemo(() => {
@@ -349,13 +361,6 @@ function ProjectsPageInner() {
     const final = new Date(provisional.getTime() + 30 * 24 * 60 * 60 * 1000);
     setPFinalDate(final.toISOString().split("T")[0]);
   }, [pStartDate, totalActiveDurationDays]);
-
-  // أتمتة حساب قيمة القسط بناءً على النسبة وإجمالي قيمة العقد المدخلة
-  useEffect(() => {
-    if (pContractValue) {
-      setInstAmount(Math.round((instPercentage / 100) * Number(pContractValue)));
-    }
-  }, [instPercentage, pContractValue]);
 
   const currentExecutionStageLabel = useMemo(() => {
     const activeAndNotCompleted = normalizedStages.find(stage => !stage.isExcluded && pProgress < stage.cumulative);
@@ -414,65 +419,6 @@ function ProjectsPageInner() {
       setExcludedStages([]);
     }
 
-    loadProjectInstallments(proj.id);
-  }
-
-  // إضافة دفعة مجدولة جديدة لقاعدة البيانات
-  async function handleAddInstallment(e: React.MouseEvent) {
-    e.preventDefault(); // منع إعادة التحميل
-    if (!selectedProject) return;
-    if (!instMilestoneName || !instAmount) {
-      alert("الرجاء ملء اسم الدفعة ومبلغ الاستحقاق لتسجيل القسط المجدول.");
-      return;
-    }
-
-    setAddingInst(true);
-    try {
-      const { error } = await supabase
-        .from("project_installments")
-        .insert({
-          project_id: selectedProject.id,
-          milestone_name: instMilestoneName,
-          percentage: Number(instPercentage),
-          amount: Number(instAmount),
-          due_date: instDueDate || null,
-          linked_stage_id: instLinkedStageId !== "" ? Number(instLinkedStageId) : null,
-          status: "pending"
-        });
-
-      if (error) throw error;
-      alert("✅ تم إضافة وجدولة القسط المالي الجديد للمشروع بنجاح!");
-      loadProjectInstallments(selectedProject.id);
-
-      setInstMilestoneName("قسط إنشائي جاري بالموقع");
-      setInstPercentage(15);
-      setInstDueDate("");
-      setInstLinkedStageId("");
-
-    } catch (err: any) {
-      alert("فشل إضافة القسط: " + err.message);
-    } finally {
-      setAddingInst(false);
-    }
-  }
-
-  // حذف قسط مجدول من جدول الخطة
-  async function handleDeleteInstallment(id: string) {
-    const confirmDelete = window.confirm("هل أنت متأكد من حذف هذا القسط المجدول؟ سيؤدي هذا لمسحه من بوابة العميل.");
-    if (!confirmDelete) return;
-
-    try {
-      const { error } = await supabase
-        .from("project_installments")
-        .delete()
-        .eq("id", id);
-
-      if (error) throw error;
-      alert("🗑️ تم حذف وإلغاء القسط المالي بنجاح!");
-      if (selectedProject) loadProjectInstallments(selectedProject.id);
-    } catch (err: any) {
-      alert("فشل حذف القسط المالي: " + err.message);
-    }
   }
 
   const isManager = ["admin", "owner", "manager", "sales_manager"].includes(userRole);
@@ -574,6 +520,11 @@ function ProjectsPageInner() {
         stages_durations: stagesDurations,
         stages_exclusions: excludedStages
       };
+
+      if (scheduleInfo.phases.length > 0) {
+        delete (payload as any).progress_percentage;
+        delete (payload as any).current_stage;
+      }
 
       if (isOnline()) {
         const { error } = await supabase
@@ -785,7 +736,7 @@ function ProjectsPageInner() {
                       <th>اسم المشروع</th>
                       <th >اسم العميل</th>
                       <th>المساحة م²</th>
-                      <th>مستوى التشطيب</th>
+                      <th>مسار التعاقد</th>
                       <th className="text-center">مكونات الوحدة</th>
                       <th className="text-center">الحالة الإدارية</th>
                     </tr>
@@ -803,7 +754,7 @@ function ProjectsPageInner() {
                         <td className="font-bold text-[#B48C34]">{p.project_name}</td>
                         <td className="text-gray-200 font-bold">{p.customers?.name || "غير محدد"}</td>
                         <td className="font-mono text-white">{p.area} م²</td>
-                        <td className="text-gray-200">{p.finishing_level}</td>
+                        <td className="text-gray-200">{pathByCustomer[String(p.customer_id)] || "لم يُحدد بعد"}</td>
                         <td className="text-center text-xs font-bold text-gray-300">
                           {p.rooms_count}غ / {p.bathrooms_count}ح / {p.corridors_count}ط / {p.garden_exist ? "حديقة" : "-"}
                         </td>
@@ -911,17 +862,19 @@ function ProjectsPageInner() {
                               </select>
                             </div>
 
-                            {/* 🌟 تم التحديث هنا: إضافة مستشعر مالي محاسبي حي لفصل الآلاف فوق حقل الإدخال تلقائياً للحد من أخطاء الإدخال المليونية */}
                             <div className="col-span-2">
-                              <div className="flex justify-between items-center mb-2 px-1">
-                                <label className="block text-[#D4AF37] font-bold px-2 text-[13px]">إجمالي القيمة المالية للعقد (ج.م) *</label>
-                                {pContractValue !== "" && (
-                                  <span className="text-emerald-400 font-mono font-bold text-xs animate-pulse">
-                                    {Number(pContractValue).toLocaleString('en-US')} ج.م
-                                  </span>
-                                )}
-                              </div>
-                              <input type="number" placeholder="قيمة العقد الكلية" value={pContractValue} disabled={!canEditFullDetails} onChange={(e) => setPContractValue(e.target.value !== "" ? Number(e.target.value) : "")} className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#243556] text-white px-3 outline-none font-mono font-bold focus:border-[#D4AF37] disabled:opacity-50 text-xs" />
+                              <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">المخطط المعماري (يُحفظ على Google Drive)</label>
+                              {selectedProject ? (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <label className="px-3 py-2 rounded-lg border border-[#D4AF37] text-[#D4AF37] text-xs font-black cursor-pointer">
+                                    {uploadingPlan ? "جاري الحفظ..." : planUrl ? "استبدال المخطط" : "رفع المخطط"}
+                                    <input type="file" accept="image/*" className="hidden" disabled={uploadingPlan || !canEditTechnical} onChange={(e) => { uploadPlan(e.target.files?.[0]); e.target.value = ""; }} />
+                                  </label>
+                                  {planUrl && <a href={planUrl} target="_blank" rel="noopener noreferrer" className="px-3 py-2 rounded-lg border border-[#243556] text-white text-xs font-black">عرض المخطط</a>}
+                                </div>
+                              ) : (
+                                <p className="text-gray-400 text-xs font-bold px-2">يمكنك رفع المخطط بعد حفظ المشروع.</p>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -993,7 +946,15 @@ function ProjectsPageInner() {
                               <input type="number" value={pArea} disabled={!canEditFullDetails} onChange={(e) => setPArea(e.target.value !== "" ? Number(e.target.value) : "")} className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#243556] text-white px-3 outline-none font-mono focus:border-[#D4AF37] text-xs" />
                             </div>
 
-                            <div className="col-span-2">
+                            {scheduleInfo.path ? (
+                              <div className="col-span-2">
+                                <p className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">مسار التعاقد</p>
+                                <p className="h-11 rounded-xl bg-[#020B1C] border border-[#1f2d4d] text-white px-3 flex items-center font-black text-xs">
+                                  {scheduleInfo.path === "package" ? `باقة ${scheduleInfo.packageName}` : scheduleInfo.path === "fixed" ? "إدارة تنفيذ بمبلغ ثابت" : "إشراف هندسي بنسبة"}
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="col-span-2">
                               <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">مستوى التشطيب المطلوب *</label>
                               <select value={pFinishingLevel} disabled={!canEditFullDetails} onChange={(e) => setPFinishingLevel(e.target.value)} className="w-full h-11 rounded-xl bg-[#020B1C] border border-[#1f2d4d] text-[#D4AF37] px-3 font-black outline-none cursor-pointer focus:border-[#D4AF37] text-xs">
                                 <option>اقتصادى (لوكس)</option>
@@ -1001,6 +962,7 @@ function ProjectsPageInner() {
                                 <option>فاخر (الترا لوكس)</option>
                               </select>
                             </div>
+                            )}
 
                             <div className="col-span-2">
                               <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">رابط مجسم الـ 3D التفاعلي للمشروع</label>
@@ -1019,42 +981,42 @@ function ProjectsPageInner() {
                   </div>
 
                   {/* زر حفظ المشروع الفاخر والمحصن تماماً */}
-                  <div className="pt-4 border-t border-[#D4AF37]/20 flex justify-end gap-3 select-none">
+                  <div className="pt-4 border-t border-[#D4AF37]/20 flex flex-wrap justify-end gap-2 select-none">
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/project-materials/${selectedProject.id}`); }}
-                      className="px-6 py-1 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-blue-300 border border-blue-400/50 hover:shadow-[0_0_20px_rgba(96,165,250,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-sm flex items-center justify-center gap-1.5 select-none"
+                      className="px-3 py-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-blue-300 border border-blue-400/50 hover:shadow-[0_0_20px_rgba(96,165,250,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
                     >
-                      📦 خامات المشروع
+                      📦 خامات وكميات المشروع
                     </button>
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/gallery/${selectedProject.id}`); }}
-                      className="px-6 py-3 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-purple-300 border border-purple-400/50 hover:shadow-[0_0_20px_rgba(192,132,252,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-sm flex items-center justify-center gap-1.5 select-none"
+                      className="px-3 py-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-purple-300 border border-purple-400/50 hover:shadow-[0_0_20px_rgba(192,132,252,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
                     >
                       🖼️ معرض قبل/بعد
                     </button>
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/snags/${selectedProject.id}`); }}
-                      className="px-6 py-3 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-amber-400 border border-amber-500/50 hover:shadow-[0_0_20px_rgba(245,158,11,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-sm flex items-center justify-center gap-1.5 select-none"
+                      className="px-3 py-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-amber-400 border border-amber-500/50 hover:shadow-[0_0_20px_rgba(245,158,11,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
                     >
                       📸 ملاحظات الجودة
                     </button>
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/schedule/${selectedProject.id}`); }}
-                      className="px-6 py-3 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#7FD1D9] border border-[#7FD1D9]/60 hover:shadow-[0_0_20px_rgba(127,209,217,0.35)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-sm flex items-center justify-center gap-1.5 select-none"
+                      className="px-3 py-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#7FD1D9] border border-[#7FD1D9]/60 hover:shadow-[0_0_20px_rgba(127,209,217,0.35)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
                     >
-                      📅 الجدول الزمني
+                      📅 الجدول الزمني للمشروع
                     </button>
                     <button
                       type="button" 
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleUpdateProject(e); }} // 👈 تم تفعيل الحصانة البرمجية للاعراض المباشر
                       disabled={saving}
-                      className="px-6 py-3 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-sm flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
+                      className="px-3 py-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
                     >
-                      {saving ? <Loader2 className="animate-spin w-3.5 h-3.5" /> : "💾 التعديلات الإدارية"}
+                      {saving ? <Loader2 className="animate-spin w-3.5 h-3.5" /> : "💾 حفظ التعديلات الإدارية للمشروع"}
                       <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
                     </button>
                   </div>
@@ -1166,163 +1128,9 @@ function ProjectsPageInner() {
 
               </div>
 
-              {/* خطة وجدولة الأقساط والدفعات المالية */}
-              <div className="bg-[#07132a] border border-[#D4AF37] rounded-[2rem] p-6 space-y-4 shadow-2xl relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-1.5 h-full bg-gradient-to-b from-[#C9A45D] to-transparent opacity-40" />
-                
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-[#D4AF37] pb-3 select-none">
-                  <h3 className="text-[#D4AF37] font-bold text-sm md:text-base flex items-center gap-1.5">
-                    <Receipt className="w-5 h-5" />
-                    <span>خطة وجدولة الدفعات والأقساط المالية المتعاقد عليها </span>
-                  </h3>
-                  <span className="text-[10px] bg-[#020B1C] border border-[#1f2d4d] text-emerald-400 px-3 py-1 rounded-full font-bold">
-                    إجمالي العقد: {Number(pContractValue || 0).toLocaleString()} ج.م
-                  </span>
-                </div>
-
-                {/* كشف الدفعات المجدولة حالياً */}
-                <div className="overflow-x-auto w-full">
-                  <table className="app-table w-full text-center text-xs">
-                    <thead>
-                      <tr className="bg-[#0b1d3d] text-[#D4AF37] select-none">
-                        <th className="p-3">اسم الدفعة</th>
-                        <th className="p-3">المرحلة الإنشائية</th>
-                        <th className="p-3">النسبة من العقد %</th>
-                        <th className="p-3">القيمة المستحقة (ج.م)</th>
-                        <th className="p-3 text-center">تاريخ استحقاقها</th>
-                        <th className="p-3 text-center">حالة السداد</th>
-                        <th className="p-3 text-center">الإجراء</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#1f2d4d]/60">
-                      {projectInstallments.map((inst) => {
-                        const matchedStageName = STAGES_METADATA.find(s => s.id === inst.linked_stage_id)?.name || "تأسيس / عام ";
-                        
-                        const linkedStage = normalizedStages.find(s => s.id === inst.linked_stage_id);
-                        const isOverdue = linkedStage && pProgress >= linkedStage.cumulative && inst.status === "pending";
-                        
-                        return (
-                          <tr key={inst.id} className="hover:bg-[#020B1C]/50 transition-all text-white">
-                            <td className="p-3 text-slate-100">{inst.milestone_name}</td>
-                            <td className="p-3 text-[#D4AF37] font-medium">{matchedStageName}</td>
-                            <td className="p-3 font-mono text-[#D4AF37]">{inst.percentage}%</td>
-                            <td className="p-3 font-mono text-emerald-400">{Number(inst.amount).toLocaleString()} ج.م</td>
-                            <td className="p-3 font-mono text-slate-400 text-xs">{inst.due_date || "معلق بتقدم التنفيذ"}</td>
-                            <td className="p-3 text-center">
-                              {inst.status === "paid" ? (
-                                <span className="px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px]">تم السداد والمقاصة ✓</span>
-                              ) : isOverdue ? (
-                                <span className="px-2.5 py-1 rounded bg-red-500/10 text-rose-400 border border-red-500/20 text-[10px] animate-pulse">مستحقة للدفع فوراً 🚨</span>
-                              ) : (
-                                <span className="px-2.5 py-1 rounded bg-amber-500/10 text-center text-amber-400 border border-amber-500/20 text-[10px]">انتظار تقدم الموقع</span>
-                              )}
-                            </td>
-                            <td className="p-3 text-center" onClick={e => e.stopPropagation()}>
-                              <button 
-                                type="button"
-                                disabled={inst.status === "paid"}
-                                onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDeleteInstallment(inst.id); }} // 👈 حظر السلوك الافتراضي للمتصفح لمنع الريفريش نهائياً
-                                className="p-1.5 rounded-lg bg-[#020B1C] border border-[#1f2d4d] text-gray-500 hover:text-rose-500 transition-all disabled:opacity-40 cursor-pointer"
-                              >
-                                <Trash2 className="w-5 h-5" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {projectInstallments.length === 0 && (
-                        <tr>
-                          <td colSpan={7} className="p-8 text-center text-gray-500 font-bold text-xs select-none">
-                            لا توجد دفعات أو أقساط مبرمجة لحساب هذا المشروع حالياً. تفضل بتوليد أول دفعة بالأسفل!
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* نموذج توليد وإضافة قسط جديد لـ المشروع المختار */}
-                {canEditFullDetails && (
-                  <div className="p-4 bg-[#020B1C]/50 border border-[#D4AF37] rounded-2xl space-y-4">
-                    <span className="text-[#D4AF37] text-xs md:text-base flex items-center gap-1.5 border-[#D4AF37] border-b border-[#D4AF37]">➕ أضف وجدول دفعة استحقاق جديدة لعقد العميل:</span>
-                    
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                      <div>
-                        <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">اسم مرحلة الدفعة *</label>
-                        <input 
-                          type="text"
-                          value={instMilestoneName}
-                          onChange={(e) => setInstMilestoneName(e.target.value)}
-                          className="w-full h-10 rounded-lg bg-[#07132a] border border-[#243556] text-white px-3 outline-none focus:border-[#D4AF37]"
-                          placeholder="مثال: قسط المحارة والسيراميك"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">النسبة % من العقد *</label>
-                        <input 
-                          type="number"
-                          value={instPercentage}
-                          onChange={(e) => setInstPercentage(Number(e.target.value))}
-                          className="w-full h-10 rounded-lg bg-[#07132a] border border-[#243556] text-[#D4AF37] px-3 font-mono font-bold outline-none focus:border-[#D4AF37]"
-                          min="1"
-                          max="100"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">القيمة المستحقة (تلقائي)</label>
-                        <div className="w-full h-10 rounded-lg bg-[#020B1C] border border-[#1f2d4d] text-[#D4AF37] flex items-center px-3 font-mono font-black">
-                          {instAmount.toLocaleString()} ج.م
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div>
-                        <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">تاريخ الاستحقاق المتوقع</label>
-                        <DateInput 
-                          type="date"
-                          value={instDueDate}
-                          onChange={(e) => setInstDueDate(e.target.value)}
-                          className="w-full h-10 rounded-lg bg-[#07132a] border border-[#243556] text-[#F0E6D2] px-3 font-mono outline-none focus:border-[#D4AF37]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[#D4AF37] font-bold mb-2 px-2 text-[13px]">ربط استحقاق الدفعة بانتهاء مرحلة *</label>
-                        <select
-                          value={instLinkedStageId}
-                          onChange={(e) => setInstLinkedStageId(e.target.value !== "" ? Number(e.target.value) : "")}
-                          className="w-full h-10 rounded-lg bg-[#07132a] border border-[#243556] text-[#D4AF37] px-3 font-bold outline-none focus:border-[#D4AF37] cursor-pointer"
-                        >
-                          <option value="">-- تسوية يدوية (غير مربوط بمرحلة محددة) --</option>
-                          {STAGES_METADATA.map(s => (
-                            <option key={s.id} value={s.id}>🏗️ المرحلة {s.id}: {s.name}</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end pt-2">
-                      <button
-                        type="button" 
-                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleAddInstallment(e); }} // 👈 حظر السلوك الافتراضي للمتصفح لمنع الريفريش نهائياً
-                        disabled={addingInst}
-                        className="px-6 py-2.5 rounded-xl bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-sm flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
-                      >
-                        {addingInst ? "جاري جدولة القسط..." : "💾 جدولة وإضافة القسط لقائمة العميل"}
-                        <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-              </div>
-
               {/* كارت خطة العمل والمراحل الإنشائية الـ 12 */}
-              {packageProjectId ? (
-                <div className="bg-[#07132a] border border-[#D4AF37] rounded-[2rem] p-6 space-y-3 text-center">
-                  <p className="text-[#D4AF37] font-black">📦 مشروع باقة: البنود ومددها ومتابعتها من الجدول الزمني</p>
-                  <a href={`/schedule/${packageProjectId}`} className="inline-block px-6 py-2 rounded-xl border-2 border-[#D4AF37] text-[#D4AF37] font-black text-sm">فتح الجدول الزمني</a>
-                </div>
+              {fromSchedule && scheduleInfo.id ? (
+                <SchedulePlanCard projectId={scheduleInfo.id} packageName={scheduleInfo.packageName} phases={scheduleInfo.phases} />
               ) : (
               <div className="bg-[#07132a] border border-[#D4AF37] rounded-[2rem] p-6 space-y-4 shadow-2xl relative w-full text-xs md:text-sm">
                 <p className="text-[#D4AF37] font-black text-sm md:text-base border-b border-[#D4AF37] pb-3 flex items-center gap-2 select-none">

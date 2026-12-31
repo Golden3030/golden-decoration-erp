@@ -245,9 +245,11 @@ export default function ProjectSchedulePage() {
           <div className="space-y-4">
             {phases.map((phase) => {
               const st = statusLabels[phase.status] || statusLabels.not_started;
+              // مراحل الباقة مفاتيحها مختلفة عن تخصصات المقاولين
+              const trade = ({ pkg_plumbing: "plumbing", pkg_electric: "electricity", pkg_ceilings: "ceiling", pkg_ceramic: "flooring", pkg_doors: "doors", pkg_paint: "paint" } as Record<string, string>)[phase.category_key] || phase.category_key;
               const suggestedSubs = subcontractors
                 .slice()
-                .sort((a, b) => (a.specialty === phase.category_key ? -1 : 1) - (b.specialty === phase.category_key ? -1 : 1));
+                .sort((a, b) => Number(b.specialty === trade) - Number(a.specialty === trade));
 
               return (
                 <div key={phase.id} className="rounded-xl border border-[#243556] bg-[#0A1730] p-5">
@@ -281,7 +283,7 @@ export default function ProjectSchedulePage() {
                         className="w-full h-9 rounded-lg bg-[#020B1C] border border-[#243556] px-2 text-xs"
                       >
                         <option value="">— اختر —</option>
-                        {suggestedSubs.map((s) => <option key={s.id} value={s.id}>{s.name}{s.specialty === phase.category_key ? " ⭐" : ""}</option>)}
+                        {suggestedSubs.map((s) => <option key={s.id} value={s.id}>{s.name}{s.specialty === trade ? " ⭐" : ""}</option>)}
                       </select>
                     </div>
                     <div>

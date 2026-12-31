@@ -36,6 +36,7 @@ import {
   Banknote
 } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
+import PaymentPlan from "@/components/finance/PaymentPlan";
 import DateInput from "@/components/ui/DateInput";
 
 const categoryLabels: Record<string, string> = {
@@ -1359,6 +1360,7 @@ export default function TreasuryPage() {
           </div>
 
         </div>
+        <div className="print:hidden"><PaymentPlan /></div>
       </section>
 
       {/* 🌟 إعادة هيكلة وتصميم بوب اب كشف الحساب الرقابي بالدستور الملكي */}
