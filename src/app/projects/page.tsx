@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
 import DateInput from "@/components/ui/DateInput";
+import { isPackageCustomer } from "@/lib/generateProjectSchedule";
 
 interface Customer {
   id: string;
@@ -120,6 +121,18 @@ function ProjectsPageInner() {
   const [pLocation, setPLocation] = useState(""); 
   const [pUnitAddress, setPUnitAddress] = useState(""); 
   const [pCustomerId, setPCustomerId] = useState("");
+  // مشروع الباقة: البنود ومددها من الجدول الزمني بس
+  const [packageProjectId, setPackageProjectId] = useState("");
+  useEffect(() => {
+    setPackageProjectId("");
+    if (!pCustomerId) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.from("projects").select("id").eq("customer_id", pCustomerId).maybeSingle();
+      if (data && (await isPackageCustomer(pCustomerId)) && !cancelled) setPackageProjectId(data.id);
+    })().catch((e) => console.error(e));
+    return () => { cancelled = true; };
+  }, [pCustomerId]);
   const [pUnitType, setPUnitType] = useState("شقة");
   const [pArea, setPArea] = useState<number | "">("");
   const [pFinishingLevel, setPFinishingLevel] = useState("متوسط (سوبر لوكس )");
@@ -588,6 +601,11 @@ function ProjectsPageInner() {
       return;
     }
     if (pProgress >= stageCumulative) {
+      if (!["admin", "owner"].includes(userRole)) {
+        alert("🔒 البند ده اتنفذ واتقفل. إعادة فتحه من صلاحية الإدارة.");
+        return;
+      }
+      if (!window.confirm("تعيد فتح البند ده (واللي بعده)؟")) return;
       const prevActiveStage = [...normalizedStages]
         .reverse()
         .find(s => !s.isExcluded && s.cumulative < stageCumulative);
@@ -1300,6 +1318,12 @@ function ProjectsPageInner() {
               </div>
 
               {/* كارت خطة العمل والمراحل الإنشائية الـ 12 */}
+              {packageProjectId ? (
+                <div className="bg-[#07132a] border border-[#D4AF37] rounded-[2rem] p-6 space-y-3 text-center">
+                  <p className="text-[#D4AF37] font-black">📦 مشروع باقة: البنود ومددها ومتابعتها من الجدول الزمني</p>
+                  <a href={`/schedule/${packageProjectId}`} className="inline-block px-6 py-2 rounded-xl border-2 border-[#D4AF37] text-[#D4AF37] font-black text-sm">فتح الجدول الزمني</a>
+                </div>
+              ) : (
               <div className="bg-[#07132a] border border-[#D4AF37] rounded-[2rem] p-6 space-y-4 shadow-2xl relative w-full text-xs md:text-sm">
                 <p className="text-[#D4AF37] font-black text-sm md:text-base border-b border-[#D4AF37] pb-3 flex items-center gap-2 select-none">
                   <Layers className="text-[#D4AF37] font-bold text-sm md:text-base flex items-center gap-1.5" />
@@ -1343,7 +1367,7 @@ function ProjectsPageInner() {
                           <div className="flex items-center gap-1.5 select-none" onClick={e => e.stopPropagation()}>
                             <button
                               type="button"
-                              disabled={!canEditMilestones}
+                              disabled={!canEditMilestones || isCompleted}
                               onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleExcludeStage(e, stage.id); }} // 👈 حظر السلوك الافتراضي للمتصفح لمنع الريفريش نهائياً
                               className="p-1 rounded-lg bg-[#020B1C] border border-[#1f2d4d] text-gray-400 hover:text-rose-500 transition-colors disabled:opacity-40 cursor-pointer"
                               title="استبعاد هذا البند"
@@ -1360,7 +1384,8 @@ function ProjectsPageInner() {
                         </div>
 
                         {/* عداد مدة البند تحت كل مرحلة */}
-                        {!isExcluded && (
+                        {isCompleted && <p className="mt-3 pt-2 border-t border-[#1f2d4d]/50 text-xs font-black text-emerald-400">✅ تم تنفيذ البند 🔒</p>}
+                        {!isExcluded && !isCompleted && (
                           <div className="mt-3 pt-2 border-t border-[#1f2d4d]/50 flex items-center justify-between gap-2" onClick={e => e.stopPropagation()}>
                             <span className="text-[10px] text-slate-200">المدة المتوقعة:</span>
                             
@@ -1393,6 +1418,7 @@ function ProjectsPageInner() {
                   })}
                 </div>
               </div>
+              )}
 
               {/* كارت الحفظ والمزامنة الإجمالي والختامي لصفحة المشاريع بالشكل الفاخر */}
               <div className="flex justify-end pt-5 border-t border-[#243556] gap-3 select-none">

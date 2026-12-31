@@ -18,3 +18,13 @@ assert.equal(buildPackagePhases("2027-01-01")[0].planned_start_date, "2027-01-02
 const half = p.map((x, i) => ({ ...x, status: i < 2 ? "approved" : "not_started" }));
 assert.deepEqual(scheduleProgress(half), { percent: 22, stage: "أعمال الأسقف" });
 console.log("ALL PASS");
+
+import { phaseState } from "../src/lib/packageSchedule";
+const first = p[0]; // 2027-01-02 → 2027-01-12
+assert.deepEqual(phaseState(first, "2027-01-01"), { state: "upcoming", late: 0 });
+assert.deepEqual(phaseState(first, "2027-01-05"), { state: "active", late: 0 });
+// 13 و14 يناير شغل، 15 جمعة: تأخير يومين
+assert.deepEqual(phaseState(first, "2027-01-15"), { state: "active", late: 2 });
+assert.deepEqual(phaseState({ ...first, status: "approved", actual_end_date: "2027-01-12" }, "2027-02-01"), { state: "done", late: 0 });
+assert.deepEqual(phaseState({ ...first, status: "approved", actual_end_date: "2027-01-14" }, "2027-02-01"), { state: "done", late: 2 });
+console.log("STATE PASS");

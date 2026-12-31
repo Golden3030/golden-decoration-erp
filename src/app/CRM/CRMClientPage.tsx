@@ -641,7 +641,9 @@ export default function CRMPage() {
 
     if (crmData.customer.status === "تم التعاقد" && custData.status !== "تم التعاقد") {
       const confirmFreeze = window.confirm(
-        "⚠️ تجميد المقايسة والـ 14 تابة بالكامل وتحويلها إلى وضع القراءة فقط (🔒 Locked) رسمياً.\n\nهل تريد تأكيد التجميد والتعاقد رسميًا؟"
+        crmData.estimate?.packageName
+          ? `⚠️ تأكيد التعاقد على باقة ${crmData.estimate.packageName}؟\n\nبيانات العميل والباقة هتتقفل (🔒 قراءة فقط).`
+          : "⚠️ تجميد المقايسة والـ 14 تابة بالكامل وتحويلها إلى وضع القراءة فقط (🔒 Locked) رسمياً.\n\nهل تريد تأكيد التجميد والتعاقد رسميًا؟"
       );
       if (!confirmFreeze) {
         setSaving(false);

@@ -49,3 +49,17 @@ export function scheduleProgress(phases: PhaseRow[]) {
   const current = phases.find((p) => p.status !== "approved");
   return { percent: total ? Math.round((done / total) * 100) : 0, stage: current?.phase_name || "تم التسليم" };
 }
+
+export type TrackPhase = PhaseRow & { actual_start_date?: string | null; actual_end_date?: string | null };
+
+/** أيام الشغل المتأخرة بعد النهاية المخططة */
+const lateDays = (plannedEnd: string, actual: string) => (actual > plannedEnd ? workDays(addDays(plannedEnd, 1), actual) : 0);
+
+/** حالة البند: done / active / upcoming (لسه موعده ماجاش)، و late = أيام التأخير */
+export function phaseState(p: TrackPhase, today: string) {
+  const end = p.planned_end_date || today;
+  if (p.status === "approved") return { state: "done" as const, late: lateDays(end, p.actual_end_date || end) };
+  const started = p.status !== "not_started";
+  const due = !!p.planned_start_date && today >= p.planned_start_date;
+  return { state: started || due ? ("active" as const) : ("upcoming" as const), late: lateDays(end, today) };
+}

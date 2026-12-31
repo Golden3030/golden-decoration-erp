@@ -230,6 +230,9 @@ export default function ProjectSchedulePage() {
                     <span className={`text-xs px-3 py-1 rounded-full border ${st.color}`}>{st.label}</span>
                   </div>
 
+                  {phase.status === "approved" ? (
+                    <p className="mb-3 text-sm font-bold text-emerald-400">🔒 تم تنفيذ البند — انتهى {phase.actual_end_date}</p>
+                  ) : (
                   <div className="grid md:grid-cols-4 gap-3 text-sm mb-3">
                     <div>
                       <label className="text-[#8AA1C9] text-xs block mb-1">مهندس الموقع المسؤول</label>
@@ -264,6 +267,7 @@ export default function ProjectSchedulePage() {
                       <p className="h-9 flex items-center px-2 text-xs text-white">{phase.planned_end_date}</p>
                     </div>
                   </div>
+                  )}
 
                   {phase.review_notes && phase.status === "needs_revision" && (
                     <div className="text-xs text-red-300 bg-red-500/5 border border-red-500/20 rounded-lg p-2 mb-3">
