@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Loader2, ArrowRight, Package, AlertTriangle, Send } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
+import MaterialPicker from "@/components/projects/MaterialPicker";
 
 interface MaterialRow {
   productId: string | null;
@@ -14,6 +15,7 @@ interface MaterialRow {
   purchasedQty: number;  // اللي اتشترى فعلاً مخصص لهذا المشروع
   disbursedQty: number;  // اللي اتصرف فعلاً للموقع
   remainingQty: number;  // المتاح فعلياً = المشترى - المصروف
+  manualId?: string;     // خامة مضافة يدوي للمشروع
 }
 
 export default function ProjectMaterialsPage() {
@@ -42,14 +44,10 @@ export default function ProjectMaterialsPage() {
         .limit(1)
         .maybeSingle();
 
-      if (!headerRes.data) {
-        setMaterials([]);
-        setLoading(false);
-        return;
-      }
-
       const [itemsRes, poItemsRes, disbursementsRes] = await Promise.all([
-        supabase.from("estimate_items").select("*").eq("estimate_id", headerRes.data.id),
+        headerRes.data
+          ? supabase.from("estimate_items").select("*").eq("estimate_id", headerRes.data.id)
+          : Promise.resolve({ data: [] as any[] }),
         supabase
           .from("purchase_order_items")
           .select("product_id, quantity, purchase_orders!inner(project_id, status)")
@@ -58,23 +56,28 @@ export default function ProjectMaterialsPage() {
         supabase.from("material_disbursements").select("product_id, quantity_disbursed").eq("project_id", projectId),
       ]);
 
-      const estimateItems = itemsRes.data || [];
+      const manualRes = await supabase.from("project_materials").select("*").eq("project_id", projectId).order("created_at");
+      if (manualRes.error) alert("تعذر تحميل الخامات المضافة: " + manualRes.error.message);
+      const manualItems = (manualRes.data || []).map((m: any) => ({ product_id: m.product_id, name: m.name, unit: m.unit, quantity: m.quantity, manualId: m.id }));
+
+      const estimateItems = [...(itemsRes.data || []), ...manualItems];
       const poItems = poItemsRes.data || [];
       const disbursements = disbursementsRes.data || [];
 
       // نجمّع البنود اللي ليها منتج مرتبط فعلياً (product_id) — دي اللي نقدر نتابع رصيدها الفعلي
       const rows: MaterialRow[] = estimateItems
-        .filter((it: any) => it.product_id)
+        .filter((it: any) => it.product_id || it.manualId)
         .map((it: any) => {
           const purchased = poItems
-            .filter((p: any) => p.product_id === it.product_id)
+            .filter((p: any) => it.product_id && String(p.product_id) === String(it.product_id))
             .reduce((s: number, p: any) => s + Number(p.quantity || 0), 0);
           const disbursed = disbursements
-            .filter((d: any) => d.product_id === it.product_id)
+            .filter((d: any) => it.product_id && String(d.product_id) === String(it.product_id))
             .reduce((s: number, d: any) => s + Number(d.quantity_disbursed || 0), 0);
 
           return {
             productId: it.product_id,
+            manualId: it.manualId,
             name: it.name || it.item_name || "خامة",
             unit: it.unit || "وحدة",
             budgetedQty: Number(it.quantity || 0),
@@ -113,6 +116,13 @@ export default function ProjectMaterialsPage() {
     }
   }
 
+  async function removeManual(id: string) {
+    if (!window.confirm("حذف الخامة دي من المشروع؟")) return;
+    const { error } = await supabase.from("project_materials").delete().eq("id", id);
+    if (error) return alert("تعذر الحذف: " + error.message);
+    loadAll();
+  }
+
   if (loading) {
     return <PageLoader text="جاري تحميل خامات المشروع Golden Decoration ERP" />;
   }
@@ -128,11 +138,13 @@ export default function ProjectMaterialsPage() {
           <Package className="text-[#D4AF37]" />
           <h1 className="text-2xl font-bold">خامات وكميات المشروع — {project?.project_name}</h1>
         </div>
-        <p className="text-[#8AA1C9] text-sm mb-8">{project?.project_code} · الكميات المعتمدة بالمقايسة النهائية للعميل، والمتاح فعلياً منها لموقعك</p>
+        <p className="text-[#8AA1C9] text-sm mb-8">{project?.project_code} · الكميات المطلوبة للمشروع، والمتاح فعلياً منها لموقعك</p>
+
+        <MaterialPicker projectId={projectId} onAdded={loadAll} />
 
         {materials.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#D4AF37]/40 bg-[#0A1730] p-10 text-center text-[#8AA1C9]">
-            مفيش مقايسة معتمدة (نهائية) لهذا المشروع لسه، أو مفيش بنود مرتبطة بمنتجات من مكتبة الخامات.
+            لم تُحدد خامات لهذا المشروع بعد. أضف أول خامة من النموذج بالأعلى.
           </div>
         ) : (
           <div className="space-y-3">
@@ -150,7 +162,7 @@ export default function ProjectMaterialsPage() {
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs mb-3">
                     <div>
-                      <p className="text-[#8AA1C9] mb-1">معتمد بالمقايسة</p>
+                      <p className="text-[#8AA1C9] mb-1">الكمية المطلوبة</p>
                       <p className="font-mono font-bold text-[#D4AF37]">{m.budgetedQty} {m.unit}</p>
                     </div>
                     <div>
@@ -166,6 +178,9 @@ export default function ProjectMaterialsPage() {
                       <p className={`font-mono font-bold ${isLow ? "text-red-400" : "text-emerald-400"}`}>{m.remainingQty} {m.unit}</p>
                     </div>
                   </div>
+                  {m.manualId && (
+                    <button type="button" onClick={() => removeManual(m.manualId!)} className="mt-3 ml-3 text-xs font-bold text-rose-400 underline cursor-pointer">حذف من المشروع</button>
+                  )}
                   {isLow && (
                     <button
                       onClick={() => requestFunding(m)}
