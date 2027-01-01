@@ -31,7 +31,7 @@ export default function PackagePortal({ data }: { data: any }) {
   return (
     <div className="w-full max-w-3xl space-y-5">
       {contracted && (schedule.length > 0 ? (
-        <ScheduleTracker phases={schedule as any} title={`${project.project_name} · باقة ${data.package}`} />
+        <ScheduleTracker projectId={String(project.id)} phases={schedule as any} title={`${project.project_name} · باقة ${data.package}`} />
       ) : (
         <div className={CARD}>
           <h3 className={TITLE}>متابعة مشروعك</h3>

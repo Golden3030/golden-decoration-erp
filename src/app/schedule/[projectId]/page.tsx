@@ -42,6 +42,7 @@ export default function ProjectSchedulePage() {
   const [generating, setGenerating] = useState(false);
   const [isPackage, setIsPackage] = useState(false);
   const [hasFinal, setHasFinal] = useState(false);
+  const [clientApproved, setClientApproved] = useState<string[]>([]);
   const [startDate, setStartDate] = useState("");
   const [pauses, setPauses] = useState<(Pause & { id: string; phase_id: string })[]>([]);
   const [pauseFor, setPauseFor] = useState("");
@@ -83,6 +84,8 @@ export default function ProjectSchedulePage() {
       const phaseIds = ((await supabase.from("project_schedule_phases").select("id").eq("project_id", projectId)).data || []).map((x: any) => String(x.id));
       const pauseRes = await supabase.from("schedule_phase_pauses").select("*").in("phase_id", phaseIds).order("start_date");
       setPauses((pauseRes.data as any) || []);
+      const okRes = await supabase.from("phase_client_approvals").select("phase_id").in("phase_id", phaseIds);
+      setClientApproved((okRes.data || []).map((x: any) => x.phase_id));
       setIsPackage(await isPackageCustomer((projRes.data as any)?.customer_id));
       setPhases(phasesRes.data || []);
       setEngineers(usersRes.data || []);
@@ -167,6 +170,14 @@ export default function ProjectSchedulePage() {
   }
 
   async function approvePhase(phase: Phase) {
+    const photos = await supabase.from("project_gallery_photos").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("phase_name", phase.phase_name).eq("photo_type", "after");
+    if (photos.error) return alert("تعذر التأكد من صور البند: " + photos.error.message);
+    if (!photos.count) {
+      const { data: { user } } = await supabase.auth.getUser();
+      const me = await supabase.from("users").select("role").eq("id", user?.id).single();
+      if (!["admin", "owner"].includes(String(me.data?.role || "").toLowerCase())) return alert("ارفع صورة «بعد التنفيذ» للبند من المعرض قبل اعتماده.");
+      if (!window.confirm("مفيش صورة «بعد التنفيذ» للبند. تعتمده استثناءً؟")) return;
+    }
     await supabase
       .from("project_schedule_phases")
       .update({ status: "approved", actual_end_date: new Date().toISOString().slice(0, 10), review_notes: null, updated_at: new Date().toISOString() })
@@ -264,7 +275,7 @@ export default function ProjectSchedulePage() {
                   </div>
 
                   {phase.status === "approved" ? (
-                    <p className="mb-3 text-sm font-bold text-emerald-400">🔒 تم تنفيذ البند — انتهى {phase.actual_end_date}</p>
+                    <p className="mb-3 text-sm font-bold text-emerald-400">🔒 تم تنفيذ البند — انتهى {phase.actual_end_date}{clientApproved.includes(String(phase.id)) ? " — ✔️ العميل اعتمد" : " — في انتظار اعتماد العميل"}</p>
                   ) : (
                   <div className="grid md:grid-cols-4 gap-3 text-sm mb-3">
                     <div>

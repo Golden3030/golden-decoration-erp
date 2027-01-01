@@ -11,7 +11,7 @@ import { driveUrl, uploadToDrive } from "@/lib/driveClient";
 
 const DEFAULT_SPACES = ["الريسبشن", "غرفة النوم الرئيسية", "غرفة النوم", "المطبخ", "الحمام"];
 const GENERAL = "صور عامة";
-const TYPES: Record<string, string> = { before: "قبل التنفيذ", "3d": "تصميم 3D", during: "أثناء التنفيذ", after: "بعد التنفيذ" };
+const TYPES: Record<string, string> = { drawing: "اللوحة المعتمدة", before: "قبل التنفيذ", "3d": "تصميم 3D", during: "أثناء التنفيذ", after: "بعد التنفيذ" };
 const CARD = "rounded-3xl border border-[#D4AF37]/25 bg-[#07132a] p-5 space-y-3";
 const BTN = "px-3 h-9 rounded-lg border text-xs font-black cursor-pointer disabled:opacity-50";
 
@@ -26,6 +26,8 @@ export default function ProjectGalleryPage() {
   const [spaces, setSpaces] = useState<any[]>([]);
   const [active, setActive] = useState("");
   const [type, setType] = useState("before");
+  const [phase, setPhase] = useState("");
+  const [phaseNames, setPhaseNames] = useState<string[]>([]);
   const [viewer, setViewer] = useState<{ src: string; title: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -43,6 +45,8 @@ export default function ProjectGalleryPage() {
         .select();
       list = seed.data || [];
     }
+    const schedule = await supabase.from("project_schedule_phases").select("phase_name").eq("project_id", projectId).order("sort_order");
+    setPhaseNames((schedule.data || []).map((x: any) => x.phase_name));
     setProject(proj.data);
     setPhotos(pics.data || []);
     setSpaces(list);
@@ -82,7 +86,7 @@ export default function ProjectGalleryPage() {
       const id = await uploadToDrive(image, { projectId, category: 6, name: `${type}-${file.name}` });
       check(await supabase.from("project_gallery_photos").insert({
         project_id: projectId, photo_url: driveUrl(id), photo_type: type,
-        room_location: current === GENERAL ? null : current, uploaded_by: user?.id || null,
+        room_location: current === GENERAL ? null : current, phase_name: phase || null, uploaded_by: user?.id || null,
       }));
     }
   });
@@ -181,6 +185,10 @@ export default function ProjectGalleryPage() {
             <select value={type} onChange={(e) => setType(e.target.value)} className="h-9 rounded-lg bg-[#020B1C] border border-[#243556] px-3 text-xs font-bold">
               {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
+            <select value={phase} onChange={(e) => setPhase(e.target.value)} className="h-9 rounded-lg bg-[#020B1C] border border-[#243556] px-3 text-xs font-bold">
+              <option value="">بدون بند (لا تظهر للعميل)</option>
+              {phaseNames.map((n) => <option key={n} value={n}>بند: {n}</option>)}
+            </select>
             <label className={`${BTN} flex items-center border-[#D4AF37] text-[#D4AF37] ${busy ? "opacity-50" : ""}`}>
               {busy === "upload" ? "جاري الحفظ على Drive..." : "＋ رفع صور"}
               <input type="file" accept="image/*" multiple disabled={!!busy} className="hidden" onChange={(e) => { upload(Array.from(e.target.files || [])); e.target.value = ""; }} />
@@ -208,6 +216,10 @@ export default function ProjectGalleryPage() {
                       </button>
                     </span>
                   </div>
+                  <select value={p.phase_name || ""} aria-label="البند" onChange={(e) => run("link", async () => check(await supabase.from("project_gallery_photos").update({ phase_name: e.target.value || null }).eq("id", p.id)))} className="w-full h-8 bg-[#020B1C] border-t border-[#243556] px-2 text-[11px] font-bold">
+                    <option value="">لا تظهر للعميل</option>
+                    {phaseNames.map((n) => <option key={n} value={n}>بند: {n}</option>)}
+                  </select>
                 </div>
               ))}
             </div>

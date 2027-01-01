@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ItemMedia from "@/components/portal/ItemMedia";
 import { scheduleProgress, phaseState, workDays, applyPauses, pauseDays, PARTIES, type TrackPhase, type Pause } from "@/lib/packageSchedule";
 
 // متابعة التنفيذ للعميل: ملخص، شريط (السابق/الحالي/التالي)، تفاصيل البند، وتقييم المنتهي
@@ -25,7 +26,7 @@ function Countdown({ end }: { end: string }) {
   );
 }
 
-export default function ScheduleTracker({ phases: planned, title }: { phases: (TrackPhase & { pauses?: Pause[] })[]; title: string }) {
+export default function ScheduleTracker({ phases: planned, title, projectId }: { phases: (TrackPhase & { pauses?: Pause[] })[]; title: string; projectId: string }) {
   const today = cairoToday();
   const phases = applyPauses(planned, today);
   const states = phases.map((p) => phaseState(p, today));
@@ -126,6 +127,7 @@ export default function ScheduleTracker({ phases: planned, title }: { phases: (T
         {phase.actual_start_date && (
           <p className="text-gray-400 text-xs font-bold">الفعلي: من {show(phase.actual_start_date)} إلى {show(phase.actual_end_date)}</p>
         )}
+        {st.state !== "upcoming" && <ItemMedia key={phase.phase_name} projectId={projectId} phaseName={phase.phase_name} />}
       </div>
 
       {done.length > 0 && (
