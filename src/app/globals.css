@@ -82,3 +82,9 @@ table.app-table:not(#_), table.app-table:not(#_) *:not(svg):not(path) { font-fam
   .app-table-head:not(#_) { background-color: rgba(212, 175, 55, 0.3) !important; border-bottom: 1px solid rgba(212, 175, 55, 0.2) !important; }
 }
 @media print { .app-table-box:not(#_) { max-height: none !important; overflow: visible !important; } }
+
+/* شريط التمرير الذهبي المعتمد لكل الشاشات */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #020B1C; }
+::-webkit-scrollbar-thumb { background: #D4AF37; border-radius: 9999px; border: 2px solid #020B1C; }
+::-webkit-scrollbar-button { display: none; }

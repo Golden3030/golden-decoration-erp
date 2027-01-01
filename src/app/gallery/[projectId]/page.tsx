@@ -186,7 +186,7 @@ export default function ProjectGalleryPage() {
               {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
             <select value={phase} onChange={(e) => setPhase(e.target.value)} className="h-9 rounded-lg bg-[#020B1C] border border-[#243556] px-3 text-xs font-bold">
-              <option value="">بدون بند (لا تظهر للعميل)</option>
+              <option value="">بدون بند (في معرض المشروع فقط)</option>
               {phaseNames.map((n) => <option key={n} value={n}>بند: {n}</option>)}
             </select>
             <label className={`${BTN} flex items-center border-[#D4AF37] text-[#D4AF37] ${busy ? "opacity-50" : ""}`}>
@@ -217,7 +217,7 @@ export default function ProjectGalleryPage() {
                     </span>
                   </div>
                   <select value={p.phase_name || ""} aria-label="البند" onChange={(e) => run("link", async () => check(await supabase.from("project_gallery_photos").update({ phase_name: e.target.value || null }).eq("id", p.id)))} className="w-full h-8 bg-[#020B1C] border-t border-[#243556] px-2 text-[11px] font-bold">
-                    <option value="">لا تظهر للعميل</option>
+                    <option value="">بدون بند</option>
                     {phaseNames.map((n) => <option key={n} value={n}>بند: {n}</option>)}
                   </select>
                 </div>

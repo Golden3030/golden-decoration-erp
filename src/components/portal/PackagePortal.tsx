@@ -2,6 +2,7 @@
 
 import { PACKAGES, MIN_AREA } from "@/lib/contractPath";
 import ScheduleTracker from "@/components/portal/ScheduleTracker";
+import ProjectExtras from "@/components/portal/ProjectExtras";
 
 // بوابة عميل الباقة: بياناته وباقته، وخطة العمل قبل التعاقد، والمرحلة الجارية بعده. من غير مقايسة أسعار
 const CARD = "bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-3xl p-5 md:p-6 space-y-3 text-right";
@@ -40,6 +41,8 @@ export default function PackagePortal({ data }: { data: any }) {
           <p className="text-gray-400 text-xs font-bold text-center">هتظهر هنا نسبة الإنجاز والبنود ومواعيدها أول ما يتحدد تاريخ بداية الشغل.</p>
         </div>
       ))}
+
+      {contracted && project.id && <ProjectExtras projectId={String(project.id)} />}
 
       {/* بعد التعاقد المتابعة هي الأساس، والبيانات والباقة بتتفتح عند الطلب */}
       <details open={!contracted} className="space-y-5">

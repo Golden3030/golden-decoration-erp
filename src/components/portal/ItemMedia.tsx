@@ -12,7 +12,7 @@ const credentials = () => {
   try { return JSON.parse(sessionStorage.getItem("gd_client_access") || "null"); } catch { return null; }
 };
 
-function Photo({ photo, projectId, title, onOpen }: { photo: any; projectId: string; title: string; onOpen: (src: string, title: string) => void }) {
+export function Photo({ photo, projectId, title, onOpen }: { photo: any; projectId: string; title: string; onOpen: (src: string, title: string) => void }) {
   const [src, setSrc] = useState("");
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -34,20 +34,25 @@ function Photo({ photo, projectId, title, onOpen }: { photo: any; projectId: str
   );
 }
 
-export default function ItemMedia({ projectId, phaseName }: { projectId: string; phaseName: string }) {
+export function usePortalMedia(projectId: string) {
   const [media, setMedia] = useState<any>(null);
-  const [viewer, setViewer] = useState<{ src: string; title: string } | null>(null);
-  const [saving, setSaving] = useState(false);
-
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     const creds = credentials();
     const { data, error } = creds
       ? await supabase.rpc("client_portal_media", { p_mobile: creds.mobile, p_code: creds.code, p_project_id: projectId })
       : await supabase.rpc("client_portal_media_preview", { p_project_id: projectId });
-    if (error) console.error("portal media:", error.message);
+    setFailed(!!error || !data);
     setMedia(data || null);
   }, [projectId]);
   useEffect(() => { load(); }, [load]);
+  return { media, failed, load };
+}
+
+export default function ItemMedia({ projectId, phaseName }: { projectId: string; phaseName: string }) {
+  const { media, failed, load } = usePortalMedia(projectId);
+  const [viewer, setViewer] = useState<{ src: string; title: string } | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const photos: any[] = (media?.photos || []).filter((p: any) => p.phase === phaseName);
   const phase = (media?.phases || []).find((p: any) => p.name === phaseName);
@@ -64,7 +69,8 @@ export default function ItemMedia({ projectId, phaseName }: { projectId: string;
 
   return (
     <div className="space-y-3 border-t border-[#1f2d4d] pt-3">
-      {photos.length === 0 && <p className="text-center text-xs font-bold text-gray-500">تُعرض صور هذا البند فور توثيقها من الموقع.</p>}
+      {failed && <p className="text-center text-xs font-bold text-red-400">تعذر تحميل صور البند.</p>}
+      {!failed && photos.length === 0 && <p className="text-center text-xs font-bold text-gray-500">تُعرض صور هذا البند فور توثيقها من الموقع.</p>}
       {GROUPS.map(([type, label]) => {
         const list = photos.filter((p) => p.type === type);
         return list.length === 0 ? null : (
