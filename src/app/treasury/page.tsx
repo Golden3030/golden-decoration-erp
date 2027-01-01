@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
 import PaymentPlan from "@/components/finance/PaymentPlan";
+import { packageContractValues } from "@/lib/money";
 import DateInput from "@/components/ui/DateInput";
 
 const categoryLabels: Record<string, string> = {
@@ -253,7 +254,10 @@ export default function TreasuryPage() {
         }
       });
       setEstimateNumbersByProject(latestEstimateByProject);
-      setApprovedContractByProject({ ...anyTotalByProject, ...finalTotalByProject });
+      // عميل الباقة: القيمة من سعر الباقة × المساحة، مش من مقايسة قديمة
+      const termsRes = await supabase.from("crm_contract_terms").select("customer_id, path, package");
+      if (termsRes.error) throw termsRes.error;
+      setApprovedContractByProject({ ...anyTotalByProject, ...finalTotalByProject, ...packageContractValues(projRes.data || [], termsRes.data || []) });
       
       const filteredEngineers = (usersRes.data || []).filter((u: any) => String(u.role).toLowerCase() === "engineer");
       setEngineers(filteredEngineers);
@@ -570,13 +574,14 @@ export default function TreasuryPage() {
       if (transErr) throw transErr;
 
       if (catKey === "customer_payment" && linkedInstallmentId && transData) {
-        await supabase
-          .from("project_installments")
-          .update({ 
-            status: "paid",
-            transaction_id: transData.id
-          })
-          .eq("id", linkedInstallmentId);
+        const [inst, paidRows] = await Promise.all([
+          supabase.from("project_installments").select("amount").eq("id", linkedInstallmentId).single(),
+          supabase.from("transactions").select("amount").eq("linked_installment_id", linkedInstallmentId).eq("type", "inflow"),
+        ]);
+        const covered = (paidRows.data || []).reduce((sum: number, t: any) => sum + Number(t.amount || 0), 0);
+        if (inst.data && covered >= Number(inst.data.amount || 0)) {
+          await supabase.from("project_installments").update({ status: "paid", transaction_id: transData.id }).eq("id", linkedInstallmentId);
+        }
       }
 
       await supabase.from("notifications").insert({
@@ -676,7 +681,7 @@ export default function TreasuryPage() {
           font-size: 0.75rem !important;
           font-weight: 500 !important;
           color: #D4AF37 !important;
-          text-align: right !important;
+          text-align: center !important;
           background-color: #020B1C !important;
           border-bottom: 2px solid rgba(212, 175, 55, 0.3) !important;
           padding: 14px 16px !important;
@@ -1360,7 +1365,7 @@ export default function TreasuryPage() {
           </div>
 
         </div>
-        <div className="print:hidden"><PaymentPlan /></div>
+        <div className="print:hidden"><PaymentPlan refreshKey={transactions.length} /></div>
       </section>
 
       {/* 🌟 إعادة هيكلة وتصميم بوب اب كشف الحساب الرقابي بالدستور الملكي */}

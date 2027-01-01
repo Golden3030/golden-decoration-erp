@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
 import DateInput from "@/components/ui/DateInput";
+import { packageContractValues } from "@/lib/money";
 
 interface SubcontractorEV {
   id: string;
@@ -113,6 +114,7 @@ export default function ReportsDashboard() {
   const [dbSubcontractors, setDbSubcontractors] = useState<any[]>([]);
   const [dbTransactions, setDbTransactions] = useState<any[]>([]);
   const [dbEstimates, setDbEstimates] = useState<any[]>([]);
+  const [dbTerms, setDbTerms] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
   
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -143,6 +145,8 @@ export default function ReportsDashboard() {
         setDbSubcontractors(subRes.data || []);
         setDbTransactions(transRes.data || []);
         setDbEstimates(estRes.data || []);
+        const termsRes = await supabase.from("crm_contract_terms").select("customer_id, path, package");
+        setDbTerms(termsRes.data || []);
         setUsersList(usersRes.data || []);
 
       } catch (err: any) {
@@ -172,8 +176,8 @@ export default function ReportsDashboard() {
           finalTotal[row.project_id] = Number(row.grand_total || 0);
         }
       });
-    return { ...anyTotal, ...finalTotal };
-  }, [dbEstimates]);
+    return { ...anyTotal, ...finalTotal, ...packageContractValues(dbProjects, dbTerms) };
+  }, [dbEstimates, dbProjects, dbTerms]);
 
   const getApprovedContractValue = (proj: any) =>
     approvedContractByProject[proj?.id] ?? Number(proj?.contract_value || 0);

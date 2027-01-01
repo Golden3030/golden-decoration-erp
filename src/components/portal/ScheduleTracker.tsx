@@ -119,9 +119,9 @@ export default function ScheduleTracker({ phases: planned, title, projectId }: {
           المخطط: من {show(phase.planned_start_date)} إلى {show(phase.planned_end_date)}
           {phase.planned_start_date && phase.planned_end_date ? ` (${workDays(phase.planned_start_date, phase.planned_end_date)} يوم عمل)` : ""}
         </p>
-        {(phase.pauses || []).map((x) => (
+        {(phase.pauses || []).filter((x) => !x.end_date || pauseDays(x, today) > 0).map((x) => (
           <p key={x.start_date + x.reason} className="text-amber-400 text-xs font-bold">
-            ⏸️ {x.reason} — المسؤول: {PARTIES[x.party] || x.party} — {pauseDays(x, today)} يوم عمل {x.end_date ? "" : "(مستمر)"}
+            {x.end_date ? "توقف سابق: " : "⏸️ "}{x.reason} — المسؤول: {PARTIES[x.party] || x.party} — {pauseDays(x, today)} يوم عمل {x.end_date ? "" : "(مستمر)"}
           </p>
         ))}
         {phase.actual_start_date && (

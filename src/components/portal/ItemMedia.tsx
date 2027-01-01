@@ -70,7 +70,6 @@ export default function ItemMedia({ projectId, phaseName }: { projectId: string;
   return (
     <div className="space-y-3 border-t border-[#1f2d4d] pt-3">
       {failed && <p className="text-center text-xs font-bold text-red-400">تعذر تحميل صور البند.</p>}
-      {!failed && photos.length === 0 && <p className="text-center text-xs font-bold text-gray-500">تُعرض صور هذا البند فور توثيقها من الموقع.</p>}
       {GROUPS.map(([type, label]) => {
         const list = photos.filter((p) => p.type === type);
         return list.length === 0 ? null : (

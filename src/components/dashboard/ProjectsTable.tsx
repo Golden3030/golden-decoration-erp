@@ -1,5 +1,6 @@
 "use client";
 
+import { packageContractValues } from "@/lib/money";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import CollapseTitle, { useCollapse } from "@/components/ui/CollapseTitle";
@@ -57,6 +58,8 @@ export default function ProjectsTable() {
               status,
               created_at,
               area,
+              customer_id,
+              contract_value,
               progress_percentage,
               customers (
                 name
@@ -83,6 +86,9 @@ export default function ProjectsTable() {
         const rawProjects = projectsRes.data || [];
         const rawTransactions = transactionsRes.data || [];
 
+        const termsRes = await supabase.from("crm_contract_terms").select("customer_id, path, package");
+        const packageValues = packageContractValues(rawProjects, termsRes.data || []);
+
         const mapped = rawProjects.map((item: any) => {
           const projectTasks = item.tasks || [];
           const totalTasksCount = projectTasks.length;
@@ -95,7 +101,7 @@ export default function ProjectsTable() {
           const hasOverdueTasks = projectTasks.some((t: any) => t.status !== "completed" && t.due_date < todayStr);
           const projectStatus = hasOverdueTasks ? "متأخر" : "جيد";
 
-          const contractValue = item.estimate_headers?.[0]?.grand_total || Number(item.contract_value || 0);
+          const contractValue = packageValues[item.id] || item.estimate_headers?.[0]?.grand_total || Number(item.contract_value || 0);
 
           const totalCollectedForProject = rawTransactions
             .filter((trans: any) => trans.project_id === item.id)

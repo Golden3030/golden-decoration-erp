@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { Trash2 } from "lucide-react";
 import DateInput from "@/components/ui/DateInput";
+import { allocatePayments, packageContractValues } from "@/lib/money";
 
 // خطة دفعات العقود (مكانها المالية). ربط الاستحقاق بمرحلة بنفس أرقام مراحل المشاريع
 const STAGES = ["التعديل المعماري", "أعمال المباني", "تأسيس السباكة", "تأسيس الكهرباء", "المحارة والمصيص", "الجبس بورد والأسقف", "الأرضيات", "تأسيس الدهانات", "الأبواب والنجارة", "الألوميتال والشبابيك", "التشطيبات النهائية", "النظافة والتسليم"];
@@ -17,7 +18,8 @@ function stageCumulative(stageId: number, excluded: number[]) {
   return total ? Math.round((upto / total) * 100) : 0;
 }
 
-export default function PaymentPlan() {
+export default function PaymentPlan({ refreshKey = 0 }: { refreshKey?: number }) {
+  const [received, setReceived] = useState(0);
   const [projects, setProjects] = useState<any[]>([]);
   const [projectId, setProjectId] = useState("");
   const [rows, setRows] = useState<any[]>([]);
@@ -35,19 +37,26 @@ export default function PaymentPlan() {
         const { data } = await supabase.from("users").select("role").eq("id", user.id).single();
         setCanEdit(["admin", "owner", "manager", "accountant"].includes(String(data?.role || "").toLowerCase()));
       }
-      const res = await supabase.from("projects").select("id, project_name, contract_value, progress_percentage, stages_exclusions").order("project_name");
+      const res = await supabase.from("projects").select("id, project_name, customer_id, area, contract_value, progress_percentage, stages_exclusions").order("project_name");
       if (res.error) alert("تعذر تحميل المشاريع: " + res.error.message);
-      setProjects(res.data || []);
+      const terms = await supabase.from("crm_contract_terms").select("customer_id, path, package");
+      const values = packageContractValues(res.data || [], terms.data || []);
+      setProjects((res.data || []).map((p: any) => ({ ...p, contract_value: values[p.id] ?? p.contract_value })));
     })();
   }, []);
 
   const load = async (id: string) => {
-    if (!id) return setRows([]);
+    if (!id) {
+      setReceived(0);
+      return setRows([]);
+    }
+    const paid = await supabase.from("transactions").select("amount").eq("project_id", id).eq("type", "inflow");
+    setReceived((paid.data || []).reduce((s, t) => s + Number(t.amount || 0), 0));
     const { data, error } = await supabase.from("project_installments").select("*").eq("project_id", id).order("due_date", { ascending: true });
     if (error) alert("تعذر تحميل الدفعات: " + error.message);
     setRows(data || []);
   };
-  useEffect(() => { load(projectId); }, [projectId]);
+  useEffect(() => { load(projectId); }, [projectId, refreshKey]);
 
   const project = projects.find((p) => String(p.id) === projectId);
   const value = Number(project?.contract_value || 0);
@@ -87,15 +96,15 @@ export default function PaymentPlan() {
 
       {project && (
         <>
-          <p className="text-xs font-bold text-gray-400">إجمالي العقد: {value.toLocaleString("en-US")} ج.م — المجدول: {planned}%</p>
+          <p className="text-xs font-bold text-gray-400">إجمالي العقد: {value.toLocaleString("en-US")} ج.م — المجدول: {planned}% — المدفوع الفعلي: {received.toLocaleString("en-US")} ج.م</p>
           <div className="overflow-x-auto">
             <table className="app-table w-full">
               <thead>
                 <tr><th>الدفعة</th><th>المرحلة</th><th>النسبة</th><th>القيمة (ج.م)</th><th>الاستحقاق</th><th>السداد</th><th></th></tr>
               </thead>
               <tbody>
-                {rows.map((r) => {
-                  const due = r.status !== "paid" && r.linked_stage_id && Number(project.progress_percentage || 0) >= stageCumulative(r.linked_stage_id, project.stages_exclusions || []);
+                {allocatePayments(rows, received).map((r: any) => {
+                  const due = r.remaining > 0 && r.linked_stage_id && Number(project.progress_percentage || 0) >= stageCumulative(r.linked_stage_id, project.stages_exclusions || []);
                   return (
                     <tr key={r.id}>
                       <td>{r.milestone_name}</td>
@@ -103,8 +112,8 @@ export default function PaymentPlan() {
                       <td>{r.percentage}%</td>
                       <td>{Number(r.amount).toLocaleString("en-US")}</td>
                       <td>{r.due_date || "مع تقدم التنفيذ"}</td>
-                      <td>{r.status === "paid" ? "تم السداد ✓" : due ? "مستحقة الآن 🚨" : "في انتظار الموعد"}</td>
-                      <td>{canEdit && r.status !== "paid" && <button type="button" onClick={() => remove(r.id)} className="text-rose-400 cursor-pointer" aria-label="حذف"><Trash2 size={14} /></button>}</td>
+                      <td>{r.remaining <= 0 ? "تم السداد ✓" : r.covered > 0 ? `مدفوع ${r.covered.toLocaleString("en-US")} — باقي ${r.remaining.toLocaleString("en-US")}` : due ? "مستحقة الآن 🚨" : "في انتظار الموعد"}</td>
+                      <td>{canEdit && r.covered === 0 && <button type="button" onClick={() => remove(r.id)} className="text-rose-400 cursor-pointer" aria-label="حذف"><Trash2 size={14} /></button>}</td>
                     </tr>
                   );
                 })}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ImageViewer from "@/components/projects/ImageViewer";
 import { Photo, usePortalMedia } from "@/components/portal/ItemMedia";
+import { allocatePayments } from "@/lib/money";
 
 const CARD = "bg-[#07132a] border-2 border-[#D4AF37]/20 rounded-3xl p-5 space-y-3 text-right";
 const TITLE = "text-[#D4AF37] text-base font-black border-b border-[#1f2d4d] pb-2";
@@ -15,7 +16,8 @@ export default function ProjectExtras({ projectId }: { projectId: string }) {
   const [viewer, setViewer] = useState<{ src: string; title: string } | null>(null);
   if (failed) return <p className="text-center text-xs font-bold text-red-400">تعذر تحميل الدفعات والصور. حدّث الصفحة أو تواصل معنا.</p>;
   if (!media) return null;
-  const payments: any[] = media.payments || [];
+  const received = Number(media.received || 0);
+  const payments: any[] = allocatePayments<any>(media.payments || [], received);
   const photos: any[] = media.photos || [];
   const spaces = Array.from(new Set(photos.map((p) => p.space || "صور عامة")));
 
@@ -23,6 +25,7 @@ export default function ProjectExtras({ projectId }: { projectId: string }) {
     <>
       <div className={CARD}>
         <h3 className={TITLE}>💳 دفعاتك</h3>
+        <p className="text-sm font-black text-emerald-400">إجمالي المدفوع: {money(received)} ج.م</p>
         {payments.length === 0 && <p className="text-center text-xs font-bold text-gray-500">تُعرض خطة الدفعات فور اعتمادها.</p>}
         {payments.map((p, i) => (
           <div key={i} className="flex justify-between gap-3 text-sm">
@@ -32,7 +35,9 @@ export default function ProjectExtras({ projectId }: { projectId: string }) {
             </div>
             <div className="text-left shrink-0">
               <p className="text-[#D4AF37] font-black">{money(p.amount)} ج.م</p>
-              <p className={`text-[11px] font-bold ${p.paid ? "text-emerald-400" : "text-amber-400"}`}>{p.paid ? "تم السداد ✓" : "لم تُسدد"}</p>
+              <p className={`text-[11px] font-bold ${p.remaining <= 0 ? "text-emerald-400" : "text-amber-400"}`}>
+                {p.remaining <= 0 ? "تم السداد ✓" : p.covered > 0 ? `مدفوع ${money(p.covered)} — باقي ${money(p.remaining)}` : "لم تُسدد"}
+              </p>
             </div>
           </div>
         ))}
