@@ -41,6 +41,7 @@ export default function ProjectSchedulePage() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [isPackage, setIsPackage] = useState(false);
+  const [hasFinal, setHasFinal] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [pauses, setPauses] = useState<(Pause & { id: string; phase_id: string })[]>([]);
   const [pauseFor, setPauseFor] = useState("");
@@ -77,6 +78,8 @@ export default function ProjectSchedulePage() {
       ]);
 
       setProject(projRes.data);
+      const finalRes = await supabase.from("estimate_headers").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("status", "نهائية");
+      setHasFinal((finalRes.count || 0) > 0);
       const phaseIds = ((await supabase.from("project_schedule_phases").select("id").eq("project_id", projectId)).data || []).map((x: any) => String(x.id));
       const pauseRes = await supabase.from("schedule_phase_pauses").select("*").in("phase_id", phaseIds).order("start_date");
       setPauses((pauseRes.data as any) || []);
@@ -224,7 +227,7 @@ export default function ProjectSchedulePage() {
 
         {phases.length === 0 ? (
           <div className="rounded-2xl border border-[#243556] bg-[#0A1730] p-10 text-center">
-            <p className="text-[#8AA1C9] mb-5">مفيش جدول زمني لسه لهذا المشروع. {isPackage ? "عميل باقة: 8 مراحل بمدد ثابتة، والجمعة إجازة." : "هيتولد تلقائياً من بنود المقايسة المعتمدة."}</p>
+            <p className="text-[#8AA1C9] mb-5">مفيش جدول زمني لسه لهذا المشروع. {isPackage ? "عميل باقة: 8 مراحل بمدد ثابتة، والجمعة إجازة." : hasFinal ? "يُنشأ من بنود المقايسة المعتمدة." : "يتاح إنشاؤه فور اعتماد المقايسة النهائية للعميل."}</p>
             {isPackage && (
               <div className="max-w-xs mx-auto mb-4 space-y-1 text-right">
                 <label className="text-[#8AA1C9] text-xs block">تاريخ بداية الشغل</label>
@@ -233,6 +236,7 @@ export default function ProjectSchedulePage() {
               </div>
             )}
             {errorMsg && <p className="text-red-400 text-sm mb-4">{errorMsg}</p>}
+            {(isPackage || hasFinal) && (
             <button
               onClick={handleGenerate}
               disabled={generating}
@@ -240,6 +244,7 @@ export default function ProjectSchedulePage() {
             >
               {generating ? <Loader2 className="animate-spin w-4 h-4 inline" /> : "⚡ توليد الجدول الزمني تلقائياً"}
             </button>
+            )}
           </div>
         ) : (
           <div className="space-y-4">

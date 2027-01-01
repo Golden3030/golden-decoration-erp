@@ -165,7 +165,8 @@ function ProjectsPageInner() {
   }, []);
 
   // مسار التعاقد والجدول الزمني للمشروع المختار: لو فيه جدول (أو باقة) فهو المصدر الوحيد
-  const [scheduleInfo, setScheduleInfo] = useState<{ id: string; path: string; packageName: string; phases: any[] }>({ id: "", path: "", packageName: "", phases: [] });
+  const [scheduleInfo, setScheduleInfo] = useState<{ id: string; path: string; packageName: string; phases: any[]; hasFinal: boolean }>({ id: "", path: "", packageName: "", phases: [], hasFinal: false });
+  const [scheduleReload, setScheduleReload] = useState(0);
   const [uploadingPlan, setUploadingPlan] = useState(false);
   // عمود "مسار التعاقد" في جدول المشاريع
   const [pathByCustomer, setPathByCustomer] = useState<Record<string, string>>({});
@@ -177,7 +178,7 @@ function ProjectsPageInner() {
   }, []);
   const [planUrl, setPlanUrl] = useState("");
   useEffect(() => {
-    setScheduleInfo({ id: "", path: "", packageName: "", phases: [] });
+    setScheduleInfo({ id: "", path: "", packageName: "", phases: [], hasFinal: false });
     setPlanUrl((selectedProject as any)?.plan_url || "");
     const id = selectedProject?.id;
     if (!id) return;
@@ -187,11 +188,15 @@ function ProjectsPageInner() {
       if (phases.error) throw phases.error;
       const terms = await supabase.from("crm_contract_terms").select("path, package").eq("customer_id", selectedProject?.customer_id).maybeSingle();
       if (terms.error) throw terms.error;
-      if (!cancelled) setScheduleInfo({ id, path: terms.data?.path || "", packageName: terms.data?.path === "package" ? terms.data?.package || "" : "", phases: phases.data || [] });
+      const final = await supabase.from("estimate_headers").select("id", { count: "exact", head: true }).eq("project_id", id).eq("status", "نهائية");
+      if (final.error) throw final.error;
+      if (!cancelled) setScheduleInfo({ hasFinal: (final.count || 0) > 0, id, path: terms.data?.path || "", packageName: terms.data?.path === "package" ? terms.data?.package || "" : "", phases: phases.data || [] });
     })().catch((e) => alert("تعذر تحميل مسار التعاقد والجدول: " + e.message));
     return () => { cancelled = true; };
-  }, [selectedProject?.id]);
+  }, [selectedProject?.id, scheduleReload]);
   const fromSchedule = scheduleInfo.phases.length > 0 || scheduleInfo.path === "package";
+  // إشراف/ثابتة من غير مقايسة نهائية: مفيش خطة عمل لسه
+  const awaitingEstimate = !!scheduleInfo.id && !fromSchedule && !scheduleInfo.hasFinal;
 
   async function uploadPlan(file?: File) {
     if (!file || !selectedProject) return;
@@ -981,32 +986,32 @@ function ProjectsPageInner() {
                   </div>
 
                   {/* زر حفظ المشروع الفاخر والمحصن تماماً */}
-                  <div className="pt-4 border-t border-[#D4AF37]/20 flex flex-wrap justify-end gap-2 select-none">
+                  <div className="pt-4 border-t border-[#D4AF37]/20 grid grid-cols-2 gap-2 select-none">
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/project-materials/${selectedProject.id}`); }}
-                      className="px-3 py-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-blue-300 border border-blue-400/50 hover:shadow-[0_0_20px_rgba(96,165,250,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
+                      className="w-full h-10 px-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-blue-300 border border-blue-400/50 hover:shadow-[0_0_20px_rgba(96,165,250,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
                     >
                       📦 خامات وكميات المشروع
                     </button>
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/gallery/${selectedProject.id}`); }}
-                      className="px-3 py-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-purple-300 border border-purple-400/50 hover:shadow-[0_0_20px_rgba(192,132,252,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
+                      className="w-full h-10 px-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-purple-300 border border-purple-400/50 hover:shadow-[0_0_20px_rgba(192,132,252,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
                     >
                       🖼️ معرض قبل/بعد
                     </button>
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/snags/${selectedProject.id}`); }}
-                      className="px-3 py-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-amber-400 border border-amber-500/50 hover:shadow-[0_0_20px_rgba(245,158,11,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
+                      className="w-full h-10 px-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-amber-400 border border-amber-500/50 hover:shadow-[0_0_20px_rgba(245,158,11,0.3)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
                     >
                       📸 ملاحظات الجودة
                     </button>
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/schedule/${selectedProject.id}`); }}
-                      className="px-3 py-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#7FD1D9] border border-[#7FD1D9]/60 hover:shadow-[0_0_20px_rgba(127,209,217,0.35)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
+                      className="w-full h-10 px-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#7FD1D9] border border-[#7FD1D9]/60 hover:shadow-[0_0_20px_rgba(127,209,217,0.35)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none"
                     >
                       📅 الجدول الزمني للمشروع
                     </button>
@@ -1014,7 +1019,7 @@ function ProjectsPageInner() {
                       type="button" 
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleUpdateProject(e); }} // 👈 تم تفعيل الحصانة البرمجية للاعراض المباشر
                       disabled={saving}
-                      className="px-3 py-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
+                      className="col-span-2 w-full h-10 px-2 rounded-lg bg-gradient-to-b from-[#0c1e3d] to-[#040e20] text-[#D4AF37] border border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.25)] hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] hover:scale-[1.03] active:scale-95 transition-all duration-300 cursor-pointer text-xs flex items-center justify-center gap-1.5 select-none relative overflow-hidden disabled:opacity-50"
                     >
                       {saving ? <Loader2 className="animate-spin w-3.5 h-3.5" /> : "💾 حفظ التعديلات الإدارية للمشروع"}
                       <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent shadow-[0_-1px_6px_rgba(212,175,55,0.8)]" />
@@ -1046,7 +1051,7 @@ function ProjectsPageInner() {
                     
                     <div className="text-center">
                       <span className="text-[9px] text-gray-200 block font-bold mb-1">المرحلة الجارية ميدانياً:</span>
-                      <span className="text-base font-black text-[#D4AF37] block leading-none">{currentExecutionStageLabel}</span>
+                      <span className="text-base font-black text-[#D4AF37] block leading-none">{awaitingEstimate ? "بانتظار اعتماد المقايسة" : currentExecutionStageLabel}</span>
                     </div>
 
                     <div className="w-full flex justify-center pt-1">{remainingTimeBadge}</div>
@@ -1130,7 +1135,11 @@ function ProjectsPageInner() {
 
               {/* كارت خطة العمل والمراحل الإنشائية الـ 12 */}
               {fromSchedule && scheduleInfo.id ? (
-                <SchedulePlanCard projectId={scheduleInfo.id} packageName={scheduleInfo.packageName} phases={scheduleInfo.phases} />
+                <SchedulePlanCard key={scheduleInfo.id} projectId={scheduleInfo.id} packageName={scheduleInfo.packageName} phases={scheduleInfo.phases} startDate={(selectedProject as any)?.start_date || ""} onGenerated={() => setScheduleReload((n) => n + 1)} />
+              ) : awaitingEstimate ? (
+                <div className="bg-[#07132a] border border-[#D4AF37]/40 rounded-[2rem] p-6 text-center text-sm font-black text-[#D4AF37]">
+                  🗓️ تُعرض خطة العمل فور اعتماد المقايسة النهائية للعميل.
+                </div>
               ) : (
               <div className="bg-[#07132a] border border-[#D4AF37] rounded-[2rem] p-6 space-y-4 shadow-2xl relative w-full text-xs md:text-sm">
                 <p className="text-[#D4AF37] font-black text-sm md:text-base border-b border-[#D4AF37] pb-3 flex items-center gap-2 select-none">

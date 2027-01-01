@@ -3,159 +3,218 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import { Loader2, ArrowRight, Camera, Star, Trash2 } from "lucide-react";
+import { ArrowRight, Star, Trash2 } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
+import ImageViewer from "@/components/projects/ImageViewer";
 import { toSizedDataUrl } from "@/lib/cadTypes";
 import { driveUrl, uploadToDrive } from "@/lib/driveClient";
 
+const DEFAULT_SPACES = ["الريسبشن", "غرفة النوم الرئيسية", "غرفة النوم", "المطبخ", "الحمام"];
+const GENERAL = "صور عامة";
+const TYPES: Record<string, string> = { before: "قبل التنفيذ", "3d": "تصميم 3D", during: "أثناء التنفيذ", after: "بعد التنفيذ" };
+const CARD = "rounded-3xl border border-[#D4AF37]/25 bg-[#07132a] p-5 space-y-3";
+const BTN = "px-3 h-9 rounded-lg border text-xs font-black cursor-pointer disabled:opacity-50";
+
 export default function ProjectGalleryPage() {
-  const params = useParams();
   const router = useRouter();
-  const projectId = params?.projectId as string;
+  const projectId = useParams()?.projectId as string;
 
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
+  const [busy, setBusy] = useState("");
   const [project, setProject] = useState<any>(null);
   const [photos, setPhotos] = useState<any[]>([]);
-  const [currentUserId, setCurrentUserId] = useState("");
+  const [spaces, setSpaces] = useState<any[]>([]);
+  const [active, setActive] = useState("");
+  const [type, setType] = useState("before");
+  const [viewer, setViewer] = useState<{ src: string; title: string } | null>(null);
 
-  const [photoType, setPhotoType] = useState<"before" | "after">("before");
-  const [roomLocation, setRoomLocation] = useState("");
-  const [caption, setCaption] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
-
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) setCurrentUserId(user.id);
-
-    const [projRes, photosRes] = await Promise.all([
-      supabase.from("projects").select("project_name, project_code").eq("id", projectId).single(),
+  const load = useCallback(async () => {
+    const [proj, pics, rooms] = await Promise.all([
+      supabase.from("projects").select("project_name, area, plan_url").eq("id", projectId).single(),
       supabase.from("project_gallery_photos").select("*").eq("project_id", projectId).order("created_at", { ascending: false }),
+      supabase.from("project_spaces").select("*").eq("project_id", projectId).order("sort_order"),
     ]);
-    setProject(projRes.data);
-    setPhotos(photosRes.data || []);
+    const error = proj.error || pics.error || rooms.error;
+    if (error) alert("تعذر تحميل المعرض: " + error.message);
+    let list = rooms.data || [];
+    if (!rooms.error && !list.length) {
+      const seed = await supabase.from("project_spaces")
+        .upsert(DEFAULT_SPACES.map((name, i) => ({ project_id: projectId, name, sort_order: i })), { onConflict: "project_id,name", ignoreDuplicates: true })
+        .select();
+      list = seed.data || [];
+    }
+    setProject(proj.data);
+    setPhotos(pics.data || []);
+    setSpaces(list);
     setLoading(false);
   }, [projectId]);
 
-  useEffect(() => { if (projectId) loadAll(); }, [projectId, loadAll]);
+  useEffect(() => { if (projectId) load(); }, [projectId, load]);
 
-  async function handleUpload() {
-    if (files.length === 0) {
-      alert("اختار صورة واحدة على الأقل.");
-      return;
-    }
-    setUploading(true);
+  if (loading) return <PageLoader text="جاري تجهيز معرض المشروع" />;
+
+  const names: string[] = spaces.map((s) => s.name);
+  // صور قديمة من غير فراغ معروف بتفضل ظاهرة تحت "صور عامة"
+  const spaceOf = (p: any) => (names.includes(p.room_location) ? p.room_location : GENERAL);
+  const tabs = photos.some((p) => spaceOf(p) === GENERAL) ? [...names, GENERAL] : names;
+  const current = tabs.includes(active) ? active : tabs[0] || "";
+  const space = spaces.find((s) => s.name === current);
+  const inSpace = photos.filter((p) => spaceOf(p) === current);
+  const latest = (t: string) => inSpace.find((p) => p.photo_type === t);
+
+  const run = async (label: string, job: () => Promise<void>) => {
+    setBusy(label);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      for (const file of files) {
-        // ضغط ثم رفع إلى فولدر "06-معرض قبل وبعد" على Google Drive
-        const image = await (await fetch(await toSizedDataUrl(URL.createObjectURL(file), 2400))).blob();
-        const id = await uploadToDrive(image, { projectId, category: 6, name: `${photoType}-${file.name}` });
-
-        await supabase.from("project_gallery_photos").insert({
-          project_id: projectId,
-          photo_url: driveUrl(id),
-          photo_type: photoType,
-          room_location: roomLocation || null,
-          caption: caption || null,
-          uploaded_by: user?.id || null,
-        });
-      }
-      setRoomLocation("");
-      setCaption("");
-      setFiles([]);
-      loadAll();
-    } catch (err: any) {
-      alert("حصل خطأ أثناء الرفع: " + err.message);
+      await job();
+      await load();
+    } catch (e: any) {
+      alert("تعذر إتمام العملية: " + e.message);
     } finally {
-      setUploading(false);
+      setBusy("");
     }
-  }
+  };
+  const check = ({ error }: { error: any }) => { if (error) throw error; };
 
-  async function toggleFeatured(photo: any) {
-    await supabase.from("project_gallery_photos").update({ is_featured: !photo.is_featured }).eq("id", photo.id);
-    loadAll();
-  }
+  const upload = (files: File[]) => files.length && run("upload", async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    for (const file of files) {
+      const image = await (await fetch(await toSizedDataUrl(URL.createObjectURL(file), 2400))).blob();
+      const id = await uploadToDrive(image, { projectId, category: 6, name: `${type}-${file.name}` });
+      check(await supabase.from("project_gallery_photos").insert({
+        project_id: projectId, photo_url: driveUrl(id), photo_type: type,
+        room_location: current === GENERAL ? null : current, uploaded_by: user?.id || null,
+      }));
+    }
+  });
 
-  async function deletePhoto(photo: any) {
-    if (!confirm("تأكيد حذف الصورة؟")) return;
-    await supabase.from("project_gallery_photos").delete().eq("id", photo.id);
-    loadAll();
-  }
+  const addSpace = () => {
+    const name = window.prompt("اسم الفراغ الجديد")?.trim();
+    if (!name) return;
+    if (names.includes(name) || name === GENERAL) return alert("الاسم ده موجود بالفعل.");
+    run("space", async () => {
+      check(await supabase.from("project_spaces").insert({ project_id: projectId, name, sort_order: spaces.length }));
+      setActive(name);
+    });
+  };
 
-  if (loading) {
-    return <PageLoader text="جاري تحميل معرض المشروع Golden Decoration ERP" />;
-  }
+  const renameSpace = () => {
+    const name = window.prompt("الاسم الجديد للفراغ", current)?.trim();
+    if (!name || name === current) return;
+    if (names.includes(name) || name === GENERAL) return alert("الاسم ده موجود بالفعل.");
+    run("space", async () => {
+      check(await supabase.from("project_spaces").update({ name }).eq("id", space.id));
+      check(await supabase.from("project_gallery_photos").update({ room_location: name }).eq("project_id", projectId).eq("room_location", current));
+      setActive(name);
+    });
+  };
 
-  const beforePhotos = photos.filter((p) => p.photo_type === "before");
-  const afterPhotos = photos.filter((p) => p.photo_type === "after");
+  const removeSpace = () => {
+    if (inSpace.length) return alert("الفراغ فيه صور. انقل الاسم أو احذف الصور الأول.");
+    if (!window.confirm(`حذف فراغ «${current}»؟`)) return;
+    run("space", async () => check(await supabase.from("project_spaces").delete().eq("id", space.id)));
+  };
+
+  const open = (p: any) => setViewer({ src: p.photo_url, title: `${current} · ${TYPES[p.photo_type] || ""}` });
 
   return (
-    <div className="min-h-screen bg-[#020B1C] text-white p-6 md:p-10" dir="rtl">
-      <style jsx global>{`
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: #020B1C; }
-        ::-webkit-scrollbar-thumb { background: #D4AF37; border-radius: 9999px; border: 2px solid #020B1C; }
-        ::-webkit-scrollbar-button { display: none; }
-      `}</style>
-      <div className="max-w-5xl mx-auto">
-        <button onClick={() => router.back()} className="flex items-center gap-1.5 text-[#D4AF37] text-sm mb-6 hover:opacity-80">
+    <div className="min-h-screen bg-[#020B1C] text-white p-4 md:p-8" dir="rtl">
+      <div className="max-w-4xl mx-auto space-y-5">
+        <button onClick={() => router.back()} className="flex items-center gap-1.5 text-[#D4AF37] text-sm font-bold cursor-pointer">
           <ArrowRight size={16} /> رجوع
         </button>
-
-        <h1 className="text-2xl font-bold mb-8">معرض قبل / بعد — {project?.project_name}</h1>
-
-        <div className="rounded-2xl border border-[#243556] bg-[#0A1730] p-6 mb-10 space-y-4">
-          <div className="grid md:grid-cols-3 gap-3">
-            <select value={photoType} onChange={(e) => setPhotoType(e.target.value as "before" | "after")} className="h-10 rounded-xl bg-[#020B1C] border border-[#243556] px-3 text-sm">
-              <option value="before">📷 قبل التنفيذ</option>
-              <option value="after">✨ بعد التنفيذ</option>
-            </select>
-            <input value={roomLocation} onChange={(e) => setRoomLocation(e.target.value)} placeholder="المكان (مثال: المطبخ)" className="h-10 rounded-xl bg-[#020B1C] border border-[#243556] px-3 text-sm" />
-            <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="وصف مختصر (اختياري)" className="h-10 rounded-xl bg-[#020B1C] border border-[#243556] px-3 text-sm" />
-          </div>
-          <label className="flex items-center gap-2 text-sm text-[#8AA1C9] cursor-pointer w-fit px-4 py-2 rounded-xl border border-dashed border-[#243556] hover:border-[#D4AF37]">
-            <Camera size={16} /> اختيار صور ({files.length})
-            <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
-          </label>
-          <button onClick={handleUpload} disabled={uploading} className="px-5 py-2 rounded-xl bg-[#D4AF37] text-[#020B1C] font-bold text-sm disabled:opacity-50">
-            {uploading ? <Loader2 className="animate-spin w-4 h-4" /> : "رفع الصور"}
-          </button>
+        <div>
+          <h1 className="text-2xl font-black text-[#D4AF37]">معرض التحوّل</h1>
+          <p className="text-xs font-bold text-gray-400">{project?.project_name}{project?.area ? ` · ${project.area} م²` : ""}</p>
         </div>
 
-        {["before", "after"].map((type) => {
-          const list = type === "before" ? beforePhotos : afterPhotos;
-          return (
-            <div key={type} className="mb-10">
-              <h2 className="text-lg font-bold mb-4 text-[#D4AF37]">{type === "before" ? "📷 قبل التنفيذ" : "✨ بعد التنفيذ"} ({list.length})</h2>
-              {list.length === 0 ? (
-                <p className="text-[#8AA1C9] text-sm">مفيش صور مضافة لسه.</p>
-              ) : (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  {list.map((p) => (
-                    <div key={p.id} className="relative group rounded-xl overflow-hidden border border-[#243556]">
-                      <img src={p.photo_url} alt={p.caption || ""} className="w-full h-36 object-cover" />
-                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
-                        {p.room_location && <span className="text-xs text-white">{p.room_location}</span>}
-                        <div className="flex gap-2">
-                          <button onClick={() => toggleFeatured(p)} className={`p-1.5 rounded-lg ${p.is_featured ? "bg-amber-500 text-[#020B1C]" : "bg-white/10 text-white"}`}>
-                            <Star size={14} fill={p.is_featured ? "currentColor" : "none"} />
-                          </button>
-                          <button onClick={() => deletePhoto(p)} className="p-1.5 rounded-lg bg-red-500/20 text-red-400">
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </div>
-                      {p.is_featured && <span className="absolute top-1.5 right-1.5 text-amber-400"><Star size={14} fill="currentColor" /></span>}
-                    </div>
-                  ))}
-                </div>
-              )}
+        <div className={CARD}>
+          <h2 className="text-sm font-black text-[#D4AF37]">المخطط المعماري</h2>
+          {project?.plan_url ? (
+            <button type="button" onClick={() => setViewer({ src: project.plan_url, title: "المخطط المعماري" })} className="w-full cursor-zoom-in">
+              <img src={project.plan_url} alt="المخطط المعماري" className="w-full max-h-64 object-contain rounded-xl bg-white" />
+            </button>
+          ) : (
+            <p className="text-center text-xs font-bold text-gray-400 py-6">يُعرض المخطط فور رفعه من شاشة المشروع.</p>
+          )}
+        </div>
+
+        <div className={CARD}>
+          <h2 className="text-sm font-black text-[#D4AF37]">فراغات الوحدة</h2>
+          <div className="flex flex-wrap gap-2">
+            {tabs.map((n) => (
+              <button key={n} type="button" onClick={() => setActive(n)} className={`${BTN} rounded-full ${n === current ? "border-[#D4AF37] bg-[#D4AF37]/15 text-[#D4AF37]" : "border-[#243556] text-white"}`}>
+                {n} ({photos.filter((p) => spaceOf(p) === n).length})
+              </button>
+            ))}
+            <button type="button" onClick={addSpace} className={`${BTN} rounded-full border-dashed border-[#D4AF37]/60 text-[#D4AF37]`}>＋ إضافة فراغ</button>
+          </div>
+          {space && (
+            <div className="flex gap-4 text-xs font-bold">
+              <button type="button" onClick={renameSpace} className="text-gray-300 underline cursor-pointer">تعديل الاسم</button>
+              <button type="button" onClick={removeSpace} className="text-rose-400 underline cursor-pointer">حذف الفراغ</button>
             </div>
-          );
-        })}
+          )}
+        </div>
+
+        <div className={CARD}>
+          <h2 className="text-sm font-black text-[#D4AF37]">{current} · قبل وبعد</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {["before", "after"].map((t) => {
+              const p = latest(t);
+              return (
+                <div key={t} className="space-y-1">
+                  <p className="text-[11px] font-bold text-gray-400 text-center">{TYPES[t]}</p>
+                  {p ? (
+                    <button type="button" onClick={() => open(p)} className="w-full cursor-zoom-in">
+                      <img src={p.photo_url} alt={TYPES[t]} className="w-full h-44 object-cover rounded-xl" />
+                    </button>
+                  ) : (
+                    <div className="h-44 rounded-xl bg-[#020B1C] border border-dashed border-[#243556] flex items-center justify-center text-center text-[11px] font-bold text-gray-500 p-3">
+                      تُضاف اللقطة فور توثيقها من الموقع
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap gap-2 items-center justify-center pt-2">
+            <select value={type} onChange={(e) => setType(e.target.value)} className="h-9 rounded-lg bg-[#020B1C] border border-[#243556] px-3 text-xs font-bold">
+              {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <label className={`${BTN} flex items-center border-[#D4AF37] text-[#D4AF37] ${busy ? "opacity-50" : ""}`}>
+              {busy === "upload" ? "جاري الحفظ على Drive..." : "＋ رفع صور"}
+              <input type="file" accept="image/*" multiple disabled={!!busy} className="hidden" onChange={(e) => { upload(Array.from(e.target.files || [])); e.target.value = ""; }} />
+            </label>
+          </div>
+        </div>
+
+        {inSpace.length > 0 && (
+          <div className={CARD}>
+            <h2 className="text-sm font-black text-[#D4AF37]">معرض اللقطات</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {inSpace.map((p) => (
+                <div key={p.id} className="rounded-xl overflow-hidden border border-[#243556] bg-[#020B1C]">
+                  <button type="button" onClick={() => open(p)} className="w-full cursor-zoom-in">
+                    <img src={p.photo_url} alt={p.caption || TYPES[p.photo_type] || ""} className="w-full h-32 object-cover" />
+                  </button>
+                  <div className="flex items-center justify-between px-2 py-1.5 text-[11px] font-bold text-gray-300">
+                    <span>{TYPES[p.photo_type] || p.photo_type}</span>
+                    <span className="flex gap-2">
+                      <button type="button" aria-label="تمييز" onClick={() => run("star", async () => check(await supabase.from("project_gallery_photos").update({ is_featured: !p.is_featured }).eq("id", p.id)))} className="text-amber-400 cursor-pointer">
+                        <Star size={14} fill={p.is_featured ? "currentColor" : "none"} />
+                      </button>
+                      <button type="button" aria-label="حذف" onClick={() => window.confirm("تأكيد حذف الصورة؟") && run("delete", async () => check(await supabase.from("project_gallery_photos").delete().eq("id", p.id)))} className="text-rose-400 cursor-pointer">
+                        <Trash2 size={14} />
+                      </button>
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
+      {viewer && <ImageViewer src={viewer.src} title={viewer.title} onClose={() => setViewer(null)} />}
     </div>
   );
 }
