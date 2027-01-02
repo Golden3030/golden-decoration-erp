@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { Trash2 } from "lucide-react";
 import DateInput from "@/components/ui/DateInput";
-import { allocatePayments, packageContractValues } from "@/lib/money";
+import { allocatePayments, packageContractValues, zeroUnsigned } from "@/lib/money";
 
 // خطة دفعات العقود (مكانها المالية). ربط الاستحقاق بمرحلة بنفس أرقام مراحل المشاريع
 const STAGES = ["التعديل المعماري", "أعمال المباني", "تأسيس السباكة", "تأسيس الكهرباء", "المحارة والمصيص", "الجبس بورد والأسقف", "الأرضيات", "تأسيس الدهانات", "الأبواب والنجارة", "الألوميتال والشبابيك", "التشطيبات النهائية", "النظافة والتسليم"];
@@ -40,7 +40,8 @@ export default function PaymentPlan({ refreshKey = 0 }: { refreshKey?: number })
       const res = await supabase.from("projects").select("id, project_name, customer_id, area, contract_value, progress_percentage, stages_exclusions").order("project_name");
       if (res.error) alert("تعذر تحميل المشاريع: " + res.error.message);
       const terms = await supabase.from("crm_contract_terms").select("customer_id, path, package");
-      const values = packageContractValues(res.data || [], terms.data || []);
+      const statuses = await supabase.from("customers").select("id, status");
+      const values = zeroUnsigned(packageContractValues(res.data || [], terms.data || []), res.data || [], statuses.data || []);
       setProjects((res.data || []).map((p: any) => ({ ...p, contract_value: values[p.id] ?? p.contract_value })));
     })();
   }, []);
@@ -64,7 +65,7 @@ export default function PaymentPlan({ refreshKey = 0 }: { refreshKey?: number })
   const planned = rows.reduce((s, r) => s + Number(r.percentage || 0), 0);
 
   const add = async () => {
-    if (!name.trim() || !amount) return alert("اكتب اسم الدفعة، واتأكد إن قيمة العقد متسجلة للمشروع.");
+    if (!name.trim() || !amount) return alert("اكتب اسم الدفعة. وقيمة العقد بتظهر بعد ما العميل يبقى (تم التعاقد).");
     if (planned + percent > 100 && !window.confirm(`مجموع الدفعات هيبقى ${planned + percent}% (أكتر من 100%). تكمل؟`)) return;
     setSaving(true);
     const { error } = await supabase.from("project_installments").insert({

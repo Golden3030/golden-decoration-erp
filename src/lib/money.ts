@@ -24,3 +24,16 @@ export function allocatePayments<T extends { amount: number | string }>(installm
     return { ...row, covered, remaining: amount - covered };
   });
 }
+
+export const CONTRACTED = "تم التعاقد";
+
+/** القاعدة: العميل اللي لسه ماتعاقدش قيمة عقده صفر، أياً كان المكتوب في المقايسة أو المشروع */
+export function zeroUnsigned(values: Record<string, number>, projects: any[], customers: any[]): Record<string, number> {
+  const status = new Map(customers.map((c) => [String(c.id), c.status]));
+  const out = { ...values };
+  for (const p of projects) {
+    const key = String(p.customer_id);
+    if (status.has(key) && status.get(key) !== CONTRACTED) out[p.id] = 0;
+  }
+  return out;
+}

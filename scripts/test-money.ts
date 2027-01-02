@@ -9,3 +9,8 @@ assert.deepEqual(packageContractValues([{ id: "p", customer_id: "c", area: 180 }
 const [a, b] = allocatePayments([{ amount: 432000 }, { amount: 378000 }], 400000);
 assert.deepEqual([a.covered, a.remaining, b.covered], [400000, 32000, 0]);
 console.log("MONEY PASS");
+
+import { zeroUnsigned } from "../src/lib/money";
+const projects = [{ id: "a", customer_id: 1 }, { id: "b", customer_id: 2 }, { id: "c" }];
+assert.deepEqual(zeroUnsigned({ a: 317814.12, b: 1080000, c: 5 }, projects, [{ id: 1, status: "قيد انتظار التسعير" }, { id: 2, status: "تم التعاقد" }]), { a: 0, b: 1080000, c: 5 });
+console.log("UNSIGNED PASS");

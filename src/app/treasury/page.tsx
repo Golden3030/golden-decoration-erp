@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import PageLoader from "@/components/ui/PageLoader";
 import PaymentPlan from "@/components/finance/PaymentPlan";
-import { packageContractValues } from "@/lib/money";
+import { packageContractValues, zeroUnsigned } from "@/lib/money";
 import DateInput from "@/components/ui/DateInput";
 
 const categoryLabels: Record<string, string> = {
@@ -257,7 +257,9 @@ export default function TreasuryPage() {
       // عميل الباقة: القيمة من سعر الباقة × المساحة، مش من مقايسة قديمة
       const termsRes = await supabase.from("crm_contract_terms").select("customer_id, path, package");
       if (termsRes.error) throw termsRes.error;
-      setApprovedContractByProject({ ...anyTotalByProject, ...finalTotalByProject, ...packageContractValues(projRes.data || [], termsRes.data || []) });
+      const statusRes = await supabase.from("customers").select("id, status");
+      if (statusRes.error) throw statusRes.error;
+      setApprovedContractByProject(zeroUnsigned({ ...anyTotalByProject, ...finalTotalByProject, ...packageContractValues(projRes.data || [], termsRes.data || []) }, projRes.data || [], statusRes.data || []));
       
       const filteredEngineers = (usersRes.data || []).filter((u: any) => String(u.role).toLowerCase() === "engineer");
       setEngineers(filteredEngineers);
